@@ -1,0 +1,9 @@
+{
+  "name": "cine-prog-releve",
+  "private": true,
+  "type": "module",
+  "description": "Relevé des horaires des cinémas de Paris (AlloCiné) vers Firestore, lancé par GitHub Actions.",
+  "scripts": { "start": "node index.js", "essai": "MODE=essai node index.js" },
+  "engines": { "node": ">=22" },
+  "dependencies": { "firebase-admin": "^13.0.0" }
+}

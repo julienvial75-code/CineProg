@@ -1,0 +1,122 @@
+// Tests du relevé des horaires (releve/) : connecteur AlloCiné (sur des réponses fabriquées) et plan des passages.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { codeReservation, version, dureeMinutes, formatSeance, convertirFilm, lireJour } from "../releve/allocine.js";
+import { semaineVisee, joursComplet, bilanComplet, aLireQuotidien, bilanQuotidien } from "../releve/plan.js";
+import { CINEMAS } from "../releve/cinemas.js";
+import { urlReservation } from "../web/logique/reservation.js";
+
+const seance = (startsAt, diffusionVersion = "ORIGINAL", urls = []) => ({ startsAt, diffusionVersion, data: { ticketing: urls.length ? [{ provider: "default", urls }] : [] } });
+const film = (title, showtimes, extra = {}) => ({ movie: { internalId: 1234, title, originalTitle: title, productionYear: 2026, runtime: "1h 52min", poster: { url: "https://img/a.jpg" }, genres: [{ translate: "Drame" }], ...extra }, showtimes });
+
+test("liste des cinémas : identifiants uniques et arrondissements lus", () => {
+  assert.ok(CINEMAS.length >= 100);
+  assert.equal(new Set(CINEMAS.map(c => c.id)).size, CINEMAS.length);
+  for (const c of CINEMAS) assert.match(c.id, /^[A-Z][A-Z0-9]{4}$/);
+  assert.equal(CINEMAS.find(c => c.id === "C0089").arrondissement, 9);
+  assert.equal(CINEMAS.find(c => c.id === "W7616").arrondissement, 16);     // code postal 75116
+  assert.ok(CINEMAS.every(c => c.arrondissement >= 1 && c.arrondissement <= 20));
+});
+
+test("code de réservation : UGC, MK2, Max Linder, autre site, relais", () => {
+  assert.equal(codeReservation(seance("x", "ORIGINAL", ["https://www.ugc.fr/reservationSeances.html?id=330091509171&utm_source=a"])), "u:330091509171");
+  assert.equal(codeReservation(seance("x", "ORIGINAL", ["https://www.mk2.com/panier/seance/tickets?cinemaId=0004&sessionId=144809"])), "m:0004:144809");
+  assert.equal(codeReservation(seance("x", "ORIGINAL", ["https://achat.maxlinder.com/r/15286"])), "x:15286");
+  assert.equal(codeReservation(seance("x", "ORIGINAL", ["https://www.pathe.fr/r/1?utm_medium=b&a=2"])), "https://www.pathe.fr/r/1?a=2");
+  assert.equal(codeReservation({ data: { ticketing: [{ provider: "relay", urls: ["https://www.allocine.fr/relay/9"] }] } }), "https://www.allocine.fr/relay/9");
+  assert.equal(codeReservation({}), null);
+  // le site sait refaire l'adresse de chaque code
+  assert.equal(urlReservation("u:330091509171"), "https://www.ugc.fr/reservationSeances.html?id=330091509171");
+});
+
+test("versions, durées et formats", () => {
+  assert.equal(version("ORIGINAL"), "VO");
+  assert.equal(version("dubbed"), "VF");
+  assert.equal(version("LOCAL"), "FR");
+  assert.equal(version(""), null);
+  assert.equal(dureeMinutes("1h 52min"), 112);
+  assert.equal(dureeMinutes("2h"), 120);
+  assert.equal(dureeMinutes("PT1H30M"), 90);
+  assert.equal(dureeMinutes(6720), 112);
+  assert.equal(dureeMinutes(95), 95);
+  assert.equal(dureeMinutes("95 min"), 95);
+  assert.equal(dureeMinutes(null), null);
+  assert.equal(formatSeance({ projection: ["DIGITAL"] }), null);
+  assert.equal(formatSeance({ projection: ["IMAX", "3D"] }), "IMAX 3D");
+  assert.equal(formatSeance({ experience: [{ name: "Dolby Cinema" }] }), "Dolby");
+});
+
+test("un film AlloCiné devient un film Ciné Prog, séances du jour et de la nuit suivante", () => {
+  const f = convertirFilm(film("Fatherland", {
+    original: [seance("2026-12-09T21:30:00"), seance("2026-12-09T14:00:00", "ORIGINAL", ["https://www.ugc.fr/reservationSeances.html?id=42"]), seance("2026-12-10T00:15:00")],
+    dubbed: [seance("2026-12-09T16:00:00", "DUBBED"), seance("2026-12-10T14:00:00", "DUBBED")],
+    multiple: null,
+  }), "2026-12-09");
+  assert.deepEqual(f, {
+    id: "1234", t: "Fatherland", a: 2026, d: 112, p: "https://img/a.jpg", g: ["Drame"],
+    s: [{ h: "14:00", v: "VO", r: "u:42" }, { h: "16:00", v: "VF" }, { h: "21:30", v: "VO" }, { h: "00:15", n: 1, v: "VO" }],
+  });
+  assert.deepEqual(convertirFilm(film("AP", { original: [{ ...seance("2026-12-09T20:00:00"), isPreview: true, tags: ["Format.Projection.Imax"] }] }), "2026-12-09").s, [{ h: "20:00", v: "VO", f: "IMAX", ap: 1 }]);
+  assert.equal(convertirFilm(film("Sans séance", { original: [] }), "2026-12-09"), null);
+  assert.equal(convertirFilm(film("Titre", { local: [seance("2026-12-09T20:00:00", "LOCAL")] }, { originalTitle: "Original" }), "2026-12-09").to, "Original");
+});
+
+test("lireJour : toutes les pages, rien de publié, erreur", async () => {
+  const pages = {
+    1: { results: [film("B", { original: [seance("2026-12-09T20:00:00")] })], pagination: { totalPages: 2 } },
+    2: { results: [film("A", { original: [seance("2026-12-09T18:00:00")] }, { internalId: 99 })], pagination: { totalPages: 2 } },
+  };
+  const lus = [];
+  const r = await lireJour("C0089", "2026-12-09", async (url) => { lus.push(url); return pages[url.match(/p-(\d)/)[1]]; });
+  assert.equal(r.pages, 2);
+  assert.deepEqual(r.films.map(f => f.t), ["A", "B"]);
+  assert.equal(lus[0], "https://www.allocine.fr/_/showtimes/theater-C0089/d-2026-12-09/p-1/");
+  const vide = await lireJour("C0089", "2026-12-20", async () => ({ error: true, message: "next.showtime.on" }));
+  assert.deepEqual(vide, { films: [], pages: 1, vide: true });
+  await assert.rejects(lireJour("C0089", "2026-12-20", async () => ({ error: true, message: "no.showtime.error" })), e => e.refusSansSeance === true);
+  await assert.rejects(lireJour("C0089", "2026-12-20", async () => null));
+});
+
+test("semaine visée et jours du passage complet", () => {
+  assert.equal(semaineVisee("2026-12-08"), "2026-12-09");   // mardi → la semaine qui commence demain
+  assert.equal(semaineVisee("2026-12-09"), "2026-12-09");   // mercredi (rattrapage)
+  assert.equal(semaineVisee("2026-12-13"), "2026-12-09");   // dimanche
+  assert.deepEqual(joursComplet("2026-12-08"), ["2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14", "2026-12-15"]);
+});
+
+test("bilan du passage complet : jours vides, pas encore publiés, cinéma muet, échecs", () => {
+  const jours = joursComplet("2026-12-08");
+  const res = new Map();
+  // A : séances jusqu'au lundi, rien mardi suivant (pas encore publié), jeudi vide (fermé), samedi sans réponse
+  jours.forEach(j => res.set(`A|${j}`, { films: 3 }));
+  res.set("A|2026-12-10", { films: 0 });
+  res.set("A|2026-12-12", { echec: true });
+  res.set("A|2026-12-15", { films: 0 });
+  // M : rien de toute la semaine
+  jours.forEach(j => res.set(`M|${j}`, { films: 0 }));
+  const { aEcrire, aRelire, actifs } = bilanComplet(res, ["A", "M"], jours);
+  assert.deepEqual([...actifs], ["A"]);
+  assert.ok(aEcrire.has("A|2026-12-10"), "jour fermé avant le dernier jour publié : enregistré vide");
+  assert.ok(!aEcrire.has("A|2026-12-12"), "sans réponse : rien n'est effacé");
+  assert.ok(!aEcrire.has("A|2026-12-15"), "pas encore publié : rien n'est écrit");
+  assert.ok(aEcrire.has("M|2026-12-08") && !aEcrire.has("M|2026-12-09"));
+  assert.deepEqual(aRelire.filter(x => x.c === "A"), [{ c: "A", j: "2026-12-12", n: 3 }, { c: "A", j: "2026-12-15", n: 3 }]);
+  assert.equal(aRelire.filter(x => x.c === "M").length, 7);
+  assert.ok(aRelire.filter(x => x.c === "M").every(x => x.n === 1));
+});
+
+test("passage quotidien : aujourd'hui, demain et jours à relire", () => {
+  const aRelire = [{ c: "A", j: "2026-12-12", n: 3 }, { c: "A", j: "2026-12-09", n: 2 }, { c: "M", j: "2026-12-15", n: 1 }, { c: "A", j: "2026-12-01", n: 3 }, { c: "Z", j: "2026-12-12", n: 3 }];
+  const liste = aLireQuotidien(["A", "M"], "2026-12-09", aRelire);
+  assert.deepEqual(liste, [
+    { c: "A", j: "2026-12-09" }, { c: "A", j: "2026-12-10" }, { c: "M", j: "2026-12-09" }, { c: "M", j: "2026-12-10" },
+    { c: "A", j: "2026-12-12", relire: true }, { c: "M", j: "2026-12-15", relire: true },
+  ]);
+  const res = new Map([
+    ["A|2026-12-09", { films: 2 }], ["A|2026-12-10", { films: 0 }], ["M|2026-12-09", { films: 0 }], ["M|2026-12-10", { echec: true }],
+    ["A|2026-12-12", { films: 0 }], ["M|2026-12-15", { films: 4 }],
+  ]);
+  const { aEcrire, aRelire: ensuite } = bilanQuotidien(res, ["A", "M"], "2026-12-09", aRelire);
+  assert.deepEqual([...aEcrire].sort(), ["A|2026-12-09", "A|2026-12-10", "M|2026-12-09", "M|2026-12-15"]);
+  assert.deepEqual(ensuite, [{ c: "A", j: "2026-12-12", n: 2 }]);
+});

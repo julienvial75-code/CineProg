@@ -16,12 +16,20 @@ Plan détaillé : document « Ciné Prog — plan détaillé ». Ce dépôt repr
     - `enchainements.js` : plages des séances, conflits, enchaînements avant ou après une séance épinglée ;
     - `trajets.js` : tableau des temps de trajet entre cinémas ;
     - `reservation.js` : liens vers la billetterie des salles.
+- `releve/` : le relevé des horaires des cinémas de Paris (AlloCiné), lancé par GitHub Actions (`.github/workflows/releve.yml`) :
+  - `cinemas.js` : les 107 lieux de Paris intra-muros connus d'AlloCiné (ajouter une ligne pour un nouveau cinéma) ;
+  - `allocine.js` : le connecteur AlloCiné (seul fichier à changer pour passer aux sources officielles des exploitants) ;
+  - `plan.js` : ce que lit chaque passage et ce qu'il faut relire ;
+  - `index.js` : le relevé lui-même, qui écrit dans Firestore.
+  Passage complet le mardi matin (8 jours, environ 1 000 pages espacées de 10 s, 2 à 3 h) et vérification chaque matin
+  (aujourd'hui et demain, plus les programmes publiés en retard). Lancement à la main : onglet Actions › Relevé des horaires › Run workflow.
 - `tests/` : tests automatisés (`cd tests && npm test`), lancés par GitHub à chaque envoi.
 - `firestore.rules` : la base est publique en lecture, fermée en écriture (seul le relevé des horaires écrit).
+  Collections : `cinemas/{id}`, `seances/{id}_{AAAA-MM-JJ}` (films et séances d'un cinéma pour un jour), `etat/releve` (date des derniers relevés).
 - `docs/FIREBASE.md` : création du projet Firebase et première mise en ligne.
 
 ## Feuille de route
 
 1. **Socle** (ce dépôt) : page d'accueil, mise en ligne, logique reprise de Séquence-Plan.
-2. Horaires : cinémas de Paris, relevé AlloCiné complet le mardi et vérification légère chaque jour, un document par cinéma et par jour.
+2. **Horaires** : cinémas de Paris, relevé AlloCiné complet le mardi et vérification légère chaque jour, un document par cinéma et par jour.
 3. Choisir ses salles et voir les séances. 4. Disponibilités. 5. Trajets. 6. Enchaînements. 7. Calendrier. 8. Ouverture.
