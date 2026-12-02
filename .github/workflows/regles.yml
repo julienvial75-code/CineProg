@@ -1,0 +1,25 @@
+# Publie les règles de la base (firestore.rules) à chaque envoi sur main qui les modifie.
+name: Règles de la base
+
+on:
+  push:
+    branches: [main]
+    paths: ["firestore.rules", ".github/workflows/regles.yml"]
+  workflow_dispatch:
+
+jobs:
+  regles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: releve
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node regles.js
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

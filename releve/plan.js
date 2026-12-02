@@ -1,0 +1,108 @@
+// Ce que chaque passage du relevé doit lire, et ce qu'il faut relire ensuite. Module pur : testé dans tests/releve.test.js.
+//
+// Deux passages (choix de Julien, 2 décembre 2026) :
+//  - « complet », le mardi : tous les cinémas, du mardi au mardi suivant (8 jours), car les programmes de la semaine
+//    (mercredi → mardi) sortent le mardi. Environ 1 000 pages, une toutes les 10 secondes : 2 à 3 heures.
+//  - « quotidien », chaque matin : tous les cinémas pour aujourd'hui et demain (séances ajoutées ou annulées), plus les
+//    jours restés « à relire » par le passage complet (programme publié en retard, page qui n'a pas répondu).
+
+export const isoParis = (d) => d.toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+export const plusJours = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+export const jourSemaine = (iso) => new Date(iso + "T12:00:00Z").getUTCDay();       // 0 dimanche … 2 mardi, 3 mercredi
+export const JOURS_COMPLET = 8;
+
+export const joursComplet = (aujourdhui) => Array.from({ length: JOURS_COMPLET }, (_, k) => plusJours(aujourdhui, k));
+export const joursQuotidien = (aujourdhui) => [aujourdhui, plusJours(aujourdhui, 1)];
+
+// Semaine de cinéma visée par le passage complet, désignée par son mercredi : le mardi, celle qui commence demain ;
+// les autres jours (rattrapage d'un passage du mardi manqué), celle qui a commencé le mercredi précédent.
+export function semaineVisee(aujourdhui) {
+  const j = jourSemaine(aujourdhui);
+  return plusJours(aujourdhui, j === 2 ? 1 : -((j + 4) % 7));
+}
+
+// Nombre de passages quotidiens pendant lesquels un jour est relu avant d'être abandonné.
+export const ESSAIS_ECHEC = 3, ESSAIS_PAS_PUBLIE = 3, ESSAIS_SALLE_MUETTE = 1;
+
+/**
+ * Bilan d'un passage complet.
+ * @param resultats Map « cinema|jour » → { films: n } (lu) ou { echec: true } (pas de réponse correcte)
+ * @param cinemas   identifiants relevés ; jours : jours relevés (dans l'ordre)
+ * @returns {
+ *   aEcrire: Set « cinema|jour » des jours à enregistrer (y compris vides : jour sans séance avant le dernier jour publié),
+ *   aRelire: [{ c, j, n }] à relire par les passages quotidiens (n : nombre de passages restants),
+ *   actifs: Set des cinémas qui ont au moins une séance,
+ * }
+ * Règles :
+ *  - un jour lu avec des séances est enregistré ;
+ *  - un jour vide AVANT le dernier jour où le cinéma a des séances est un vrai jour sans séance : enregistré vide ;
+ *  - un jour vide APRÈS ce dernier jour veut dire « pas encore publié » : rien n'est enregistré, il est relu chaque matin ;
+ *  - un cinéma sans aucune séance de la semaine est relu une fois le lendemain (programme publié en retard) ;
+ *  - un jour sans réponse correcte n'efface rien et est relu chaque matin.
+ */
+export function bilanComplet(resultats, cinemas, jours) {
+  const aEcrire = new Set(), aRelire = [], actifs = new Set();
+  const demain = jours[1];
+  for (const c of cinemas) {
+    const lus = jours.map(j => ({ j, r: resultats.get(`${c}|${j}`) }));
+    const avecSeances = lus.filter(x => x.r?.films > 0).map(x => x.j);
+    const dernier = avecSeances[avecSeances.length - 1] || null;
+    if (dernier) actifs.add(c);
+    for (const { j, r } of lus) {
+      if (!r || r.echec) { aRelire.push({ c, j, n: ESSAIS_ECHEC }); continue; }
+      if (r.films > 0 || (dernier && j < dernier)) { aEcrire.add(`${c}|${j}`); continue; }
+      // vide après le dernier jour publié, ou cinéma muet toute la semaine
+      if (dernier) aRelire.push({ c, j, n: ESSAIS_PAS_PUBLIE });
+      else if (j >= demain) aRelire.push({ c, j, n: ESSAIS_SALLE_MUETTE });
+      // jour vide d'un cinéma muet : enregistré vide aujourd'hui seulement (rien ce jour-là, c'est sûr)
+      if (!dernier && j < demain) aEcrire.add(`${c}|${j}`);
+    }
+  }
+  return { aEcrire, aRelire, actifs };
+}
+
+/**
+ * Ce que lit un passage quotidien : aujourd'hui et demain pour tous les cinémas, plus les jours « à relire » encore à venir.
+ * @returns [{ c, j, relire? }] sans doublon
+ */
+export function aLireQuotidien(cinemas, aujourdhui, aRelire = []) {
+  const vus = new Set(), liste = [];
+  for (const c of cinemas) for (const j of joursQuotidien(aujourdhui)) { vus.add(`${c}|${j}`); liste.push({ c, j }); }
+  const connus = new Set(cinemas);
+  for (const x of aRelire) {
+    if (!connus.has(x.c) || x.j < aujourdhui || vus.has(`${x.c}|${x.j}`)) continue;
+    vus.add(`${x.c}|${x.j}`);
+    liste.push({ c: x.c, j: x.j, relire: true });
+  }
+  return liste;
+}
+
+/**
+ * Bilan d'un passage quotidien.
+ * @param resultats Map « cinema|jour » → { films: n } ou { echec: true }
+ * @returns { aEcrire: Set, aRelire: [{ c, j, n }] }
+ * Aujourd'hui et demain : enregistrés même vides (« rien de publié » d'AlloCiné est fiable ; une séance annulée doit disparaître).
+ * Jours à relire : enregistrés seulement s'ils ont des séances ; sinon relus encore (n - 1 fois), puis abandonnés.
+ */
+export function bilanQuotidien(resultats, cinemas, aujourdhui, aRelireAvant = []) {
+  const aEcrire = new Set(), aRelire = [];
+  const proches = new Set(joursQuotidien(aujourdhui));
+  for (const c of cinemas) for (const j of proches) {
+    const r = resultats.get(`${c}|${j}`);
+    if (r && !r.echec) aEcrire.add(`${c}|${j}`);
+  }
+  const connus = new Set(cinemas);
+  for (const x of aRelireAvant) {
+    if (!connus.has(x.c) || x.j < aujourdhui) continue;
+    const cle = `${x.c}|${x.j}`;
+    const r = resultats.get(cle);
+    if (proches.has(x.j)) {
+      // déjà lu comme jour proche : ne reste à relire que s'il n'a pas répondu et que demain existe encore
+      if ((!r || r.echec) && x.j > aujourdhui && x.n > 1) aRelire.push({ ...x, n: x.n - 1 });
+      continue;
+    }
+    if (r && !r.echec && r.films > 0) { aEcrire.add(cle); continue; }
+    if (x.n > 1) aRelire.push({ ...x, n: x.n - 1 });
+  }
+  return { aEcrire, aRelire };
+}

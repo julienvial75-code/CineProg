@@ -1,0 +1,72 @@
+# Relevé des horaires des cinémas de Paris (releve/index.js), vers la base Firestore lue par le site.
+#  - Passage complet le mardi à 9 h 07 (heure de Paris en hiver ; 10 h 07 en été) : tous les cinémas, 8 jours, ≈ 1 000 pages
+#    espacées de 10 s (2 à 3 h). Les programmes de la semaine (mercredi → mardi) sortent le mardi.
+#  - Vérification chaque matin à 5 h 17 : aujourd'hui et demain (séances ajoutées ou annulées), plus les jours à relire.
+#  - Le planificateur de GitHub retarde ou saute parfois des passages (vu sur Séquence-Plan) : chaque passage a des
+#    rattrapages plus tard, qui s'arrêtent aussitôt si le travail est déjà fait (SAUTER_SI_FAIT).
+#  - Sur une pull request qui touche releve/ : un essai sur 3 cinémas, sans rien écrire, pour vérifier qu'AlloCiné répond.
+# Dépôt public : les minutes GitHub Actions sont gratuites et illimitées.
+name: Relevé des horaires
+
+on:
+  schedule:
+    - cron: "17 4 * * *"     # vérification quotidienne
+    - cron: "17 7 * * *"     # rattrapage de la vérification quotidienne
+    - cron: "7 8 * * 2"      # passage complet du mardi
+    - cron: "7 13 * * 2"     # rattrapage du passage complet
+    - cron: "7 5 * * 3"      # second rattrapage, mercredi matin
+  pull_request:
+    paths: ["releve/**", ".github/workflows/releve.yml"]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "complet : tous les cinémas sur 8 jours (2 à 3 h) · quotidien : aujourd'hui et demain · essai : 3 cinémas, rien d'écrit"
+        type: choice
+        options: [quotidien, complet, essai]
+        default: quotidien
+      a_blanc:
+        description: "Essai à blanc (tout lire, ne rien écrire dans la base)"
+        type: boolean
+        default: false
+
+# jamais deux relevés en même temps (un rattrapage qui démarre pendant un passage attend la fin, puis s'arrête)
+concurrency:
+  group: releve-${{ github.event_name == 'pull_request' && github.head_ref || 'base' }}
+  cancel-in-progress: false
+
+jobs:
+  releve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: releve
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: mode
+        env:
+          CRON: ${{ github.event.schedule }}
+          EVENEMENT: ${{ github.event_name }}
+          CHOIX: ${{ inputs.mode }}
+        run: |
+          case "$EVENEMENT|$CRON" in
+            "schedule|17 4 * * *") echo "mode=quotidien" >> "$GITHUB_OUTPUT"; echo "sauter=0" >> "$GITHUB_OUTPUT" ;;
+            "schedule|17 7 * * *") echo "mode=quotidien" >> "$GITHUB_OUTPUT"; echo "sauter=1" >> "$GITHUB_OUTPUT" ;;
+            "schedule|7 8 * * 2")  echo "mode=complet"   >> "$GITHUB_OUTPUT"; echo "sauter=1" >> "$GITHUB_OUTPUT" ;;
+            "schedule|"*)          echo "mode=complet"   >> "$GITHUB_OUTPUT"; echo "sauter=1" >> "$GITHUB_OUTPUT" ;;
+            "pull_request|"*)      echo "mode=essai"     >> "$GITHUB_OUTPUT"; echo "sauter=0" >> "$GITHUB_OUTPUT" ;;
+            *)                     echo "mode=${CHOIX:-quotidien}" >> "$GITHUB_OUTPUT"; echo "sauter=0" >> "$GITHUB_OUTPUT" ;;
+          esac
+      - if: steps.mode.outputs.mode != 'essai'
+        run: npm ci --no-audit --no-fund
+      - run: node index.js
+        env:
+          MODE: ${{ steps.mode.outputs.mode }}
+          SAUTER_SI_FAIT: ${{ steps.mode.outputs.sauter }}
+          DRY_RUN: ${{ inputs.a_blanc && '1' || '0' }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
