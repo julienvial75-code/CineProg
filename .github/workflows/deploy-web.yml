@@ -1,0 +1,38 @@
+# Met le site en ligne sur Firebase Hosting (adresse gratuite en .web.app) à chaque envoi sur main qui touche web/.
+# Tant que le projet Firebase n'est pas créé (projectId vide dans web/config.js) ou que le secret FIREBASE_SERVICE_ACCOUNT
+# manque, la mise en ligne est sautée sans erreur.
+name: Mise en ligne du site
+
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", "firebase.json", ".github/workflows/deploy-web.yml"]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: projet
+        env:
+          COMPTE: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          ID=$(node -e 'import("./web/config.js").then(m => process.stdout.write(m.CONFIG.firebase.projectId || ""))')
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+          if [ -z "$ID" ] || [ -z "$COMPTE" ]; then
+            echo "pret=non" >> "$GITHUB_OUTPUT"
+            echo "::notice::Projet Firebase pas encore configuré : mise en ligne sautée."
+          else
+            echo "pret=oui" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.projet.outputs.pret == 'oui'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ steps.projet.outputs.id }}
+          channelId: live

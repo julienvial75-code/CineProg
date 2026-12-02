@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ciné Prog</title>
+  <meta name="description" content="Organiser ses journées de cinéma à Paris : ses salles, ses disponibilités, des enchaînements de séances réalistes.">
+  <link rel="icon" href="icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <img src="icone.svg" alt="" width="56" height="56">
+      <h1>Ciné Prog</h1>
+      <p class="accroche">Remplir ses journées de cinéma à Paris, sans calculs.</p>
+    </header>
+
+    <section class="carte">
+      <h2>Bientôt ici</h2>
+      <ol>
+        <li><b>Choisis tes salles</b> parmi les cinémas de Paris.</li>
+        <li><b>Dis quand tu es libre</b>, et ajoute tes empêchements («&nbsp;Match du PSG&nbsp;»).</li>
+        <li><b>Le site propose des enchaînements</b> de séances qui tiennent, trajet et attente compris.</li>
+        <li><b>Épingle-les</b> sur ton calendrier de la semaine et réserve en un clic sur le site de la salle.</li>
+      </ol>
+    </section>
+
+    <p class="discret">Gratuit, sans compte, sans publicité. Site en construction.</p>
+    <p class="discret" id="etat" aria-live="polite"></p>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

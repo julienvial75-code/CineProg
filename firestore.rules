@@ -1,0 +1,13 @@
+rules_version = '2';
+
+// Ciné Prog : les horaires et la liste des cinémas sont publics en lecture.
+// Personne ne peut écrire depuis le site : seul le relevé des horaires écrit, par le SDK Admin (non soumis à ces règles).
+//   cinemas/{idCinema}                 fiche d'un cinéma
+//   seances/{idCinema}_{AAAA-MM-JJ}    séances d'un cinéma pour un jour (un document par cinéma et par jour, limite 1 Mo)
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /cinemas/{id} { allow read: if true; allow write: if false; }
+    match /seances/{id} { allow read: if true; allow write: if false; }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
