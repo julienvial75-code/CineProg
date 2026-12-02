@@ -2,14 +2,13 @@
 // que le relevé des horaires (firestore.rules). La clé du compte de service reste dans les secrets GitHub du dépôt.
 export const CONFIG = {
   // configuration Firebase de l'application web (Firebase › Paramètres du projet › Vos applications).
-  // Vide tant que le projet Firebase n'est pas créé : la mise en ligne est alors sautée.
   firebase: {
-    apiKey: "",
-    authDomain: "",
-    projectId: "",
-    storageBucket: "",
-    messagingSenderId: "",
-    appId: "",
+    apiKey: "AIzaSyAPv3VZ9W4DDb9SEp515Nin5D9COzgspa8",
+    authDomain: "cine-prog.firebaseapp.com",
+    projectId: "cine-prog",
+    storageBucket: "cine-prog.firebasestorage.app",
+    messagingSenderId: "473394908974",
+    appId: "1:473394908974:web:4e3224de5d9f671f06f4bf",
   },
   // ville AlloCiné (115755 : Paris)
   villeAllocine: 115755,
