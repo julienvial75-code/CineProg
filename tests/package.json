@@ -1,0 +1,8 @@
+{
+  "name": "cine-prog-tests",
+  "private": true,
+  "type": "module",
+  "description": "Tests automatisés de la logique (indisponibilités, disponibilités, enchaînements, réservation). Aucune dépendance.",
+  "scripts": { "test": "TZ=Europe/Paris node --test \"*.test.js\"" },
+  "engines": { "node": ">=22" }
+}

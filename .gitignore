@@ -1,0 +1,10 @@
+# Secrets : ne jamais envoyer sur GitHub
+compte-service.json
+*firebase-adminsdk*.json
+.env
+.env.*
+# Fichiers techniques
+node_modules/
+.DS_Store
+.firebase/
+*.log
