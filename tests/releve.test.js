@@ -56,6 +56,7 @@ test("un film AlloCiné devient un film Ciné Prog, séances du jour et de la nu
     id: "1234", t: "Fatherland", a: 2026, d: 112, p: "https://img/a.jpg", g: ["Drame"],
     s: [{ h: "14:00", v: "VO", r: "u:42" }, { h: "16:00", v: "VF" }, { h: "21:30", v: "VO" }, { h: "00:15", n: 1, v: "VO" }],
   });
+  assert.deepEqual(convertirFilm(film("AP", { original: [{ ...seance("2026-12-09T20:00:00"), isPreview: true, tags: ["Format.Projection.Imax"] }] }), "2026-12-09").s, [{ h: "20:00", v: "VO", f: "IMAX", ap: 1 }]);
   assert.equal(convertirFilm(film("Sans séance", { original: [] }), "2026-12-09"), null);
   assert.equal(convertirFilm(film("Titre", { local: [seance("2026-12-09T20:00:00", "LOCAL")] }, { originalTitle: "Original" }), "2026-12-09").to, "Original");
 });

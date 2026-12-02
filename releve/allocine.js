@@ -72,7 +72,7 @@ const lendemain = (iso) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDat
 // ordre des séances : les séances de nuit (n) après celles du jour
 const parHeure = (a, b) => (a.n || 0) - (b.n || 0) || a.h.localeCompare(b.h);
 
-// Un film d'une réponse AlloCiné → { id, t, to?, a?, d?, p?, g?, s: [{ h, v, r?, f? }] }, ou null s'il n'a aucune séance ce jour-là.
+// Un film d'une réponse AlloCiné → { id, t, to?, a?, d?, p?, g?, s: [{ h, n?, v?, r?, f?, ap? }] }, ou null s'il n'a aucune séance ce jour-là.
 // jour : seules les séances de ce jour-là sont gardées, plus celles de la nuit suivante (avant 5 h le lendemain), marquées « n: 1 »
 // (séance de minuit d'un samedi soir, par exemple).
 export function convertirFilm(x, jour) {
@@ -90,7 +90,8 @@ export function convertirFilm(x, jour) {
     if (vues.has(cle)) continue;
     vues.add(cle);
     const r = codeReservation(s), f = formatSeance(s);
-    seances.push({ h, ...(nuit ? { n: 1 } : {}), ...(v ? { v } : {}), ...(r ? { r } : {}), ...(f ? { f } : {}) });
+    // ap : avant-première ou séance spéciale (« isPreview » d'AlloCiné)
+    seances.push({ h, ...(nuit ? { n: 1 } : {}), ...(v ? { v } : {}), ...(r ? { r } : {}), ...(f ? { f } : {}), ...(s.isPreview ? { ap: 1 } : {}) });
   }
   if (!m.title || !seances.length) return null;
   seances.sort(parHeure);
