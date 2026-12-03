@@ -26,6 +26,17 @@ export function versEpingle(s) {
 }
 export const cleEpingle = (s) => `${s.cinema}|${s.film}|${s.heure}`;
 
+// Les films déjà programmés un autre jour que « jour » (masqués ce jour-là, sauf « Revoir ») : Map film → premier de ces jours.
+// Un film aussi programmé ce jour-là n'y figure pas : il reste visible le jour où on l'a choisi.
+export function filmsProgrammesAilleurs(epingles, jour) {
+  const ici = new Set((epingles[jour] || []).map(e => String(e.film))), res = new Map();
+  for (const j of Object.keys(epingles).sort()) {
+    if (j === jour) continue;
+    for (const e of epingles[j] || []) { const f = String(e.film); if (!ici.has(f) && !res.has(f)) res.set(f, j); }
+  }
+  return res;
+}
+
 // Lecture depuis le stockage du navigateur : texte illisible ou entrées abîmées écartées, jours trop anciens oubliés.
 export function lireEpingles(texte, aujourdhui) {
   const limite = plusJours(aujourdhui, -GARDER_JOURS), res = {};

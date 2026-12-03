@@ -7,10 +7,10 @@ import { isoJour, JOURS, plusJours } from "./logique/jours.js";
 import { lireDispos, erreurDisponibilites } from "./logique/disponibilites.js";
 import { lireEmpechements, erreurEmpechement, empechementsAVenir, quandEmpechement } from "./logique/empechements.js";
 import { finSeance, plageSeance, enchainementsPossibles, programmesDuJour, seancesCompatibles, lireReglages, completerReglages, bornesAttente, memeSeance, verifierSeance } from "./logique/enchainements.js";
-import { lireVus, idsVus, marquerVu, retirerVu, sansFilmsVus } from "./logique/vus.js";
+import { lireVus, idsVus, marquerVu, retirerVu } from "./logique/vus.js";
 import { lienReservation } from "./logique/reservation.js";
 import { CLES, fusionner, exportDonnees } from "./logique/synchro.js";
-import { lireEpingles, versEpingle, cleEpingle, estEpinglee, basculerEpingle, nbAVenir, seancesDuJour, semainesCalendrier, fichierIcs, MAX_PAR_JOUR } from "./logique/calendrier.js";
+import { lireEpingles, versEpingle, cleEpingle, estEpinglee, basculerEpingle, filmsProgrammesAilleurs, nbAVenir, seancesDuJour, semainesCalendrier, fichierIcs, MAX_PAR_JOUR } from "./logique/calendrier.js";
 import {
   rechercherCinemas, parArrondissement, joursProposes, libelleJour, seancesAPlat, filtrerSeances, parFilm, parCinema,
   lireSalles, libelleArrondissement, raisonHorsCreneau,
@@ -64,6 +64,7 @@ const etat = {
   // Clé « soirees » : celle des journées composées de l'étape 6, qui deviennent les séances épinglées de ces jours-là.
   soirees: lireEpingles(memoire.lire("soirees"), isoJour(new Date())),
   vus: lireVus(memoire.lire("vus")),       // films déjà vus, masqués partout
+  revoir: false,            // « Revoir les films programmés ou vus » : ne plus masquer les films déjà vus ni ceux programmés un autre jour
   plusIdees: false,         // montrer toutes les idées de programmes, pas seulement les 2 premières
 };
 // relit les réglages du navigateur (après les avoir récupérés du compte)
@@ -255,7 +256,8 @@ $("liste-empechements").addEventListener("click", (ev) => {
 //     et l'attente entre deux films, un bouton Réserver facultatif, puis ce qui peut venir juste après (ou juste avant) ;
 //     tant que la journée est vide, des idées de programmes calculées d'office ;
 //   - en dessous, toutes les séances (par film ou par salle) : toucher un horaire l'ajoute à la journée ou l'en retire.
-// Les films déjà vus sont masqués partout (logique/vus.js).
+// Les films déjà vus (logique/vus.js) et ceux déjà programmés un autre jour (logique/calendrier.js) sont masqués partout,
+// sauf quand « Revoir les films programmés ou vus » est coché.
 const maintenantMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 const aujourdhui = () => isoJour(new Date());
 const cleSeance = (s) => `${s.cinema}|${s.film}|${s.heure}`;
@@ -264,8 +266,16 @@ const enregistrerVus = () => memoire.ecrire("vus", JSON.stringify(etat.vus));
 const texteAttente = (a) => a < 0 ? `arrivée pendant les pubs, ${-a} min après l'heure` : a === 0 ? "arrivée pile à l'heure" : `${a} min d'attente`;
 const texteLien = (l) => `${l.trajet ? `${l.trajet} min de trajet · ` : "sur place · "}${texteAttente(l.attente)}`;
 const debutFin = (s) => { const f = finSeance(s, etat.reglages); return `${echapper(s.heure)}${f ? `–${f}` : ""}`; };
-const filmsVusDuJour = () => { const ids = idsVus(etat.vus); return new Set(toutes.filter(s => ids.has(String(s.film))).map(s => s.film)); };
-const optionsEnch = () => ({ trajets: etat.trajets || creerTableTrajets(), reglages: etat.reglages, dispos: etat.dispos, empechements: etat.empechements, exclure: filmsVusDuJour() });
+const programmesAilleurs = () => filmsProgrammesAilleurs(etat.soirees, etat.jour);
+// les films à masquer ce jour-là (identifiants en texte) : déjà vus, ou déjà programmés un autre jour ; aucun avec « Revoir »
+function idsMasques() {
+  if (etat.revoir) return new Set();
+  const ids = idsVus(etat.vus);
+  for (const f of programmesAilleurs().keys()) ids.add(f);
+  return ids;
+}
+const filmsMasquesDuJour = () => { const ids = idsMasques(); return new Set(toutes.filter(s => ids.has(String(s.film))).map(s => s.film)); };
+const optionsEnch = () => ({ trajets: etat.trajets || creerTableTrajets(), reglages: etat.reglages, dispos: etat.dispos, empechements: etat.empechements, exclure: filmsMasquesDuJour() });
 
 function afficherJours() {
   const auj = aujourdhui();
@@ -281,6 +291,7 @@ $("jours").addEventListener("click", (ev) => {
 });
 $("cherche-film").addEventListener("input", (ev) => { etat.texteFilm = ev.target.value; afficherSeances({ sansCharger: true }); });
 $("hors-creneaux").addEventListener("change", (ev) => { etat.horsCreneaux = ev.target.checked; afficherSeances({ sansCharger: true }); });
+$("revoir").addEventListener("change", (ev) => { etat.revoir = ev.target.checked; afficherSeances({ sansCharger: true }); });
 $("vo").addEventListener("change", (ev) => { etat.vo = ev.target.checked; memoire.ecrire("vo", etat.vo ? "1" : "0"); afficherSeances({ sansCharger: true }); });
 $("segment-vue").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-vue]");
@@ -325,8 +336,17 @@ const titreFilm = (f) => {
   const t = `${echapper(f.titre)}${f.titreOriginal ? ` <span class="original">(${echapper(f.titreOriginal)})</span>` : ""}`;
   return lien ? `<a href="${echapper(lien)}" target="_blank" rel="noopener">${t}</a>` : t;
 };
-const boutonVu = (f) => `<button type="button" class="vu-bouton" data-vu="${echapper(String(f.film))}" data-titre="${echapper(f.titre)}"
-  title="Je l'ai déjà vu : ne plus le proposer">Déjà vu</button>`;
+// « Déjà vu » ; avec « Revoir » coché, un film vu affiche « Vu » (le toucher le remet dans les propositions)
+// et un film programmé un autre jour le signale.
+const boutonVu = (f) => {
+  const film = String(f.film);
+  const prog = etat.revoir ? programmesAilleurs().get(film) : null;
+  const marque = prog ? `<span class="deja-prog" title="Déjà dans ton calendrier ce jour-là">Programmé ${echapper(libelleJour(prog, aujourdhui()).court.toLowerCase())}</span>` : "";
+  const bouton = etat.revoir && idsVus(etat.vus).has(film)
+    ? `<button type="button" class="vu-bouton actif" data-remettre="${echapper(film)}" aria-pressed="true" title="Tu l'as déjà vu : touche pour le remettre dans les propositions">Vu</button>`
+    : `<button type="button" class="vu-bouton" data-vu="${echapper(film)}" data-titre="${echapper(f.titre)}" title="Je l'ai déjà vu : ne plus le proposer">Déjà vu</button>`;
+  return `<span class="marques">${marque}${bouton}</span>`;
+};
 
 // un horaire : le toucher ajoute la séance à la journée (et au calendrier), ou l'en retire. Version, format, avant-première ;
 // fin du film au survol. Hors de tes créneaux (montrée seulement à la demande) : barrée, avec la raison.
@@ -380,9 +400,10 @@ async function afficherSeances({ sansCharger = false } = {}) {
   }
   const auj = aujourdhui();
   const maintenant = etat.jour === auj ? maintenantMinutes() : null;
-  const nonVues = sansFilmsVus(toutes, etat.vus);
+  const masques = idsMasques();
+  const nonVues = masques.size ? toutes.filter(s => !masques.has(String(s.film))) : toutes;
   seancesEnch = filtrerSeances(nonVues, { vo: etat.vo, maintenant });
-  dessinerVus();
+  const texteMasques = dessinerVus();
 
   // --- la liste : disponibilités (séances hors créneaux retirées, ou barrées à la demande), recherche ---
   const filtrees = filtrerSeances(nonVues, { vo: etat.vo, texte: etat.texteFilm, maintenant });
@@ -400,7 +421,7 @@ async function afficherSeances({ sansCharger = false } = {}) {
   const nbFilms = new Set(gardees.map(s => s.film)).size;
   const sansTrajets = !etat.trajets && salles.length > 1;
   $("resume").textContent = gardees.length
-    ? `${libelleJour(etat.jour, auj).long} : ${nbFilms} film${nbFilms > 1 ? "s" : ""}, ${gardees.length} séance${gardees.length > 1 ? "s" : ""} dans tes ${salles.length > 1 ? `${salles.length} salles` : "salle"}${passees ? ` (${passees} déjà commencée${passees > 1 ? "s" : ""}, masquée${passees > 1 ? "s" : ""})` : ""}.${sansTrajets ? " Temps de trajet indisponibles : seuls les enchaînements dans une même salle sont proposés." : ""}`
+    ? `${libelleJour(etat.jour, auj).long} : ${nbFilms} film${nbFilms > 1 ? "s" : ""}, ${gardees.length} séance${gardees.length > 1 ? "s" : ""} dans tes ${salles.length > 1 ? `${salles.length} salles` : "salle"}${passees ? ` (${passees} déjà commencée${passees > 1 ? "s" : ""}, masquée${passees > 1 ? "s" : ""})` : ""}.${sansTrajets ? " Temps de trajet indisponibles : seuls les enchaînements dans une même salle sont proposés." : ""}${texteMasques}`
     : "";
 
   const chaine = chaineDuJour();
@@ -411,7 +432,7 @@ async function afficherSeances({ sansCharger = false } = {}) {
       : nbHors ? "Aucune séance ne tient dans tes créneaux ce jour-là. Coche « Quand je ne suis pas libre » pour les voir quand même."
       : etat.vo && toutes.length ? "Aucune séance en VO ce jour-là dans tes salles."
       : passees ? "Les séances d'aujourd'hui sont terminées. Regarde demain !"
-      : toutes.length ? "Tu as déjà vu tous les films de ce jour-là."
+      : toutes.length ? "Tu as déjà vu ou programmé tous les films de ce jour-là. Coche « Revoir les films programmés ou vus » pour les retrouver."
       : "Pas encore d'horaires pour ce jour-là dans tes salles. Les programmes de la semaine sortent le mardi.";
     $("programme").innerHTML = `<p class="vide">${pourquoi}</p>`;
     return;
@@ -466,12 +487,14 @@ $("toast").addEventListener("click", (ev) => {
 
 // toucher un horaire : ajouter la séance à la journée, ou l'en retirer ; « Déjà vu » : masquer le film
 $("programme").addEventListener("click", (ev) => {
+  const remettre = ev.target.closest("[data-remettre]");
+  if (remettre) { remettreVu(remettre.dataset.remettre); return; }
   const vu = ev.target.closest("[data-vu]");
   if (vu) {
     etat.vus = marquerVu(etat.vus, { film: vu.dataset.vu, titre: vu.dataset.titre });
     enregistrerVus();
     afficherSeances({ sansCharger: true });
-    toast(`« ${echapper(vu.dataset.titre)} » est masqué. <button type="button" class="lien-toast" data-annuler-vu="${echapper(vu.dataset.vu)}">Annuler</button>`);
+    toast(`« ${echapper(vu.dataset.titre)} » est ${etat.revoir ? "noté comme vu" : "masqué"}. <button type="button" class="lien-toast" data-annuler-vu="${echapper(vu.dataset.vu)}">Annuler</button>`);
     return;
   }
   const b = ev.target.closest("[data-epingler]");
@@ -496,14 +519,20 @@ $("programme").addEventListener("error", (ev) => {
 
 // --- films déjà vus : la liste, et « Remettre » ---
 function dessinerVus() {
-  const ids = idsVus(etat.vus);
-  const masques = new Set(toutes.filter(s => ids.has(String(s.film))).map(s => String(s.film))).size;
+  const ids = idsVus(etat.vus), prog = programmesAilleurs();
+  const duJour = new Set(toutes.map(s => String(s.film)));
+  const nbVus = [...duJour].filter(f => ids.has(f)).length;
+  const nbProg = [...duJour].filter(f => prog.has(f) && !ids.has(f)).length;
+  // la bascule « Revoir » : dès qu'un film de ce jour-là est (ou serait) masqué, ou qu'elle est cochée
+  $("bascule-revoir").hidden = !toutes.length || (!etat.revoir && !nbVus && !nbProg);
+  $("revoir").checked = etat.revoir;
   $("vus").hidden = !etat.vus.length || !toutes.length;
-  $("resume-vus").textContent = masques
-    ? `${masques} film${masques > 1 ? "s" : ""} déjà vu${masques > 1 ? "s" : ""} masqué${masques > 1 ? "s" : ""} ce jour-là`
-    : `Mes films déjà vus (${etat.vus.length})`;
+  const pl = (n, mot) => `${n} film${n > 1 ? "s" : ""} ${mot}${n > 1 ? "s" : ""}`;
+  const quoi = [nbVus && pl(nbVus, "déjà vu"), nbProg && pl(nbProg, "programmé") + " un autre jour"].filter(Boolean).join(" et ");
+  $("resume-vus").textContent = `Mes films déjà vus (${etat.vus.length})`;
   $("liste-vus").innerHTML = etat.vus.map(v => `<li><span>${echapper(v.titre || v.film)}</span>
     <button type="button" class="secondaire petit" data-remettre="${echapper(v.film)}">Remettre</button></li>`).join("");
+  return etat.revoir || !quoi ? "" : ` ${quoi}, masqué${nbVus + nbProg > 1 ? "s" : ""}.`;
 }
 function remettreVu(film) {
   etat.vus = retirerVu(etat.vus, film);
