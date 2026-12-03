@@ -1,12 +1,13 @@
-// Point d'entrée du site : choisir ses salles (#salles), dire quand on est libre (#dispos, étape 4), voir les séances (#seances)
-// les enchaîner (#enchainer, étape 6) et les épingler sur un calendrier (#calendrier, étape 7).
+// Point d'entrée du site : choisir ses salles (#salles), dire quand on est libre (#dispos, étape 4), voir les séances et
+// composer sa journée en les enchaînant (#seances, étapes 3 et 6), la retrouver sur un calendrier (#calendrier, étape 7).
 // Les salles choisies, les disponibilités et les préférences d'affichage restent dans le navigateur (aucun compte).
 import { chargerCinemas, chargerSeances, dernierReleve, chargerTrajets } from "./donnees.js";
 import { decoderTable, trajetsEntre, creerTableTrajets } from "./logique/trajets.js";
 import { isoJour, JOURS, plusJours } from "./logique/jours.js";
 import { lireDispos, erreurDisponibilites } from "./logique/disponibilites.js";
 import { lireEmpechements, erreurEmpechement, empechementsAVenir, quandEmpechement } from "./logique/empechements.js";
-import { finSeance, plageSeance, enchainementsPossibles, programmesDuJour, seancesCompatibles, lireReglages, completerReglages, bornesAttente, memeSeance } from "./logique/enchainements.js";
+import { finSeance, plageSeance, enchainementsPossibles, programmesDuJour, seancesCompatibles, lireReglages, completerReglages, bornesAttente, memeSeance, verifierSeance } from "./logique/enchainements.js";
+import { lireVus, idsVus, marquerVu, retirerVu, sansFilmsVus } from "./logique/vus.js";
 import { lienReservation } from "./logique/reservation.js";
 import { CLES, fusionner, exportDonnees } from "./logique/synchro.js";
 import { lireEpingles, versEpingle, cleEpingle, estEpinglee, basculerEpingle, nbAVenir, seancesDuJour, semainesCalendrier, fichierIcs, MAX_PAR_JOUR } from "./logique/calendrier.js";
@@ -62,6 +63,8 @@ const etat = {
   // séances épinglées sur le calendrier (étape 7), par jour : { "AAAA-MM-JJ": [{ cinema, film, heure, titre, duree, v, f, n, r }] }.
   // Clé « soirees » : celle des journées composées de l'étape 6, qui deviennent les séances épinglées de ces jours-là.
   soirees: lireEpingles(memoire.lire("soirees"), isoJour(new Date())),
+  vus: lireVus(memoire.lire("vus")),       // films déjà vus, masqués partout
+  plusIdees: false,         // montrer toutes les idées de programmes, pas seulement les 2 premières
 };
 // relit les réglages du navigateur (après les avoir récupérés du compte)
 function rechargerEtat() {
@@ -74,6 +77,7 @@ function rechargerEtat() {
   etat.reglages = lireReglages(memoire.lire("reglages"));
   etat.nbFilms = [2, 3].includes(Number(memoire.lire("nbFilms"))) ? Number(memoire.lire("nbFilms")) : 0;
   etat.soirees = lireEpingles(memoire.lire("soirees"), auj);
+  etat.vus = lireVus(memoire.lire("vus"));
   etat.trajets = null;
 }
 const enregistrerSalles = () => { memoire.ecrire("salles", JSON.stringify(etat.salles)); majCompteur(); };
@@ -89,13 +93,14 @@ const sallesTriees = () => [...etat.salles].sort((a, b) => nomCinema(a).localeCo
 // ============================== navigation ==============================
 function afficherOnglet() {
   let onglet = location.hash.slice(1);
-  const onglets = ["seances", "salles", "dispos", "enchainer", "calendrier", "compte"];
+  if (onglet === "enchainer") { history.replaceState(null, "", "#seances"); onglet = "seances"; }   // ancienne page, réunie à Séances
+  const onglets = ["seances", "salles", "dispos", "calendrier", "compte"];
   if (!onglets.includes(onglet)) onglet = etat.salles.length ? "seances" : "salles";
   for (const o of onglets) $(`vue-${o}`).hidden = onglet !== o;
   document.body.classList.toggle("large", onglet === "calendrier");
   document.querySelectorAll("[data-onglet]").forEach(a => a.setAttribute("aria-current", a.dataset.onglet === onglet ? "page" : "false"));
   if (onglet === "salles") afficherSalles(); else if (onglet === "dispos") afficherDispos();
-  else if (onglet === "enchainer") afficherEnchainer(); else if (onglet === "calendrier") afficherCalendrier();
+  else if (onglet === "calendrier") afficherCalendrier();
   else if (onglet === "compte") afficherCompte(); else afficherSeances();
   window.scrollTo(0, 0);
 }
@@ -244,26 +249,40 @@ $("liste-empechements").addEventListener("click", (ev) => {
   messageForm("etat-empechement", "Supprimé.", "ok");
 });
 
-// ============================== séances ==============================
+// ============================== séances et journée (Séances et Enchaîner réunis) ==============================
+// Une seule page pour le jour choisi :
+//   - en haut, « Ma journée » : les séances épinglées ce jour-là (elles vont sur le calendrier), dans l'ordre, avec le trajet
+//     et l'attente entre deux films, un bouton Réserver facultatif, puis ce qui peut venir juste après (ou juste avant) ;
+//     tant que la journée est vide, des idées de programmes calculées d'office ;
+//   - en dessous, toutes les séances (par film ou par salle) : toucher un horaire l'ajoute à la journée ou l'en retire.
+// Les films déjà vus sont masqués partout (logique/vus.js).
 const maintenantMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 const aujourdhui = () => isoJour(new Date());
+const cleSeance = (s) => `${s.cinema}|${s.film}|${s.heure}`;
+const enregistrerSoirees = () => { memoire.ecrire("soirees", JSON.stringify(etat.soirees)); majCompteur(); };
+const enregistrerVus = () => memoire.ecrire("vus", JSON.stringify(etat.vus));
+const texteAttente = (a) => a < 0 ? `arrivée pendant les pubs, ${-a} min après l'heure` : a === 0 ? "arrivée pile à l'heure" : `${a} min d'attente`;
+const texteLien = (l) => `${l.trajet ? `${l.trajet} min de trajet · ` : "sur place · "}${texteAttente(l.attente)}`;
+const debutFin = (s) => { const f = finSeance(s, etat.reglages); return `${echapper(s.heure)}${f ? `–${f}` : ""}`; };
+const filmsVusDuJour = () => { const ids = idsVus(etat.vus); return new Set(toutes.filter(s => ids.has(String(s.film))).map(s => s.film)); };
+const optionsEnch = () => ({ trajets: etat.trajets || creerTableTrajets(), reglages: etat.reglages, dispos: etat.dispos, empechements: etat.empechements, exclure: filmsVusDuJour() });
 
-function afficherJours(conteneur = "jours") {
+function afficherJours() {
   const auj = aujourdhui();
-  const jours = joursProposes(auj);
   if (!etat.jour || etat.jour < auj) etat.jour = auj;
-  $(conteneur).innerHTML = jours.map(j => `<button type="button" role="tab" data-jour="${j.iso}" aria-selected="${j.iso === etat.jour}" title="${echapper(j.long)}">${echapper(j.court)}</button>`).join("");
+  $("jours").innerHTML = joursProposes(auj).map(j => `<button type="button" role="tab" data-jour="${j.iso}" aria-selected="${j.iso === etat.jour}" title="${echapper(j.long)}">${echapper(j.court)}</button>`).join("");
 }
 $("jours").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-jour]");
   if (!b) return;
   etat.jour = b.dataset.jour;
+  etat.plusIdees = false;
   afficherSeances();
 });
 $("cherche-film").addEventListener("input", (ev) => { etat.texteFilm = ev.target.value; afficherSeances({ sansCharger: true }); });
 $("hors-creneaux").addEventListener("change", (ev) => { etat.horsCreneaux = ev.target.checked; afficherSeances({ sansCharger: true }); });
 $("vo").addEventListener("change", (ev) => { etat.vo = ev.target.checked; memoire.ecrire("vo", etat.vo ? "1" : "0"); afficherSeances({ sansCharger: true }); });
-document.querySelector(".segment").addEventListener("click", (ev) => {
+$("segment-vue").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-vue]");
   if (!b) return;
   etat.vue = b.dataset.vue;
@@ -271,164 +290,7 @@ document.querySelector(".segment").addEventListener("click", (ev) => {
   afficherSeances({ sansCharger: true });
 });
 
-const minutes = (d) => d ? `${Math.floor(d / 60)} h ${String(d % 60).padStart(2, "0")}` : "";
-const metaFilm = (f) => [minutes(f.duree), f.annee, f.genres?.slice(0, 2).join(", ")].filter(Boolean).map(echapper).join(" · ");
-const lienFilm = (f) => /^\d+$/.test(String(f.film)) ? `https://www.allocine.fr/film/fichefilm_gen_cfilm=${f.film}.html` : null;
-const affiche = (f) => f.affiche && /^https:\/\//.test(f.affiche)
-  ? `<img class="affiche" src="${echapper(f.affiche.replace("/img/", "/c_120_160/img/"))}" alt="" loading="lazy" width="60" height="80" data-originale="${echapper(f.affiche)}">`
-  : `<div class="affiche"></div>`;
-const titreFilm = (f) => {
-  const lien = lienFilm(f);
-  const t = `${echapper(f.titre)}${f.titreOriginal ? ` <span class="original">(${echapper(f.titreOriginal)})</span>` : ""}`;
-  return lien ? `<a href="${echapper(lien)}" target="_blank" rel="noopener">${t}</a>` : t;
-};
-// un horaire : lien vers la billetterie, version, format, avant-première ; fin du film au survol.
-// Une séance hors de tes créneaux (montrée seulement à la demande) est barrée, avec la raison.
-function horaire(s) {
-  const fin = finSeance({ heure: s.heure, duree: s.duree });
-  const lien = lienReservation(s);
-  const etiquettes = [s.v, s.f, s.ap ? "Avant-première" : null].filter(Boolean);
-  const raison = s.raison ? (s.raison.type === "empechement" ? `pendant « ${s.raison.texte} »` : s.raison.texte) : null;
-  const titre = [raison ? `Pas dans tes créneaux : ${raison}` : null, s.n ? "Séance de nuit, après minuit" : null, fin ? `fin vers ${fin}` : "durée inconnue", lien ? "réserver sur le site de la salle" : null].filter(Boolean).join(" · ");
-  const contenu = `<b>${echapper(s.heure)}</b>${etiquettes.map(e => `<i class="${e === "Avant-première" ? "ap" : ""}">${echapper(e)}</i>`).join("")}${s.raison ? `<i class="raison">${echapper(s.raison.type === "empechement" ? s.raison.texte : "pas libre")}</i>` : ""}`;
-  const classes = `horaire ${s.n ? "nuit" : ""} ${s.raison ? "hors" : ""}`;
-  const chip = lien
-    ? `<a class="${classes}" href="${echapper(lien)}" target="_blank" rel="noopener" title="${echapper(titre)}">${contenu}</a>`
-    : `<span class="${classes}" title="${echapper(titre)}">${contenu}</span>`;
-  // bouton épingle (étape 7) : ajoute la séance au calendrier, ou l'en retire
-  const ep = estEpinglee(etat.soirees, s);
-  return `<span class="groupe-horaire ${ep ? "epinglee" : ""}">${chip}<button type="button" class="epingle" data-epingler="${echapper(cleEpingle(s))}"
-    aria-pressed="${ep}" title="${ep ? "Retirer du calendrier" : "Épingler sur mon calendrier"}" aria-label="${ep ? "Retirer du calendrier" : "Épingler"} : ${echapper(s.titre)} à ${echapper(s.heure)}">${ICONE_EPINGLE}</button></span>`;
-}
-const ICONE_EPINGLE = `<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M15 3l6 6-2 1-3 3 .5 5-1.5 1.5-4-4L5 21l-1-1 5.5-6-4-4L7 8.5l5 .5 3-3z"/></svg>`;
-const horaires = (l) => `<div class="horaires">${l.map(horaire).join("")}</div>`;
-
-let docsDuJour = [];
-let demande = 0;
-async function afficherSeances({ sansCharger = false } = {}) {
-  afficherJours();
-  majCompteur();
-  $("vo").checked = etat.vo;
-  document.querySelectorAll("[data-vue]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.vue === etat.vue)));
-  const salles = sallesTriees();
-  if (!salles.length) {
-    $("resume").textContent = "";
-    $("programme").innerHTML = `<div class="carte invitation"><h2>Choisis d'abord tes salles</h2><p>Coche les cinémas de Paris où tu vas, et leurs séances s'afficheront ici, jour par jour.</p><a class="bouton" href="#salles">Choisir mes salles</a></div>`;
-    return;
-  }
-  if (!sansCharger) {
-    const n = ++demande;
-    $("info-epingle").hidden = true;
-    $("resume").textContent = "Chargement des séances…";
-    try {
-      const docs = await chargerSeances(salles, etat.jour);
-      if (n !== demande) return;          // un autre jour a été choisi entre-temps
-      docsDuJour = docs;
-    } catch (e) {
-      if (n !== demande) return;
-      $("resume").textContent = "";
-      $("programme").innerHTML = `<p class="vide">Impossible de lire les séances pour le moment. Vérifie ta connexion et recharge la page.</p>`;
-      return;
-    }
-  }
-  const auj = aujourdhui();
-  const toutes = seancesAPlat(docsDuJour);
-  const filtrees = filtrerSeances(toutes, { vo: etat.vo, texte: etat.texteFilm, maintenant: etat.jour === auj ? maintenantMinutes() : null });
-  const passees = etat.jour === auj ? filtrerSeances(toutes, { vo: etat.vo, texte: etat.texteFilm }).length - filtrees.length : 0;
-  // disponibilités : les séances hors créneaux sont retirées, ou montrées barrées si on le demande
-  const creneaux = { dispos: etat.dispos, empechements: etat.empechements };
-  const notees = filtrees.map(s => ({ ...s, raison: raisonHorsCreneau(s, creneaux) }));
-  const nbHors = notees.filter(s => s.raison).length;
-  const gardees = etat.horsCreneaux ? notees : notees.filter(s => !s.raison);
-  $("bascule-creneaux").hidden = !aRegle();
-  $("hors-creneaux").checked = etat.horsCreneaux;
-  $("filtre-creneaux").hidden = !aRegle();
-  $("filtre-creneaux").innerHTML = aRegle() ? `${nbHors
-    ? `${nbHors} séance${nbHors > 1 ? "s" : ""} hors de tes créneaux ${etat.horsCreneaux ? `${nbHors > 1 ? "sont barrées" : "est barrée"}` : `${nbHors > 1 ? "sont masquées" : "est masquée"}`}.`
-    : "Toutes les séances de ce jour tiennent dans tes créneaux."} <a href="#dispos">Mes dispos</a>` : "";
-  const libelle = libelleJour(etat.jour, auj).long;
-  const nbFilms = new Set(gardees.map(s => s.film)).size;
-  $("resume").textContent = gardees.length
-    ? `${libelle} : ${nbFilms} film${nbFilms > 1 ? "s" : ""}, ${gardees.length} séance${gardees.length > 1 ? "s" : ""} dans tes ${salles.length > 1 ? `${salles.length} salles` : "salle"}${passees ? ` (${passees} déjà commencée${passees > 1 ? "s" : ""}, masquée${passees > 1 ? "s" : ""})` : ""}.`
-    : "";
-  if (!gardees.length) {
-    const pourquoi = etat.texteFilm ? `Aucun film ne correspond à « ${echapper(etat.texteFilm)} » ce jour-là.`
-      : nbHors ? "Aucune séance ne tient dans tes créneaux ce jour-là. Coche « Quand je ne suis pas libre » pour les voir quand même."
-      : etat.vo && toutes.length ? "Aucune séance en VO ce jour-là dans tes salles."
-      : passees ? "Les séances d'aujourd'hui sont terminées. Regarde demain !"
-      : "Pas encore d'horaires pour ce jour-là dans tes salles. Les programmes de la semaine sortent le mardi.";
-    $("programme").innerHTML = `<p class="vide">${pourquoi}</p>`;
-    return;
-  }
-  $("programme").innerHTML = etat.vue === "film" ? vueParFilm(gardees, salles) : vueParSalle(gardees, salles);
-}
-
-function vueParFilm(seances, salles) {
-  return parFilm(seances, salles).map(f => `
-    <article class="film">
-      ${affiche(f)}
-      <div class="corps">
-        <h3>${titreFilm(f)}</h3>
-        <p class="meta">${metaFilm(f)}</p>
-        ${f.cinemas.map(c => `<div class="ligne"><span class="lieu">${echapper(nomCinema(c.cinema))}</span>${horaires(c.seances)}</div>`).join("")}
-      </div>
-    </article>`).join("");
-}
-function vueParSalle(seances, salles) {
-  return parCinema(seances, salles).map(c => {
-    const cine = etat.parId.get(c.cinema);
-    return `
-    <section class="cinema">
-      <h2>${echapper(nomCinema(c.cinema))} <small>${echapper(cine?.arrondissement ? libelleArrondissement(cine.arrondissement) : "")}</small></h2>
-      ${c.films.length ? c.films.map(f => `
-        <article class="film compact">
-          <div class="corps">
-            <h3>${titreFilm(f)}</h3>
-            <p class="meta">${metaFilm(f)}</p>
-            ${horaires(f.seances)}
-          </div>
-        </article>`).join("") : `<p class="vide petit">Pas de séance ce jour-là${etat.vo || etat.texteFilm ? " avec ces filtres" : ""}.</p>`}
-    </section>`;
-  }).join("");
-}
-
-// affiche réduite introuvable : l'affiche d'origine, sinon un cadre vide
-// épingler une séance depuis la page Séances
-$("programme").addEventListener("click", (ev) => {
-  const b = ev.target.closest("[data-epingler]");
-  if (!b) return;
-  const s = seancesAPlat(docsDuJour).find(x => cleEpingle(x) === b.dataset.epingler);
-  if (!s) return;
-  const avant = estEpinglee(etat.soirees, s);
-  if (!avant && (etat.soirees[s.jour] || []).length >= MAX_PAR_JOUR) { $("info-epingle").textContent = `Déjà ${MAX_PAR_JOUR} séances épinglées ce jour-là.`; return; }
-  etat.soirees = basculerEpingle(etat.soirees, s);
-  enregistrerSoirees();
-  const conflit = !avant && seancesDuJour(etat.soirees, s.jour, { trajets: etat.trajets, reglages: etat.reglages }).find(x => cleEpingle(x) === cleEpingle(s) && x.etat === "conflit");
-  $("info-epingle").innerHTML = avant ? `Retirée du calendrier : ${echapper(s.titre)} à ${echapper(s.heure)}.`
-    : `Épinglée : ${echapper(s.titre)} à ${echapper(s.heure)}.${conflit ? ` <b>Attention, elle chevauche ${echapper(conflit.avec.titre || "une autre séance")} (${echapper(conflit.avec.heure)}).</b>` : ""} <a href="#calendrier">Voir mon calendrier</a>`;
-  $("info-epingle").hidden = false;
-  afficherSeances({ sansCharger: true });
-});
-$("programme").addEventListener("error", (ev) => {
-  const img = ev.target;
-  if (img.tagName !== "IMG") return;
-  if (img.dataset.originale && img.src !== img.dataset.originale) img.src = img.dataset.originale;
-  else img.replaceWith(Object.assign(document.createElement("div"), { className: "affiche" }));
-}, true);
-
-// ============================== enchaînements (étape 6) ==============================
-// Deux façons d'enchaîner les films d'un jour dans ses salles, en tenant compte des trajets, de l'attente acceptée
-// (Mes règles) et des disponibilités :
-//   - « Idées de programmes » : les meilleurs doubles, triples… programmes calculés d'office ;
-//   - « Ma journée » : on part d'une séance, puis le site propose ce qui peut venir juste avant ou juste après.
-// La journée composée, ce sont les séances épinglées de ce jour (étape 7) : elle apparaît sur le calendrier.
-const cleSeance = (s) => `${s.cinema}|${s.film}|${s.heure}`;
-const enregistrerSoirees = () => { memoire.ecrire("soirees", JSON.stringify(etat.soirees)); majCompteur(); };
-const texteAttente = (a) => a < 0 ? `arrivée pendant les pubs, ${-a} min après l'heure` : a === 0 ? "arrivée pile à l'heure" : `${a} min d'attente`;
-const texteLien = (l) => `${l.trajet ? `${l.trajet} min de trajet · ` : "sur place · "}${texteAttente(l.attente)}`;
-const debutFin = (s) => { const f = finSeance(s, etat.reglages); return `${echapper(s.heure)}${f ? `–${f}` : ""}`; };
-const optionsEnch = () => ({ trajets: etat.trajets || creerTableTrajets(), reglages: etat.reglages, dispos: etat.dispos, empechements: etat.empechements });
-
+// --- mes règles d'enchaînement (attente minimale et maximale) ---
 function resumeReglages() {
   const b = bornesAttente(etat.reglages);
   return b.min > 0 ? `de ${b.min} à ${b.max} min d'attente entre deux films`
@@ -446,33 +308,215 @@ function changerReglages() {
   etat.reglages = completerReglages({ ...etat.reglages, attenteMin: Number($("attente-min").value),
     attenteMax: Number($("attente-max").value), pendantPubs: $("pendant-pubs").checked });
   memoire.ecrire("reglages", JSON.stringify({ attenteMin: etat.reglages.attenteMin, attenteMax: etat.reglages.attenteMax, pendantPubs: etat.reglages.pendantPubs }));
-  afficherReglages();
-  afficherEnchainer({ sansCharger: true });
+  afficherSeances({ sansCharger: true });
 }
 for (const id of ["attente-min", "attente-max"]) $(id).addEventListener("input", changerReglages);
 $("pendant-pubs").addEventListener("change", changerReglages);
-$("nb-films").addEventListener("click", (ev) => {
-  const b = ev.target.closest("[data-nb]");
-  if (!b) return;
-  etat.nbFilms = Number(b.dataset.nb);
-  memoire.ecrire("nbFilms", String(etat.nbFilms));
-  afficherEnchainer({ sansCharger: true });
-});
-$("vo-ench").addEventListener("change", (ev) => { etat.vo = ev.target.checked; memoire.ecrire("vo", etat.vo ? "1" : "0"); afficherEnchainer({ sansCharger: true }); });
-$("jours-ench").addEventListener("click", (ev) => {
-  const b = ev.target.closest("[data-jour]");
-  if (!b) return;
-  etat.jour = b.dataset.jour;
-  afficherEnchainer();
+
+// --- présentation d'un film ---
+const minutes = (d) => d ? `${Math.floor(d / 60)} h ${String(d % 60).padStart(2, "0")}` : "";
+const metaFilm = (f) => [minutes(f.duree), f.annee, f.genres?.slice(0, 2).join(", ")].filter(Boolean).map(echapper).join(" · ");
+const lienFilm = (f) => /^\d+$/.test(String(f.film)) ? `https://www.allocine.fr/film/fichefilm_gen_cfilm=${f.film}.html` : null;
+const affiche = (f) => f.affiche && /^https:\/\//.test(f.affiche)
+  ? `<img class="affiche" src="${echapper(f.affiche.replace("/img/", "/c_120_160/img/"))}" alt="" loading="lazy" width="60" height="80" data-originale="${echapper(f.affiche)}">`
+  : `<div class="affiche"></div>`;
+const titreFilm = (f) => {
+  const lien = lienFilm(f);
+  const t = `${echapper(f.titre)}${f.titreOriginal ? ` <span class="original">(${echapper(f.titreOriginal)})</span>` : ""}`;
+  return lien ? `<a href="${echapper(lien)}" target="_blank" rel="noopener">${t}</a>` : t;
+};
+const boutonVu = (f) => `<button type="button" class="vu-bouton" data-vu="${echapper(String(f.film))}" data-titre="${echapper(f.titre)}"
+  title="Je l'ai déjà vu : ne plus le proposer">Déjà vu</button>`;
+
+// un horaire : le toucher ajoute la séance à la journée (et au calendrier), ou l'en retire. Version, format, avant-première ;
+// fin du film au survol. Hors de tes créneaux (montrée seulement à la demande) : barrée, avec la raison.
+// Qui chevauche une séance déjà dans la journée : en pointillés.
+function horaire(s, chaine) {
+  const fin = finSeance(s, etat.reglages);
+  const ep = estEpinglee(etat.soirees, s);
+  const conflit = !ep && chaine.length ? verifierSeance(s, chaine, { trajets: etat.trajets, reglages: etat.reglages }) : null;
+  const etiquettes = [s.v, s.f, s.ap ? "Avant-première" : null].filter(Boolean);
+  const raison = s.raison ? (s.raison.type === "empechement" ? `pendant « ${s.raison.texte} »` : s.raison.texte) : null;
+  const titre = [ep ? "Dans ta journée : touche pour la retirer" : "Touche pour l'ajouter à ta journée",
+    raison ? `pas dans tes créneaux : ${raison}` : null, conflit?.etat === "conflit" ? `chevauche ${conflit.avec.titre || "une séance de ta journée"}` : null,
+    s.n ? "séance de nuit, après minuit" : null, fin ? `fin vers ${fin}` : "durée inconnue"].filter(Boolean).join(" · ");
+  const classes = ["horaire", s.n && "nuit", s.raison && "hors", ep && "epinglee", conflit?.etat === "conflit" && "chevauche"].filter(Boolean).join(" ");
+  return `<button type="button" class="${classes}" data-epingler="${echapper(cleEpingle(s))}" aria-pressed="${ep}" title="${echapper(titre)}"
+    aria-label="${echapper(`${s.titre} à ${s.heure}`)}${ep ? ", dans ta journée" : ""}">${ep ? ICONE_COCHE : ""}<b>${echapper(s.heure)}</b>${etiquettes.map(e => `<i class="${e === "Avant-première" ? "ap" : ""}">${echapper(e)}</i>`).join("")}${s.raison ? `<i class="raison">${echapper(s.raison.type === "empechement" ? s.raison.texte : "pas libre")}</i>` : ""}</button>`;
+}
+const ICONE_COCHE = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>`;
+const horaires = (l, chaine) => `<div class="horaires">${l.map(s => horaire(s, chaine)).join("")}</div>`;
+
+let toutes = [];             // toutes les séances du jour affiché, dans les salles choisies
+let seancesEnch = [];        // celles qu'on peut encore voir (VO, déjà commencées, films vus écartés) : base des enchaînements
+let demande = 0;
+
+async function afficherSeances({ sansCharger = false } = {}) {
+  afficherJours();
+  majCompteur();
+  afficherReglages();
+  $("vo").checked = etat.vo;
+  document.querySelectorAll("[data-vue]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.vue === etat.vue)));
+  const salles = sallesTriees();
+  if (!salles.length) {
+    $("resume").textContent = ""; $("soiree").innerHTML = ""; $("filtre-creneaux").hidden = true;
+    $("entete-liste").hidden = $("aide-liste").hidden = $("vus").hidden = true;
+    $("programme").innerHTML = `<div class="carte invitation"><h2>Choisis d'abord tes salles</h2><p>Coche les cinémas de Paris où tu vas : leurs séances s'afficheront ici, jour par jour, et tu pourras composer tes journées, trajets compris.</p><a class="bouton" href="#salles">Choisir mes salles</a></div>`;
+    return;
+  }
+  if (!sansCharger) {
+    const n = ++demande;
+    $("resume").textContent = "Chargement des séances…";
+    try {
+      const [docs] = await Promise.all([chargerSeances(salles, etat.jour), tableTrajets()]);
+      if (n !== demande) return;          // un autre jour a été choisi entre-temps
+      toutes = seancesAPlat(docs);
+    } catch {
+      if (n !== demande) return;
+      $("resume").textContent = ""; $("soiree").innerHTML = "";
+      $("programme").innerHTML = `<p class="vide">Impossible de lire les séances pour le moment. Vérifie ta connexion et recharge la page.</p>`;
+      return;
+    }
+  }
+  const auj = aujourdhui();
+  const maintenant = etat.jour === auj ? maintenantMinutes() : null;
+  const nonVues = sansFilmsVus(toutes, etat.vus);
+  seancesEnch = filtrerSeances(nonVues, { vo: etat.vo, maintenant });
+  dessinerVus();
+
+  // --- la liste : disponibilités (séances hors créneaux retirées, ou barrées à la demande), recherche ---
+  const filtrees = filtrerSeances(nonVues, { vo: etat.vo, texte: etat.texteFilm, maintenant });
+  const passees = maintenant != null ? filtrerSeances(nonVues, { vo: etat.vo, texte: etat.texteFilm }).length - filtrees.length : 0;
+  const creneaux = { dispos: etat.dispos, empechements: etat.empechements };
+  const notees = filtrees.map(s => ({ ...s, raison: raisonHorsCreneau(s, creneaux) }));
+  const nbHors = notees.filter(s => s.raison).length;
+  const gardees = etat.horsCreneaux ? notees : notees.filter(s => !s.raison);
+  $("bascule-creneaux").hidden = !aRegle();
+  $("hors-creneaux").checked = etat.horsCreneaux;
+  $("filtre-creneaux").hidden = !aRegle();
+  $("filtre-creneaux").innerHTML = aRegle() ? `${nbHors
+    ? `${nbHors} séance${nbHors > 1 ? "s" : ""} hors de tes créneaux ${etat.horsCreneaux ? `${nbHors > 1 ? "sont barrées" : "est barrée"}` : `${nbHors > 1 ? "sont masquées" : "est masquée"}`}.`
+    : "Toutes les séances de ce jour tiennent dans tes créneaux."} <a href="#dispos">Mes dispos</a>` : "";
+  const nbFilms = new Set(gardees.map(s => s.film)).size;
+  const sansTrajets = !etat.trajets && salles.length > 1;
+  $("resume").textContent = gardees.length
+    ? `${libelleJour(etat.jour, auj).long} : ${nbFilms} film${nbFilms > 1 ? "s" : ""}, ${gardees.length} séance${gardees.length > 1 ? "s" : ""} dans tes ${salles.length > 1 ? `${salles.length} salles` : "salle"}${passees ? ` (${passees} déjà commencée${passees > 1 ? "s" : ""}, masquée${passees > 1 ? "s" : ""})` : ""}.${sansTrajets ? " Temps de trajet indisponibles : seuls les enchaînements dans une même salle sont proposés." : ""}`
+    : "";
+
+  const chaine = chaineDuJour();
+  dessinerJournee(chaine);
+  $("entete-liste").hidden = $("aide-liste").hidden = !gardees.length;
+  if (!gardees.length) {
+    const pourquoi = etat.texteFilm ? `Aucun film ne correspond à « ${echapper(etat.texteFilm)} » ce jour-là.`
+      : nbHors ? "Aucune séance ne tient dans tes créneaux ce jour-là. Coche « Quand je ne suis pas libre » pour les voir quand même."
+      : etat.vo && toutes.length ? "Aucune séance en VO ce jour-là dans tes salles."
+      : passees ? "Les séances d'aujourd'hui sont terminées. Regarde demain !"
+      : toutes.length ? "Tu as déjà vu tous les films de ce jour-là."
+      : "Pas encore d'horaires pour ce jour-là dans tes salles. Les programmes de la semaine sortent le mardi.";
+    $("programme").innerHTML = `<p class="vide">${pourquoi}</p>`;
+    return;
+  }
+  $("programme").innerHTML = etat.vue === "film" ? vueParFilm(gardees, salles, chaine) : vueParSalle(gardees, salles, chaine);
+}
+
+function vueParFilm(seances, salles, chaine) {
+  return parFilm(seances, salles).map(f => `
+    <article class="film">
+      ${affiche(f)}
+      <div class="corps">
+        <div class="titre-film"><h3>${titreFilm(f)}</h3>${boutonVu(f)}</div>
+        <p class="meta">${metaFilm(f)}</p>
+        ${f.cinemas.map(c => `<div class="ligne"><span class="lieu">${echapper(nomCinema(c.cinema))}</span>${horaires(c.seances, chaine)}</div>`).join("")}
+      </div>
+    </article>`).join("");
+}
+function vueParSalle(seances, salles, chaine) {
+  return parCinema(seances, salles).map(c => {
+    const cine = etat.parId.get(c.cinema);
+    return `
+    <section class="cinema">
+      <h2>${echapper(nomCinema(c.cinema))} <small>${echapper(cine?.arrondissement ? libelleArrondissement(cine.arrondissement) : "")}</small></h2>
+      ${c.films.length ? c.films.map(f => `
+        <article class="film compact">
+          ${affiche(f)}
+          <div class="corps">
+            <div class="titre-film"><h3>${titreFilm(f)}</h3>${boutonVu(f)}</div>
+            <p class="meta">${metaFilm(f)}</p>
+            ${horaires(f.seances, chaine)}
+          </div>
+        </article>`).join("") : `<p class="vide petit">Pas de séance ce jour-là${etat.vo || etat.texteFilm ? " avec ces filtres" : ""}.</p>`}
+    </section>`;
+  }).join("");
+}
+
+// petit message en bas de l'écran après un ajout ou un retrait
+let minuteurToast = null;
+function toast(html) {
+  const t = $("toast");
+  t.innerHTML = html;
+  t.hidden = false;
+  clearTimeout(minuteurToast);
+  minuteurToast = setTimeout(() => { t.hidden = true; }, 5000);
+}
+$("toast").addEventListener("click", (ev) => {
+  if (!ev.target.closest("[data-voir-journee]")) return;
+  $("toast").hidden = true;
+  $("soiree").scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
-let seancesEnch = [];        // séances du jour affiché, filtrées (VO, déjà commencées)
-let toutesEnch = [];         // toutes les séances du jour affiché
-let demandeEnch = 0;
-// les séances épinglées du jour, retrouvées dans le programme du jour (une séance disparue du programme, ou d'une salle
-// qu'on ne suit plus, garde ce qui a été noté en l'épinglant)
+// toucher un horaire : ajouter la séance à la journée, ou l'en retirer ; « Déjà vu » : masquer le film
+$("programme").addEventListener("click", (ev) => {
+  const vu = ev.target.closest("[data-vu]");
+  if (vu) {
+    etat.vus = marquerVu(etat.vus, { film: vu.dataset.vu, titre: vu.dataset.titre });
+    enregistrerVus();
+    afficherSeances({ sansCharger: true });
+    toast(`« ${echapper(vu.dataset.titre)} » est masqué. <button type="button" class="lien-toast" data-annuler-vu="${echapper(vu.dataset.vu)}">Annuler</button>`);
+    return;
+  }
+  const b = ev.target.closest("[data-epingler]");
+  if (!b) return;
+  const s = toutes.find(x => cleEpingle(x) === b.dataset.epingler);
+  if (!s) return;
+  const avant = estEpinglee(etat.soirees, s);
+  if (!avant && (etat.soirees[s.jour] || []).length >= MAX_PAR_JOUR) { toast(`Déjà ${MAX_PAR_JOUR} séances dans ta journée.`); return; }
+  etat.soirees = basculerEpingle(etat.soirees, s);
+  enregistrerSoirees();
+  const conflit = !avant && seancesDuJour(etat.soirees, s.jour, { trajets: etat.trajets, reglages: etat.reglages }).find(x => cleEpingle(x) === cleEpingle(s) && x.etat === "conflit");
+  afficherSeances({ sansCharger: true });
+  toast(avant ? `Retirée de ta journée : ${echapper(s.titre)} à ${echapper(s.heure)}.`
+    : `Ajoutée à ta journée : ${echapper(s.titre)} à ${echapper(s.heure)}.${conflit ? ` <b>Elle chevauche ${echapper(conflit.avec.titre || "une autre séance")} (${echapper(conflit.avec.heure)}).</b>` : ""} <button type="button" class="lien-toast" data-voir-journee>Voir ma journée</button>`);
+});
+$("programme").addEventListener("error", (ev) => {
+  const img = ev.target;
+  if (img.tagName !== "IMG") return;
+  if (img.dataset.originale && img.src !== img.dataset.originale) img.src = img.dataset.originale;
+  else img.replaceWith(Object.assign(document.createElement("div"), { className: "affiche" }));
+}, true);
+
+// --- films déjà vus : la liste, et « Remettre » ---
+function dessinerVus() {
+  const ids = idsVus(etat.vus);
+  const masques = new Set(toutes.filter(s => ids.has(String(s.film))).map(s => String(s.film))).size;
+  $("vus").hidden = !etat.vus.length || !toutes.length;
+  $("resume-vus").textContent = masques
+    ? `${masques} film${masques > 1 ? "s" : ""} déjà vu${masques > 1 ? "s" : ""} masqué${masques > 1 ? "s" : ""} ce jour-là`
+    : `Mes films déjà vus (${etat.vus.length})`;
+  $("liste-vus").innerHTML = etat.vus.map(v => `<li><span>${echapper(v.titre || v.film)}</span>
+    <button type="button" class="secondaire petit" data-remettre="${echapper(v.film)}">Remettre</button></li>`).join("");
+}
+function remettreVu(film) {
+  etat.vus = retirerVu(etat.vus, film);
+  enregistrerVus();
+  afficherSeances({ sansCharger: true });
+}
+$("liste-vus").addEventListener("click", (ev) => { const b = ev.target.closest("[data-remettre]"); if (b) remettreVu(b.dataset.remettre); });
+$("toast").addEventListener("click", (ev) => { const b = ev.target.closest("[data-annuler-vu]"); if (b) { remettreVu(b.dataset.annulerVu); $("toast").hidden = true; } });
+
+// --- la journée : les séances épinglées du jour, retrouvées dans le programme du jour (une séance disparue du programme,
+// ou d'une salle qu'on ne suit plus, garde ce qui a été noté en l'épinglant) ---
 function chaineDuJour() {
-  const l = (etat.soirees[etat.jour] || []).map(x => toutesEnch.find(s => cleSeance(s) === cleSeance(x)) || { ...x, jour: etat.jour, titre: x.titre || "Séance épinglée" });
+  const l = (etat.soirees[etat.jour] || []).map(x => toutes.find(s => cleSeance(s) === cleSeance(x)) || { ...x, jour: etat.jour, titre: x.titre || "Séance épinglée" });
   return l.sort((a, b) => plageSeance(a).debut - plageSeance(b).debut);
 }
 function enregistrerChaine(chaine) {
@@ -480,106 +524,54 @@ function enregistrerChaine(chaine) {
   else delete etat.soirees[etat.jour];
   enregistrerSoirees();
 }
+// une étape du programme : heure, film, cinéma (en rouge), puis les boutons
+const etape = (s, actions = "") => `<li class="etape">
+  <span class="h">${debutFin(s)}</span>
+  <span class="quoi"><b>${echapper(s.titre)}</b>${s.v ? ` <i>${echapper(s.v)}</i>` : ""}<span class="cine">${echapper(nomCinema(s.cinema))}</span></span>
+  ${actions ? `<span class="actions-etape">${actions}</span>` : ""}</li>`;
 
-async function afficherEnchainer({ sansCharger = false } = {}) {
-  afficherJours("jours-ench");
-  afficherReglages();
-  $("vo-ench").checked = etat.vo;
-  document.querySelectorAll("[data-nb]").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.nb) === etat.nbFilms)));
-  const salles = sallesTriees();
-  if (!salles.length) {
-    $("resume-ench").textContent = ""; $("idees").innerHTML = ""; $("creneaux-ench").hidden = true;
-    $("soiree").innerHTML = `<div class="carte invitation"><h2>Choisis d'abord tes salles</h2><p>Le site cherchera comment enchaîner leurs films, trajets compris.</p><a class="bouton" href="#salles">Choisir mes salles</a></div>`;
-    return;
-  }
-  if (!sansCharger) {
-    const n = ++demandeEnch;
-    $("resume-ench").textContent = "Chargement des séances…";
-    try {
-      const [docs] = await Promise.all([chargerSeances(salles, etat.jour), tableTrajets()]);
-      if (n !== demandeEnch) return;
-      toutesEnch = seancesAPlat(docs);
-    } catch {
-      if (n !== demandeEnch) return;
-      $("resume-ench").textContent = ""; $("idees").innerHTML = "";
-      $("soiree").innerHTML = `<p class="vide">Impossible de lire les séances pour le moment. Vérifie ta connexion et recharge la page.</p>`;
-      return;
-    }
-  }
-  const auj = aujourdhui();
-  seancesEnch = filtrerSeances(toutesEnch, { vo: etat.vo, maintenant: etat.jour === auj ? maintenantMinutes() : null });
-  const compatibles = seancesCompatibles(seancesEnch, { dispos: etat.dispos, empechements: etat.empechements, reglages: etat.reglages });
-  const nbHors = seancesEnch.length - compatibles.length;
-  $("creneaux-ench").hidden = !nbHors;
-  $("creneaux-ench").innerHTML = nbHors ? `${nbHors} séance${nbHors > 1 ? "s" : ""} hors de tes créneaux ${nbHors > 1 ? "sont écartées" : "est écartée"}. <a href="#dispos">Mes dispos</a>` : "";
-  const sansTrajets = !etat.trajets && salles.length > 1;
-  $("resume-ench").textContent = `${libelleJour(etat.jour, auj).long} : ${compatibles.length} séance${compatibles.length > 1 ? "s" : ""} possible${compatibles.length > 1 ? "s" : ""} dans tes ${salles.length > 1 ? `${salles.length} salles` : "salle"}.${sansTrajets ? " Temps de trajet indisponibles : seuls les enchaînements dans une même salle sont proposés." : ""}`;
-  if (!compatibles.length) {
-    $("idees").innerHTML = "";
-    $("soiree").innerHTML = `<p class="vide">${seancesEnch.length ? "Aucune séance ne tient dans tes créneaux ce jour-là."
-      : etat.vo && toutesEnch.length ? "Aucune séance en VO ce jour-là dans tes salles."
-      : etat.jour === auj && toutesEnch.length ? "Les séances d'aujourd'hui sont terminées. Regarde demain !"
-      : "Pas encore d'horaires pour ce jour-là dans tes salles. Les programmes de la semaine sortent le mardi."}</p>`;
-    return;
-  }
-  const chaine = chaineDuJour();
-  $("nb-films").hidden = chaine.length > 0;
-  if (chaine.length) { $("idees").innerHTML = ""; dessinerChaine(chaine); }
-  else { dessinerIdees(); dessinerDepart(compatibles); }
+function dessinerJournee(chaine) {
+  if (chaine.length) return dessinerChaine(chaine);
+  const possibles = seancesCompatibles(seancesEnch, { dispos: etat.dispos, empechements: etat.empechements, reglages: etat.reglages });
+  if (!possibles.length) { $("soiree").innerHTML = ""; return; }
+  dessinerIdees();
 }
 
-// --- idées de programmes ---
+// --- journée vide : idées de programmes ---
+const IDEES_MONTREES = 2;
 function dessinerIdees() {
   const idees = programmesDuJour(seancesEnch, { ...optionsEnch(), ...(etat.nbFilms ? { longueur: etat.nbFilms } : {}) });
-  $("nb-films").hidden = false;
-  $("idees").innerHTML = idees.length ? `
-    <h2 class="titre-ench">Idées de programmes</h2>
-    <p class="aide petit">${etat.nbFilms ? `${etat.nbFilms} films` : "Le plus de films possible"}, avec le moins d'attente et de trajet, en respectant tes règles et tes créneaux.</p>
-    ${idees.map((p, i) => `
-      <article class="carte programme">
-        <header><b>${p.seances.length} films</b> <span>${echapper(p.seances[0].heure)} → ${finSeance(p.seances.at(-1), etat.reglages) || "?"}</span></header>
-        <ol class="etapes">${p.seances.map((s, k) => `
-          ${k ? `<li class="lien">${echapper(texteLien(p.liens[k - 1]))}</li>` : ""}
-          <li class="etape"><span><b>${debutFin(s)}</b> ${echapper(s.titre)}${s.v ? ` <i>${echapper(s.v)}</i>` : ""}<small>${echapper(nomCinema(s.cinema))}</small></span></li>`).join("")}
-        </ol>
-        <button type="button" class="secondaire" data-programme="${i}">Épingler ce programme</button>
-      </article>`).join("")}` : `<p class="vide petit">Aucun enchaînement${etat.nbFilms ? ` de ${etat.nbFilms} films` : ""} possible ce jour-là avec tes règles (${echapper(resumeReglages())}).</p>`;
-  $("idees").dataset.programmes = JSON.stringify(idees.map(p => p.seances.map(cleSeance)));
-}
-$("idees").addEventListener("click", (ev) => {
-  const b = ev.target.closest("[data-programme]");
-  if (!b) return;
-  const cles = JSON.parse($("idees").dataset.programmes || "[]")[Number(b.dataset.programme)] || [];
-  enregistrerChaine(cles.map(c => toutesEnch.find(s => cleSeance(s) === c)).filter(Boolean));
-  afficherEnchainer({ sansCharger: true });
-  $("soiree").scrollIntoView({ behavior: "smooth", block: "start" });
-});
-
-// --- composer sa journée : choix du premier film ---
-function dessinerDepart(compatibles) {
+  const montrees = etat.plusIdees ? idees : idees.slice(0, IDEES_MONTREES);
   $("soiree").innerHTML = `
-    <h2 class="titre-ench">Ou compose ta journée</h2>
-    <p class="aide petit">Choisis une séance : le site te proposera les films à voir juste avant ou juste après, trajet compris.</p>
-    ${parFilm(compatibles, sallesTriees()).map(f => `
-      <article class="film compact">
-        <div class="corps">
-          <h3>${echapper(f.titre)}</h3>
-          <p class="meta">${metaFilm(f)}</p>
-          ${f.cinemas.map(c => `<div class="ligne"><span class="lieu">${echapper(nomCinema(c.cinema))}</span><div class="horaires">${c.seances.map(s =>
-            `<button type="button" class="horaire choix" data-ajouter="${echapper(cleSeance(s))}" title="${echapper(finSeance(s) ? `fin vers ${finSeance(s)}` : "durée inconnue")}"><b>${echapper(s.heure)}</b>${s.v ? `<i>${echapper(s.v)}</i>` : ""}</button>`).join("")}</div></div>`).join("")}
+    <section class="carte journee vide-journee">
+      <div class="entete-idees">
+        <h2>Ma journée</h2>
+        <div class="segment" role="group" aria-label="Nombre de films">
+          ${[[0, "Le plus possible"], [2, "2 films"], [3, "3 films"]].map(([n, t]) => `<button type="button" data-nb="${n}" aria-pressed="${etat.nbFilms === n}">${t}</button>`).join("")}
         </div>
-      </article>`).join("")}`;
+      </div>
+      <p class="aide petit">Touche un horaire plus bas pour commencer ta journée : le site te proposera ce qui peut venir juste avant ou juste après, trajet compris.
+        Ou pars d'une de ces idées${etat.nbFilms ? ` de ${etat.nbFilms} films` : ""}, avec le moins d'attente et de trajet :</p>
+      ${idees.length ? `<div class="idees">${montrees.map((p, i) => `
+        <article class="programme">
+          <header><b>${p.seances.length} films</b> <span>${echapper(p.seances[0].heure)} → ${finSeance(p.seances.at(-1), etat.reglages) || "?"}</span></header>
+          <ol class="etapes">${p.seances.map((s, k) => `${k ? `<li class="lien">${echapper(texteLien(p.liens[k - 1]))}</li>` : ""}${etape(s)}`).join("")}</ol>
+          <button type="button" class="secondaire petit" data-programme="${i}">Choisir ce programme</button>
+        </article>`).join("")}</div>
+        ${idees.length > montrees.length ? `<button type="button" class="lien-jour" data-plus-idees>Voir ${idees.length - montrees.length} autre${idees.length - montrees.length > 1 ? "s" : ""} idée${idees.length - montrees.length > 1 ? "s" : ""}</button>` : ""}`
+      : `<p class="vide petit">Aucun enchaînement${etat.nbFilms ? ` de ${etat.nbFilms} films` : ""} possible ce jour-là avec tes règles (${echapper(resumeReglages())}).</p>`}
+    </section>`;
+  $("soiree").dataset.programmes = JSON.stringify(idees.map(p => p.seances.map(cleSeance)));
 }
 
 // --- la journée composée et ce qui peut s'y ajouter ---
 function candidats(liste, ou) {
-  if (!liste.length) return "";
   let cinema = null;
   return liste.map(o => {
-    const titre = o.cinema !== cinema ? `<h4 class="salle-ench">${o.trajet === 0 ? "Sur place" : `${echapper(nomCinema(o.cinema))} · ${o.trajet} min de trajet`}</h4>` : "";
+    const titre = o.cinema !== cinema ? `<h4 class="salle-ench">${echapper(nomCinema(o.cinema))} <span>${o.trajet === 0 ? "sur place" : `${o.trajet} min de trajet`}</span></h4>` : "";
     cinema = o.cinema;
     const fin = finSeance(o, etat.reglages);
-    return `${titre}<button type="button" class="candidat" data-ajouter="${echapper(cleSeance(o))}" data-ou="${ou}">
+    return `${titre}<button type="button" class="candidat" data-ajouter="${echapper(cleSeance(o))}">
       <b>${echapper(o.heure)}</b> <span class="t">${echapper(o.titre)}${o.v ? ` <i>${echapper(o.v)}</i>` : ""}</span>
       <small>${ou === "apres" ? texteAttente(o.attente) : `${o.attente < 0 ? `tu arrives ${-o.attente} min après l'heure` : `${o.attente} min d'attente ensuite`}`} · ${fin ? `fin vers ${fin}` : "durée inconnue, comptée 2 h"}</small>
     </button>`;
@@ -590,6 +582,7 @@ function dessinerChaine(chaine) {
   const premier = chaine[0], dernier = chaine.at(-1);
   const apres = enchainementsPossibles(dernier, seancesEnch, { ...opts, sens: "apres" });
   const avant = enchainementsPossibles(premier, seancesEnch, { ...opts, sens: "avant" });
+  const passe = etat.jour < aujourdhui();
   const etapes = chaine.map((s, k) => {
     let lien = "";
     if (k) {
@@ -597,30 +590,39 @@ function dessinerChaine(chaine) {
       const attente = plageSeance(s).debut - plageSeance(p, etat.reglages).fin - (trajet ?? 0);
       lien = `<li class="lien">${trajet == null ? "trajet inconnu" : attente < -etat.reglages.retardTolere ? `<b class="alerte">Les deux films se chevauchent</b>` : echapper(texteLien({ trajet, attente }))}</li>`;
     }
-    const resa = lienReservation(s);
-    return `${lien}<li class="etape"><span><b>${debutFin(s)}</b> ${echapper(s.titre)}${s.v ? ` <i>${echapper(s.v)}</i>` : ""}<small>${echapper(nomCinema(s.cinema))}</small></span>
-      <span class="actions-etape">${resa ? `<a class="secondaire petit" href="${echapper(resa)}" target="_blank" rel="noopener">Réserver ↗</a>` : ""}
-      ${k === 0 || k === chaine.length - 1 ? `<button type="button" class="secondaire petit" data-retirer="${echapper(cleSeance(s))}" aria-label="Retirer ${echapper(s.titre)}">Retirer</button>` : ""}</span></li>`;
+    const resa = !passe && lienReservation(s);
+    return lien + etape(s, `${resa ? `<a class="secondaire petit" href="${echapper(resa)}" target="_blank" rel="noopener">Réserver ↗</a>` : ""}
+      <button type="button" class="secondaire petit" data-retirer="${echapper(cleSeance(s))}" aria-label="Retirer ${echapper(s.titre)}">Retirer</button>`);
   }).join("");
   const finDernier = finSeance(dernier, etat.reglages);
   $("soiree").innerHTML = `
-    <div class="carte journee">
+    <section class="carte journee">
       <h2>Ma journée · ${chaine.length} film${chaine.length > 1 ? "s" : ""}</h2>
-      <p class="aide petit">Épinglée sur <a href="#calendrier">ton calendrier</a>.</p>
       <ol class="etapes">${etapes}</ol>
-      ${chaine.length > 1 ? `<p class="aide petit">Réserve dans l'ordre de la journée, en commençant par la séance qui risque d'être complète. Vérifie toujours les horaires sur le site de la salle.</p>` : ""}
-      <div class="actions"><button type="button" class="secondaire" id="effacer-journee">Tout retirer du calendrier</button></div>
-    </div>
-    <h3 class="titre-ench">Après <i>${echapper(dernier.titre)}</i>${finDernier ? ` (fin vers ${finDernier})` : ""}</h3>
-    ${apres.length ? `<div class="candidats">${candidats(apres, "apres")}</div>`
-      : `<p class="vide petit">Rien à enchaîner après ce film avec tes règles. Tu peux allonger l'attente maximale dans « Mes règles ».</p>`}
-    ${avant.length ? `<details class="avant-ench"><summary>Voir aussi ce qui finit à temps avant <i>${echapper(premier.titre)}</i> (${avant.length})</summary>
-      <div class="candidats">${candidats(avant, "avant")}</div></details>` : ""}`;
+      <p class="aide petit">Elle est sur <a href="#calendrier">ton calendrier</a>. Réserver est facultatif : ${chaine.length > 1 ? "commence par la séance qui risque d'être complète, et " : ""}vérifie toujours les horaires sur le site de la salle.</p>
+      <div class="actions"><button type="button" class="secondaire petit" id="effacer-journee">Vider ma journée</button></div>
+      <div class="suite">
+        <h3>Après <i>${echapper(dernier.titre)}</i>${finDernier ? ` (fin vers ${finDernier})` : ""}</h3>
+        ${apres.length ? `<div class="candidats">${candidats(apres, "apres")}</div>`
+          : `<p class="vide petit">Rien à enchaîner après ce film avec tes règles. Tu peux allonger l'attente maximale dans « Mes règles ».</p>`}
+        ${avant.length ? `<details class="avant-ench"><summary>Ce qui finit à temps avant <i>${echapper(premier.titre)}</i> (${avant.length})</summary>
+          <div class="candidats">${candidats(avant, "avant")}</div></details>` : ""}
+      </div>
+    </section>`;
 }
 $("soiree").addEventListener("click", (ev) => {
+  const nb = ev.target.closest("[data-nb]");
+  const prog = ev.target.closest("[data-programme]");
   const ajout = ev.target.closest("[data-ajouter]");
   const retrait = ev.target.closest("[data-retirer]");
-  if (ev.target.closest("#effacer-journee")) enregistrerChaine([]);
+  if (nb) {
+    etat.nbFilms = Number(nb.dataset.nb);
+    memoire.ecrire("nbFilms", String(etat.nbFilms));
+  } else if (ev.target.closest("[data-plus-idees]")) etat.plusIdees = true;
+  else if (prog) {
+    const cles = JSON.parse($("soiree").dataset.programmes || "[]")[Number(prog.dataset.programme)] || [];
+    enregistrerChaine(cles.map(c => toutes.find(s => cleSeance(s) === c)).filter(Boolean));
+  } else if (ev.target.closest("#effacer-journee")) enregistrerChaine([]);
   else if (ajout) {
     const s = seancesEnch.find(x => cleSeance(x) === ajout.dataset.ajouter);
     if (!s) return;
@@ -629,11 +631,11 @@ $("soiree").addEventListener("click", (ev) => {
     if (!chaine.some(x => memeSeance(x, s))) enregistrerChaine([...chaine, s]);
   } else if (retrait) enregistrerChaine(chaineDuJour().filter(x => cleSeance(x) !== retrait.dataset.retirer));
   else return;
-  afficherEnchainer({ sansCharger: true });
+  afficherSeances({ sansCharger: true });
 });
 
 // ============================== calendrier (étape 7) ==============================
-// Les séances épinglées depuis « Séances » ou « Enchaîner », semaine par semaine, du lundi de la semaine en cours.
+// Les séances des journées composées sur la page Séances, semaine par semaine, du lundi de la semaine en cours.
 // Sur un écran large, une grille de 7 jours ; sur téléphone, la liste des jours qui ont une séance.
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const dateCourte = (iso) => `${Number(iso.slice(8))}${iso.slice(8) === "01" ? "er" : ""} ${MOIS[Number(iso.slice(5, 7)) - 1]}`;
@@ -646,9 +648,9 @@ async function afficherCalendrier() {
   $("exporter-cal").hidden = !n;
   if (!Object.keys(etat.soirees).length) {
     $("calendrier").innerHTML = `<div class="carte invitation"><h2>Rien d'épinglé pour l'instant</h2>
-      <p>Sur la page Séances, touche l'épingle à côté d'un horaire. Sur la page Enchaîner, choisis un programme ou compose ta journée :
+      <p>Sur la page Séances, touche un horaire ou choisis une idée de programme pour composer ta journée :
         tes séances s'afficheront ici.</p>
-      <p><a class="bouton" href="#seances">Voir les séances</a> <a class="secondaire" href="#enchainer">Enchaîner</a></p></div>`;
+      <p><a class="bouton" href="#seances">Voir les séances</a></p></div>`;
     return;
   }
   $("calendrier").innerHTML = semainesCalendrier(etat.soirees, auj).map(sem => {
@@ -666,7 +668,7 @@ function celluleJour(j, seances, auj) {
   return `<div class="jour-cal ${seances.length ? "" : "vide"} ${j.passe ? "passe" : ""} ${j.aujourdhui ? "auj" : ""}">
     <h3><span class="nom-jour">${j.nom.slice(0, 3)}<span class="long">${j.nom.slice(3)}</span></span> ${Number(j.iso.slice(8))}${j.aujourdhui ? ` <em>aujourd'hui</em>` : ""}</h3>
     ${seances.map(s => blocSeance(s, j)).join("")}
-    ${enchainable ? `<button type="button" class="lien-jour" data-enchainer="${j.iso}">${seances.length ? "Compléter la journée" : "Enchaîner ce jour"}</button>` : ""}
+    ${enchainable ? `<button type="button" class="lien-jour" data-enchainer="${j.iso}">${seances.length ? "Compléter la journée" : "Composer ce jour"}</button>` : ""}
   </div>`;
 }
 function blocSeance(s, j) {
@@ -693,7 +695,8 @@ $("calendrier").addEventListener("click", (ev) => {
     afficherCalendrier();
   } else if (e) {
     etat.jour = e.dataset.enchainer;
-    location.hash = "#enchainer";
+    etat.plusIdees = false;
+    location.hash = "#seances";
   }
 });
 // export vers l'agenda du téléphone ou de l'ordinateur (Google Agenda, Apple Calendrier, Outlook)
@@ -768,7 +771,7 @@ function afficherCompte() {
       <p>${echapper(u.nom || "")}${u.nom ? " · " : ""}<b>${echapper(u.email || "")}</b></p>
       <p class="aide petit" aria-live="polite">${echapper(compte.etat)}</p>
       <p class="aide petit">Sur ton autre appareil, ouvre cine-prog.web.app, va sur cette page et connecte-toi avec le même compte Google :
-        tes salles, tes dispos, tes règles d'enchaînement et ton calendrier s'y retrouvent.</p>
+        tes salles, tes dispos, tes règles d'enchaînement, tes films déjà vus et ton calendrier s'y retrouvent.</p>
       <div class="actions">
         <button type="button" class="secondaire" data-compte="exporter">Télécharger mes données</button>
         <button type="button" class="secondaire" data-compte="deconnecter">Me déconnecter</button>
@@ -782,7 +785,7 @@ function afficherCompte() {
     <div class="carte bloc">
       <h2>Retrouver mes réglages sur mes autres appareils</h2>
       <p class="aide petit">Facultatif. Sans compte, le site marche pareil et tout reste sur cet appareil.
-        Avec un compte Google, une copie de tes salles, de tes dispos, de tes règles et de ton calendrier est gardée
+        Avec un compte Google, une copie de tes salles, de tes dispos, de tes règles, de tes films déjà vus et de ton calendrier est gardée
         dans la base du site (en Europe), pour les retrouver sur ton téléphone comme sur ton ordinateur.
         Ciné Prog ne reçoit que ton nom et ton adresse e-mail, et ne t'écrira jamais.</p>
       <p class="aide petit" aria-live="polite">${echapper(compte.etat)}</p>

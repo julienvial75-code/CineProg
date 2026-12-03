@@ -77,3 +77,9 @@ test("firestore.rules accepte exactement les clés copiées", () => {
   assert.ok(m, "règle utilisateurs/{uid} trouvée");
   assert.deepEqual(JSON.parse(`[${m[1]}]`).sort(), [...CLES].sort());
 });
+
+test("première connexion : les films déjà vus des deux appareils s'additionnent", () => {
+  const r = fusionner({ vus: x([{ film: "1", titre: "A" }, { film: "3", titre: "C" }], 50) },
+    { vus: x([{ film: "2", titre: "B" }, { film: "1", titre: "A" }], 10) }, { premiere: true, maintenant: 99 });
+  assert.deepEqual(JSON.parse(r.donnees.vus.v).map(v => v.film), ["2", "1", "3"]);
+});

@@ -9,7 +9,7 @@ Plan détaillé : document « Ciné Prog — plan détaillé ». Ce dépôt repr
 ## Organisation
 
 - `web/` : le site (pages fixes, Firebase Hosting). Tout le calcul se fait dans le navigateur.
-  - `app.js` : les écrans « Mes salles » (#salles), « Mes dispos » (#dispos), « Séances » (#seances), « Enchaîner » (#enchainer) et « Calendrier » (#calendrier). Les salles choisies,
+  - `app.js` : les écrans « Mes salles » (#salles), « Mes dispos » (#dispos), « Séances » (#seances : séances du jour, journée composée et idées de programmes, films déjà vus masqués ; l'ancienne adresse #enchainer y mène) et « Calendrier » (#calendrier). Les salles choisies,
     les disponibilités et les indisponibilités restent dans le navigateur (aucun compte, clés `cineprog.salles`, `cineprog.dispos`,
     `cineprog.empechements`, `cineprog.reglages` pour l'attente acceptée, `cineprog.soirees` pour les séances épinglées sur le calendrier, par jour). La page Séances masque les séances hors des créneaux (case « Quand je ne suis pas libre » pour les voir barrées) ;
   - `compte.js` : connexion Google facultative (#compte, page « Mes appareils »), chargée seulement à la demande ; copie des réglages
@@ -22,8 +22,9 @@ Plan détaillé : document « Ciné Prog — plan détaillé ». Ce dépôt repr
     - `disponibilites.js` : grille des disponibilités habituelles ;
     - `enchainements.js` : plages des séances, conflits, enchaînements avant ou après une séance épinglée (attente minimale et
       maximale réglables, arrivée pendant les pubs), idées de programmes du jour (le plus de films, le moins d'attente et de trajet) ;
-    - `calendrier.js` : séances épinglées (depuis Séances ou Enchaîner), semaines du calendrier, chevauchements,
+    - `calendrier.js` : séances épinglées (journées composées sur la page Séances), semaines du calendrier, chevauchements,
       export vers un agenda (fichier .ics) ;
+    - `vus.js` : films déjà vus, masqués des séances et des idées ;
     - `trajets.js` : tableau des temps de trajet entre cinémas ;
     - `synchro.js` : fusion des réglages de l'appareil et du compte (première connexion : les listes s'additionnent ; ensuite la modification la plus récente gagne), export des données ;
     - `reservation.js` : liens vers la billetterie des salles ;
@@ -54,3 +55,6 @@ Plan détaillé : document « Ciné Prog — plan détaillé ». Ce dépôt repr
    semaine par semaine (chevauchements signalés, réservation, retrait) et export vers son agenda (.ics).
 8. **Ouverture** : mentions légales, page confidentialité, connexion Google facultative pour retrouver ses réglages sur ses autres appareils
    (page « Mes appareils » : export et suppression du compte). Activer une fois le fournisseur Google dans Firebase › Authentication › Méthode de connexion.
+9. **Séances et Enchaîner réunis** : une seule page « Séances ». Toucher un horaire l'ajoute à « Ma journée » (et au calendrier) au lieu
+   d'ouvrir la billetterie ; la journée propose ce qui peut venir avant ou après, et les boutons Réserver, facultatifs. Idées de programmes
+   tant que la journée est vide, cinémas en rouge, bouton « Déjà vu » pour masquer un film (gardé avec les réglages, copié dans le compte).
