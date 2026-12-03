@@ -12,6 +12,9 @@ Plan détaillé : document « Ciné Prog — plan détaillé ». Ce dépôt repr
   - `app.js` : les écrans « Mes salles » (#salles), « Mes dispos » (#dispos), « Séances » (#seances), « Enchaîner » (#enchainer) et « Calendrier » (#calendrier). Les salles choisies,
     les disponibilités et les indisponibilités restent dans le navigateur (aucun compte, clés `cineprog.salles`, `cineprog.dispos`,
     `cineprog.empechements`, `cineprog.reglages` pour l'attente acceptée, `cineprog.soirees` pour les séances épinglées sur le calendrier, par jour). La page Séances masque les séances hors des créneaux (case « Quand je ne suis pas libre » pour les voir barrées) ;
+  - `compte.js` : connexion Google facultative (#compte, page « Mes appareils »), chargée seulement à la demande ; copie des réglages
+    dans `utilisateurs/{uid}`, export et suppression du compte ;
+  - `mentions-legales.html`, `confidentialite.html` : pages légales (RGPD) ;
   - `donnees.js` : lecture de la base par l'adresse web publique de Firestore (pas de bibliothèque Firebase, lecture seule) ;
   - `web/logique/` : la logique pure, sans base de données, testée :
     - `jours.js` : jours de la semaine, heures, jours fériés ;
@@ -22,6 +25,7 @@ Plan détaillé : document « Ciné Prog — plan détaillé ». Ce dépôt repr
     - `calendrier.js` : séances épinglées (depuis Séances ou Enchaîner), semaines du calendrier, chevauchements,
       export vers un agenda (fichier .ics) ;
     - `trajets.js` : tableau des temps de trajet entre cinémas ;
+    - `synchro.js` : fusion des réglages de l'appareil et du compte (première connexion : les listes s'additionnent ; ensuite la modification la plus récente gagne), export des données ;
     - `reservation.js` : liens vers la billetterie des salles ;
     - `programme.js` : recherche des salles, jours proposés, séances par film ou par salle, filtres (VO, titre, séances passées, créneaux).
 - `releve/` : le relevé des horaires des cinémas de Paris (AlloCiné), lancé par GitHub Actions (`.github/workflows/releve.yml`) :
@@ -32,7 +36,8 @@ Plan détaillé : document « Ciné Prog — plan détaillé ». Ce dépôt repr
   Passage complet le mardi matin (8 jours, environ 1 000 pages espacées de 10 s, 2 à 3 h) et vérification chaque matin
   (aujourd'hui et demain, plus les programmes publiés en retard). Lancement à la main : onglet Actions › Relevé des horaires › Run workflow.
 - `tests/` : tests automatisés (`cd tests && npm test`), lancés par GitHub à chaque envoi.
-- `firestore.rules` : la base est publique en lecture, fermée en écriture (seul le relevé des horaires écrit).
+- `firestore.rules` : la base est publique en lecture, fermée en écriture (seul le relevé des horaires écrit), sauf `utilisateurs/{uid}` :
+  chaque compte lit, écrit et supprime son seul document.
   Collections : `cinemas/{id}`, `seances/{id}_{AAAA-MM-JJ}` (films et séances d'un cinéma pour un jour), `etat/releve` (date des derniers relevés).
 - `docs/FIREBASE.md` : création du projet Firebase et première mise en ligne.
 
@@ -47,4 +52,5 @@ Plan détaillé : document « Ciné Prog — plan détaillé ». Ce dépôt repr
    attente acceptée (min/max) et disponibilités compris.
 7. **Calendrier** : épingle à côté de chaque horaire (Séances), journée composée et programmes épinglés (Enchaîner), page « Calendrier »
    semaine par semaine (chevauchements signalés, réservation, retrait) et export vers son agenda (.ics).
-8. Ouverture.
+8. **Ouverture** : mentions légales, page confidentialité, connexion Google facultative pour retrouver ses réglages sur ses autres appareils
+   (page « Mes appareils » : export et suppression du compte). Activer une fois le fournisseur Google dans Firebase › Authentication › Méthode de connexion.

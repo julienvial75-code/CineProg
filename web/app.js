@@ -8,6 +8,7 @@ import { lireDispos, erreurDisponibilites } from "./logique/disponibilites.js";
 import { lireEmpechements, erreurEmpechement, empechementsAVenir, quandEmpechement } from "./logique/empechements.js";
 import { finSeance, plageSeance, enchainementsPossibles, programmesDuJour, seancesCompatibles, lireReglages, completerReglages, bornesAttente, memeSeance } from "./logique/enchainements.js";
 import { lienReservation } from "./logique/reservation.js";
+import { CLES, fusionner, exportDonnees } from "./logique/synchro.js";
 import { lireEpingles, versEpingle, cleEpingle, estEpinglee, basculerEpingle, nbAVenir, seancesDuJour, semainesCalendrier, fichierIcs, MAX_PAR_JOUR } from "./logique/calendrier.js";
 import {
   rechercherCinemas, parArrondissement, joursProposes, libelleJour, seancesAPlat, filtrerSeances, parFilm, parCinema,
@@ -18,10 +19,30 @@ const $ = (id) => document.getElementById(id);
 const echapper = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // --- préférences gardées dans le navigateur (navigation privée : gardées le temps de la visite) ---
+// Chaque écriture note sa date (cineprog._dates) : avec un compte, la modification la plus récente gagne (logique/synchro.js).
 const memoire = {
   lire(cle) { try { return localStorage.getItem(`cineprog.${cle}`); } catch { return null; } },
-  ecrire(cle, v) { try { localStorage.setItem(`cineprog.${cle}`, v); } catch {} },
+  ecrire(cle, v, { date = Date.now(), copier = true } = {}) {
+    try {
+      localStorage.setItem(`cineprog.${cle}`, v);
+      if (CLES.includes(cle)) {
+        const dates = lireDates();
+        dates[cle] = date;
+        localStorage.setItem("cineprog._dates", JSON.stringify(dates));
+      }
+    } catch {}
+    if (copier && CLES.includes(cle)) programmerCopie();
+  },
 };
+const compte = {
+  module: null,             // compte.js, chargé à la demande
+  utilisateur: null,        // { uid, email, nom } une fois connecté
+  etat: "",                 // dernier message (« Réglages à jour à 21:04 »…)
+  minuteur: null,
+  pret: false,              // fusion faite : les modifications peuvent partir vers le compte
+  confirmer: false,         // premier clic sur « Supprimer mon compte » fait
+};
+function lireDates() { try { return JSON.parse(localStorage.getItem("cineprog._dates") || "{}") || {}; } catch { return {}; } }
 const etat = {
   salles: lireSalles(memoire.lire("salles")),
   vue: memoire.lire("vue") === "salle" ? "salle" : "film",
@@ -42,6 +63,19 @@ const etat = {
   // Clé « soirees » : celle des journées composées de l'étape 6, qui deviennent les séances épinglées de ces jours-là.
   soirees: lireEpingles(memoire.lire("soirees"), isoJour(new Date())),
 };
+// relit les réglages du navigateur (après les avoir récupérés du compte)
+function rechargerEtat() {
+  const auj = isoJour(new Date());
+  etat.salles = lireSalles(memoire.lire("salles")).filter(id => !etat.parId.size || etat.parId.has(id));
+  etat.vue = memoire.lire("vue") === "salle" ? "salle" : "film";
+  etat.vo = memoire.lire("vo") === "1";
+  etat.dispos = lireDispos(memoire.lire("dispos"));
+  etat.empechements = lireEmpechements(memoire.lire("empechements"), auj);
+  etat.reglages = lireReglages(memoire.lire("reglages"));
+  etat.nbFilms = [2, 3].includes(Number(memoire.lire("nbFilms"))) ? Number(memoire.lire("nbFilms")) : 0;
+  etat.soirees = lireEpingles(memoire.lire("soirees"), auj);
+  etat.trajets = null;
+}
 const enregistrerSalles = () => { memoire.ecrire("salles", JSON.stringify(etat.salles)); majCompteur(); };
 const majCompteur = () => {
   $("nb-salles").textContent = etat.salles.length ? String(etat.salles.length) : "";
@@ -55,13 +89,14 @@ const sallesTriees = () => [...etat.salles].sort((a, b) => nomCinema(a).localeCo
 // ============================== navigation ==============================
 function afficherOnglet() {
   let onglet = location.hash.slice(1);
-  const onglets = ["seances", "salles", "dispos", "enchainer", "calendrier"];
+  const onglets = ["seances", "salles", "dispos", "enchainer", "calendrier", "compte"];
   if (!onglets.includes(onglet)) onglet = etat.salles.length ? "seances" : "salles";
   for (const o of onglets) $(`vue-${o}`).hidden = onglet !== o;
   document.body.classList.toggle("large", onglet === "calendrier");
   document.querySelectorAll("[data-onglet]").forEach(a => a.setAttribute("aria-current", a.dataset.onglet === onglet ? "page" : "false"));
   if (onglet === "salles") afficherSalles(); else if (onglet === "dispos") afficherDispos();
-  else if (onglet === "enchainer") afficherEnchainer(); else if (onglet === "calendrier") afficherCalendrier(); else afficherSeances();
+  else if (onglet === "enchainer") afficherEnchainer(); else if (onglet === "calendrier") afficherCalendrier();
+  else if (onglet === "compte") afficherCompte(); else afficherSeances();
   window.scrollTo(0, 0);
 }
 
@@ -671,6 +706,127 @@ $("exporter-cal").addEventListener("click", () => {
   $("info-cal").textContent = "Fichier téléchargé : ouvre-le pour ajouter tes séances à ton agenda. Refais-le après chaque changement.";
 });
 
+// ============================== compte Google facultatif (étape 8) ==============================
+// Sans compte, rien ne change. Connecté, les réglages de cet appareil et ceux du compte sont fusionnés,
+// puis chaque modification est recopiée dans le compte quelques secondes plus tard.
+const DEJA_CONNECTE = "cineprog._compte";       // uid du dernier compte connecté sur cet appareil
+const lireLocal = () => {
+  const dates = lireDates(), res = {};
+  for (const cle of CLES) { const v = memoire.lire(cle); if (v != null) res[cle] = { v, t: Number(dates[cle]) || 0 }; }
+  return res;
+};
+const heureCourte = () => new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+function messageCompte(texte) { compte.etat = texte; if (location.hash === "#compte") afficherCompte(); }
+
+async function moduleCompte() {
+  if (!compte.module) {
+    compte.module = await import("./compte.js");
+    await compte.module.suivreConnexion(quandConnexion);
+  }
+  return compte.module;
+}
+async function quandConnexion(u) {
+  compte.utilisateur = u;
+  compte.pret = false;
+  if (!u) {
+    try { localStorage.removeItem(DEJA_CONNECTE); } catch {}
+    if (!compte.etat.startsWith("Ton compte")) messageCompte(compte.etat ? "Déconnecté. Tes réglages restent sur cet appareil." : "");
+    return;
+  }
+  let premiere = true;
+  try { premiere = localStorage.getItem(DEJA_CONNECTE) !== u.uid; } catch {}
+  try {
+    const { donnees, versLocal, versDistant } = fusionner(lireLocal(), await compte.module.lireCompte(), { premiere });
+    for (const cle of versLocal) memoire.ecrire(cle, donnees[cle].v, { date: donnees[cle].t, copier: false });
+    if (versDistant) await compte.module.ecrireCompte(donnees);
+    try { localStorage.setItem(DEJA_CONNECTE, u.uid); } catch {}
+    compte.pret = true;
+    if (versLocal.length) { rechargerEtat(); majCompteur(); if (etat.cinemas.length) afficherOnglet(); }
+    messageCompte(`Réglages à jour à ${heureCourte()}.`);
+  } catch {
+    messageCompte("Impossible de joindre ton compte pour le moment : tes réglages restent sur cet appareil. Recharge la page pour réessayer.");
+  }
+}
+// recopie dans le compte, 2 secondes après la dernière modification
+function programmerCopie() {
+  if (!compte.pret) return;
+  clearTimeout(compte.minuteur);
+  compte.minuteur = setTimeout(async () => {
+    try {
+      const local = lireLocal();
+      await compte.module.ecrireCompte(local);
+      messageCompte(`Réglages à jour à ${heureCourte()}.`);
+    } catch { messageCompte("La dernière modification n'a pas pu être copiée dans ton compte. Elle reste sur cet appareil."); }
+  }, 2000);
+}
+
+function afficherCompte() {
+  const u = compte.utilisateur;
+  $("compte").innerHTML = u ? `
+    <div class="carte bloc">
+      <h2>Connecté</h2>
+      <p>${echapper(u.nom || "")}${u.nom ? " · " : ""}<b>${echapper(u.email || "")}</b></p>
+      <p class="aide petit" aria-live="polite">${echapper(compte.etat)}</p>
+      <p class="aide petit">Sur ton autre appareil, ouvre cine-prog.web.app, va sur cette page et connecte-toi avec le même compte Google :
+        tes salles, tes dispos, tes règles d'enchaînement et ton calendrier s'y retrouvent.</p>
+      <div class="actions">
+        <button type="button" class="secondaire" data-compte="exporter">Télécharger mes données</button>
+        <button type="button" class="secondaire" data-compte="deconnecter">Me déconnecter</button>
+      </div>
+    </div>
+    <div class="carte bloc">
+      <h2>Supprimer mon compte</h2>
+      <p class="aide petit">Efface la copie de tes réglages et ton compte Ciné Prog. Tes réglages restent sur cet appareil.</p>
+      <div class="actions"><button type="button" class="secondaire danger" data-compte="supprimer">${compte.confirmer ? "Confirmer : tout supprimer" : "Supprimer mon compte et mes données"}</button></div>
+    </div>` : `
+    <div class="carte bloc">
+      <h2>Retrouver mes réglages sur mes autres appareils</h2>
+      <p class="aide petit">Facultatif. Sans compte, le site marche pareil et tout reste sur cet appareil.
+        Avec un compte Google, une copie de tes salles, de tes dispos, de tes règles et de ton calendrier est gardée
+        dans la base du site (en Europe), pour les retrouver sur ton téléphone comme sur ton ordinateur.
+        Ciné Prog ne reçoit que ton nom et ton adresse e-mail, et ne t'écrira jamais.</p>
+      <p class="aide petit" aria-live="polite">${echapper(compte.etat)}</p>
+      <div class="actions"><button type="button" class="bouton" data-compte="connecter">Se connecter avec Google</button></div>
+      <p class="aide petit">Détails dans la <a href="confidentialite.html">page confidentialité</a>.</p>
+    </div>`;
+}
+$("compte").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("[data-compte]");
+  if (!b) return;
+  const action = b.dataset.compte;
+  b.disabled = true;
+  try {
+    const m = await moduleCompte();
+    if (action === "connecter") {
+      messageCompte("Connexion…");
+      try { await m.connecter(); }
+      catch (e) {
+        messageCompte(e?.code === "auth/popup-closed-by-user" || e?.code === "auth/cancelled-popup-request" ? ""
+          : e?.code === "auth/popup-blocked" ? "Ton navigateur a bloqué la fenêtre de connexion : autorise-la puis réessaie."
+          : "La connexion n'a pas abouti. Réessaie dans un instant.");
+      }
+    } else if (action === "deconnecter") {
+      clearTimeout(compte.minuteur);
+      await m.deconnecter();
+    } else if (action === "exporter") {
+      const texte = exportDonnees({ email: compte.utilisateur?.email, uid: compte.utilisateur?.uid, donnees: await m.lireCompte() });
+      const url = URL.createObjectURL(new Blob([texte], { type: "application/json" }));
+      const a = Object.assign(document.createElement("a"), { href: url, download: `cine-prog-mes-donnees-${aujourdhui()}.json` });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } else if (action === "supprimer") {
+      if (!compte.confirmer) { compte.confirmer = true; return; }       // deuxième clic pour confirmer
+      compte.confirmer = false;
+      clearTimeout(compte.minuteur);
+      compte.pret = false;
+      await m.supprimerCompte();
+      messageCompte("Ton compte et la copie de tes réglages sont supprimés.");
+    }
+  } catch {
+    messageCompte("Ça n'a pas marché. Vérifie ta connexion et réessaie.");
+  } finally { b.disabled = false; afficherCompte(); }
+});
+
 // ============================== démarrage ==============================
 async function demarrer() {
   majCompteur();
@@ -688,6 +844,10 @@ async function demarrer() {
   }
   window.addEventListener("hashchange", afficherOnglet);
   afficherOnglet();
+  // déjà connecté sur cet appareil : on recharge le compte pour récupérer les modifications faites ailleurs
+  let connu = false;
+  try { connu = !!localStorage.getItem(DEJA_CONNECTE); } catch {}
+  if (connu) moduleCompte().catch(() => messageCompte("Impossible de joindre ton compte pour le moment."));
   const maj = await dernierReleve();
   if (maj) $("maj").textContent = `Horaires mis à jour le ${new Date(maj).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" })}.`;
 }
