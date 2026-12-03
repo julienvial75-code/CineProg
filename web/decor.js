@@ -1,7 +1,10 @@
 // Décor du site choisi par l'utilisateur : Thriller (par défaut), Science-fiction, Western ou Fantasy.
 // Tout le site prend le décor choisi (attribut data-genre du body, styles dans decors.css).
 // Le choix reste dans le navigateur (clé « cineprog.decor ») et suit le compte Google quand on est connecté (logique/synchro.js).
+// Les petites animations propres à chaque décor viennent de scene.js.
 // Le décor est posé dès le premier affichage par un petit script dans chaque page ; ce module ajoute le sélecteur de l'en-tête.
+import { installerScene } from "./scene.js";
+
 export const DECORS = [
   { id: "thriller", nom: "Thriller" },
   { id: "sf", nom: "Science-fiction" },
@@ -31,6 +34,7 @@ function lireParDefaut() { try { return localStorage.getItem("cineprog.decor"); 
 
 // Ajoute le bouton « Décor » à l'en-tête de la page et son menu.
 export function installerChoixDecor({ lire = lireParDefaut, ecrire = ecrireParDefaut } = {}) {
+  installerScene();
   const entete = document.querySelector(".entete");
   if (!entete || entete.querySelector(".choix-decor")) return;
   const boite = document.createElement("div");
