@@ -13,6 +13,7 @@ export const DETOUR = 1.3;             // les rues ne vont pas en ligne droite
 export const ACCES_STATION = 2;        // minutes pour entrer dans une station (escaliers, couloirs) ou en sortir
 export const RAYON_ACCES = 1000;       // un cinéma est relié aux arrêts à moins de 1 km
 export const RAYON_CORRESPONDANCE = 400;
+export const TRAJET_MIN = 3;          // minutes au moins entre deux cinémas distincts (même adresse : sortir, entrer)
 export const CHANGEMENT = 60;          // secondes pour changer de quai quand IDFM ne donne pas le temps de correspondance
 
 // distance en mètres entre deux points [lat, lon]
@@ -159,13 +160,13 @@ export function matriceTemps(points, reseau, arrets, departs, { journal = () => 
   return res;
 }
 
-// Matrice orientée → un temps par paire (moyenne des deux sens, arrondie à la minute supérieure)
+// Matrice orientée → un temps par paire (moyenne des deux sens, arrondie à la minute supérieure, au moins TRAJET_MIN)
 export function symetriser(m) {
   const n = m.length;
   const s = m.map(() => new Array(n).fill(0));
   for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) {
     const v = [m[a][b], m[b][a]].filter(Number.isFinite);
-    s[a][b] = s[b][a] = v.length ? Math.ceil(v.reduce((x, y) => x + y, 0) / v.length) : null;
+    s[a][b] = s[b][a] = v.length ? Math.max(TRAJET_MIN, Math.ceil(v.reduce((x, y) => x + y, 0) / v.length)) : null;
   }
   return s;
 }
