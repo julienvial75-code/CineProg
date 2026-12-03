@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ciné Prog</title>
-  <meta name="description" content="Organiser ses journées de cinéma à Paris : choisir ses salles et voir toutes leurs séances.">
+  <meta name="description" content="Organiser ses journées de cinéma à Paris : choisir ses salles, dire quand on est libre et voir les séances qui tiennent dans ses créneaux.">
   <link rel="icon" href="icone.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -14,6 +14,7 @@
     <nav class="onglets" aria-label="Sections">
       <a href="#seances" data-onglet="seances">Séances</a>
       <a href="#salles" data-onglet="salles">Mes salles <span class="compteur" id="nb-salles"></span></a>
+      <a href="#dispos" data-onglet="dispos">Mes dispos</a>
     </nav>
   </header>
 
@@ -24,12 +25,14 @@
       <div class="outils">
         <input type="search" id="cherche-film" placeholder="Chercher un film" autocomplete="off" aria-label="Chercher un film">
         <label class="bascule"><input type="checkbox" id="vo"> VO seulement</label>
+        <label class="bascule" id="bascule-creneaux" hidden><input type="checkbox" id="hors-creneaux"> Quand je ne suis pas libre</label>
         <div class="segment" role="group" aria-label="Affichage">
           <button type="button" data-vue="film">Par film</button>
           <button type="button" data-vue="salle">Par salle</button>
         </div>
       </div>
       <p class="resume" id="resume" aria-live="polite"></p>
+      <p class="filtre-creneaux" id="filtre-creneaux" hidden></p>
       <div id="programme"></div>
     </section>
 
@@ -47,6 +50,48 @@
         <button type="button" class="secondaire" id="effacer-salles">Tout décocher</button>
         <a class="bouton" href="#seances">Voir les séances</a>
       </div>
+    </section>
+
+    <!-- Disponibilités et indisponibilités -->
+    <section id="vue-dispos" hidden>
+      <h1>Mes dispos</h1>
+      <p class="aide">Dis quand tu peux aller au cinéma : la page Séances ne montrera que les séances qui tiennent entièrement dans tes créneaux
+        (15 min de pubs et film compris). Tout reste sur cet appareil, sans compte.</p>
+
+      <div class="carte bloc">
+        <h2>Chaque semaine</h2>
+        <p class="aide petit">Coche un jour pour n'y garder que les séances d'une plage horaire. Jour décoché ou férié : libre toute la journée.
+          Compte le trajet : libre à 18 h 30 si tu sors du travail à 18 h. Une fin avant le début veut dire après minuit (20:00 à 01:00).</p>
+        <div id="grille-dispos"></div>
+        <div class="actions">
+          <button type="button" class="bouton" id="enregistrer-dispos">Enregistrer</button>
+          <button type="button" class="secondaire" id="effacer-dispos">Libre tout le temps</button>
+          <span class="etat-form" id="etat-dispos" aria-live="polite"></span>
+        </div>
+      </div>
+
+      <div class="carte bloc">
+        <h2>Pas libre exceptionnellement</h2>
+        <p class="aide petit">Un match, un dîner, une réunion… Les séances qui tombent dessus, même en partie, disparaissent de la page Séances.</p>
+        <div id="liste-empechements"></div>
+        <div class="form-empechement">
+          <label class="pleine">Nom <input type="text" id="emp-nom" placeholder="Match du PSG, dîner, réunion…" maxlength="40" autocomplete="off"></label>
+          <div class="segment pleine" role="group" aria-label="Fréquence" id="emp-frequence">
+            <button type="button" data-frequence="une" aria-pressed="true">Une fois</button>
+            <button type="button" data-frequence="semaine" aria-pressed="false">Chaque semaine</button>
+          </div>
+          <label class="pleine" id="emp-champ-date">Le <input type="date" id="emp-date"></label>
+          <label class="pleine" id="emp-champ-jour" hidden>Chaque <select id="emp-jour"></select></label>
+          <label>De <input type="time" id="emp-debut" value="21:00"></label>
+          <label>À <input type="time" id="emp-fin" value="23:00"></label>
+        </div>
+        <p class="aide petit">Une fin avant le début veut dire après minuit (22:00 à 01:00).</p>
+        <div class="actions">
+          <button type="button" class="bouton" id="ajouter-empechement">Ajouter</button>
+          <span class="etat-form" id="etat-empechement" aria-live="polite"></span>
+        </div>
+      </div>
+      <p class="centre"><a class="bouton" href="#seances">Voir les séances</a></p>
     </section>
 
     <p class="discret" id="etat" aria-live="polite">Chargement…</p>

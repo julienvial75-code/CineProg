@@ -132,3 +132,38 @@ a.horaire:hover { border-color: var(--accent); }
   .marque span { display: none; }
   .film { gap: 10px; }
 }
+
+/* --- disponibilités (étape 4) --- */
+.bloc { margin: 0 0 16px; padding: 16px 18px; }
+.aide.petit { font-size: 0.9rem; }
+.ligne-dispo { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 7px 0; border-top: 1px solid var(--bord); }
+.ligne-dispo:first-child { border-top: 0; }
+.ligne-dispo .jour { display: inline-flex; align-items: center; gap: 8px; min-width: 120px; font-weight: 600; text-transform: capitalize; cursor: pointer; }
+.ligne-dispo .jour input { accent-color: var(--accent); width: 18px; height: 18px; }
+.ligne-dispo .libre { color: var(--discret); font-size: 0.9rem; }
+input[type=time], input[type=date], input[type=text], select {
+  font: inherit; color: inherit; background: var(--carte); border: 1px solid var(--bord); border-radius: 8px; padding: 6px 8px;
+}
+input[type=text] { width: 100%; }
+input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+.etat-form { font-size: 0.9rem; color: var(--discret); }
+.etat-form.ok { color: #2e7d32; }
+.etat-form.erreur { color: var(--accent); }
+@media (prefers-color-scheme: dark) { .etat-form.ok { color: #81c784; } }
+.form-empechement { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin-top: 12px; }
+.form-empechement label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; color: var(--discret); }
+.form-empechement .pleine { grid-column: 1 / -1; }
+.form-empechement .segment { justify-self: start; }
+.empechement { display: flex; align-items: center; gap: 10px; padding: 9px 12px; margin: 0 0 6px; border: 1px solid var(--bord); border-radius: 10px; background: var(--fond); }
+.empechement span { flex: 1; min-width: 0; }
+.empechement small { display: block; color: var(--discret); font-size: 0.85rem; }
+.empechement button { padding: 5px 10px; font-size: 0.88rem; }
+.centre { text-align: center; margin: 20px 0 0; }
+.filtre-creneaux { font-size: 0.88rem; color: var(--discret); background: var(--accent-doux); border-radius: 8px; padding: 6px 10px; margin: -4px 0 12px; }
+.filtre-creneaux a { color: var(--accent); font-weight: 600; }
+.horaire.hors b { text-decoration: line-through; color: var(--discret); }
+.horaire.hors { opacity: 0.75; border-style: dashed; }
+.horaire .raison { font-style: normal; font-size: 0.72rem; color: #b26a00; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .horaire .raison { color: #f0a54a; } }
+@media (max-width: 400px) { .onglets a { padding: 7px 8px; font-size: 0.94rem; } .entete { padding: 8px 10px; } }

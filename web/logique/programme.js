@@ -5,7 +5,9 @@
 // Un document de séances (un cinéma, un jour) : { cinema, jour, films: [{ id, t, to?, a?, d?, p?, g?, s: [{ h, n?, v?, r?, f?, ap? }] }] }
 //   h : heure « 20:30 » ; n : 1 si séance de la nuit suivante (après minuit) ; v : « VO », « VF » ou « FR » (film français) ;
 //   r : code de réservation ; f : format (IMAX, 3D…) ; ap : avant-première ou séance spéciale.
-import { enMinutes, plusJours } from "./jours.js";
+import { enMinutes, plusJours, versHeure } from "./jours.js";
+import { horsDisponibilite, plageLibre } from "./disponibilites.js";
+import { empechementDeSeance } from "./empechements.js";
 import { REGLAGES_DEFAUT } from "./enchainements.js";
 
 // texte sans accents ni majuscules, pour chercher « gaumont opera » comme « Gaumont Opéra »
@@ -127,4 +129,25 @@ export function lireSalles(texte) {
     const l = JSON.parse(texte || "[]");
     return Array.isArray(l) ? [...new Set(l.filter(x => typeof x === "string" && /^[A-Za-z0-9]{1,12}$/.test(x)))] : [];
   } catch { return []; }
+}
+
+// Plage occupée par une séance de la liste à plat, en minutes depuis minuit du jour du programme :
+// de l'heure de la séance à la fin du film (15 min de pubs, durée inconnue comptée 2 h). Une séance de nuit passe 24 h.
+export function plageSeancePlat(s, reglages = REGLAGES_DEFAUT) {
+  const debut = minutesSeance(s);
+  return { debut, fin: debut + reglages.avantFilm + (s.duree || reglages.dureeInconnue) };
+}
+// Pourquoi une séance ne va pas avec ton emploi du temps, ou null si elle y va :
+//   { type: "empechement", texte: "Match du PSG" } : elle chevauche une indisponibilité ;
+//   { type: "dispo", texte: "libre à partir de 19:00" } : elle sort de tes disponibilités du jour.
+export function raisonHorsCreneau(s, { dispos = null, empechements = [] } = {}) {
+  const plage = plageSeancePlat(s);
+  const em = empechementDeSeance(empechements, s.jour, plage);
+  if (em) return { type: "empechement", texte: em.nom || "Indisponible" };
+  if (horsDisponibilite(dispos, s.jour, plage)) {
+    const l = plageLibre(dispos, s.jour);
+    const debut = plage.debut < 5 * 60 && l.fin > 1440 ? plage.debut + 1440 : plage.debut;   // même règle que horsDisponibilite
+    return { type: "dispo", texte: debut < l.debut ? `libre à partir de ${versHeure(l.debut)}` : `libre jusqu'à ${versHeure(l.fin)}` };
+  }
+  return null;
 }
