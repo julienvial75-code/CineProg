@@ -10,7 +10,7 @@
 //
 // Base Firestore (lisible par le site, voir firestore.rules) :
 //   cinemas/{id}                 { nom, adresse, arrondissement, actif, majLe }
-//   seances/{id}_{AAAA-MM-JJ}    { cinema, jour, majLe, films: [{ id, t, to?, a?, d?, p?, g?, s: [{ h, n?, v?, r?, f?, ap? }] }] }
+//   seances/{id}_{AAAA-MM-JJ}    { cinema, jour, majLe, films: [{ id, t, to?, a?, d?, p?, g?, so?, s: [{ h, n?, v?, r?, f?, ap? }] }] }
 //   etat/releve                  { complet: {…}, quotidien: {…} } : date et bilan des derniers passages (affichables par le site)
 //   systeme/releve               { aRelire: [{ c, j, n }] } : jours à relire par les passages quotidiens (privé)
 import { appendFileSync } from "node:fs";
@@ -36,6 +36,7 @@ if (!["complet", "quotidien", "essai"].includes(MODE)) { noter(`Mode inconnu : $
 
 // --- réseau : une requête AlloCiné, avec nouvelles tentatives sur les pannes passagères ---
 let premiereReponse = null;     // mode essai : pour afficher la forme des données reçues
+const filmsVus = new Map();     // mode essai : année et dates de sortie de chaque film lu (rubriques de la page Séances)
 async function lire(url) {
   for (let essai = 0; essai < 3; essai++) {
     try {
@@ -45,6 +46,7 @@ async function lire(url) {
       let json;
       try { json = JSON.parse(texte); } catch { throw new Error(`réponse illisible (HTTP ${rep.status}) ${texte.slice(0, 80)}`); }
       if (ESSAI && !premiereReponse && json?.results?.length) premiereReponse = json;
+      if (ESSAI) for (const x of json?.results || []) if (x?.movie?.title && !filmsVus.has(x.movie.title)) filmsVus.set(x.movie.title, x.movie);
       return json;
     } catch (e) {
       if (essai === 2) throw e;
@@ -154,7 +156,7 @@ const duree = () => `${Math.round((Date.now() - debut) / 60000)} min`;
 
 // ============================== essai ==============================
 if (ESSAI) {
-  const choisis = (process.env.ESSAI_CINEMAS || "C0159,C0089,C1559").split(",").map(s => s.trim()).filter(Boolean);
+  const choisis = (process.env.ESSAI_CINEMAS || "C0159,C0073,C1559").split(",").map(s => s.trim()).filter(Boolean);
   const liste = choisis.flatMap(c => joursComplet(aujourdhui).slice(0, 2).map(j => ({ c, j })));
   const r = await toutLire(liste);
   for (const [k, x] of r.lus) {
@@ -169,8 +171,12 @@ if (ESSAI) {
     console.log("Forme des données AlloCiné (pour vérifier le connecteur) :");
     console.log("  film :", JSON.stringify(Object.keys(x.movie || {})));
     console.log("  durée :", JSON.stringify(x.movie?.runtime), " affiche :", JSON.stringify(x.movie?.poster?.url || null), " genres :", JSON.stringify((x.movie?.genres || []).slice(0, 2)));
+    console.log("  sorties :", JSON.stringify((x.movie?.releases || []).slice(0, 3)).slice(0, 500));
     console.log("  séance :", JSON.stringify(Object.keys(s || {})));
     console.log("  exemple de séance :", JSON.stringify({ ...s, data: s?.data ? Object.keys(s.data) : undefined }).slice(0, 700));
+    console.log("Année et sorties de chaque film (pour les rubriques) :");
+    for (const [t, m] of filmsVus) console.log(`  ${t} · productionYear ${JSON.stringify(m.productionYear ?? null)} · releases ${JSON.stringify(m.releases || null).slice(0, 400)}${m.data ? ` · data ${JSON.stringify(m.data).slice(0, 200)}` : ""}`);
+    console.log("  premier film complet :", JSON.stringify(x.movie || {}).slice(0, 3000));
     console.log("  premier film converti :", JSON.stringify(r.lus.values().next().value?.films?.[0] || null).slice(0, 700));
   }
   finir(r.reussis ? 0 : 1);

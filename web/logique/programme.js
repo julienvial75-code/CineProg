@@ -2,9 +2,10 @@
 // testé dans tests/programme.test.js. Les données viennent de web/donnees.js, l'affichage de web/app.js.
 //
 // Un cinéma : { id, nom, adresse, arrondissement, actif }.
-// Un document de séances (un cinéma, un jour) : { cinema, jour, films: [{ id, t, to?, a?, d?, p?, g?, s: [{ h, n?, v?, r?, f?, ap? }] }] }
+// Un document de séances (un cinéma, un jour) : { cinema, jour, films: [{ id, t, to?, a?, d?, p?, g?, so?, s: [{ h, n?, v?, r?, f?, ap? }] }] }
 //   h : heure « 20:30 » ; n : 1 si séance de la nuit suivante (après minuit) ; v : « VO », « VF » ou « FR » (film français) ;
 //   r : code de réservation ; f : format (IMAX, 3D…) ; ap : avant-première ou séance spéciale.
+//   so : dates de sortie en salles du film (AlloCiné), pour sa rubrique (web/logique/rubriques.js).
 import { enMinutes, plusJours, versHeure } from "./jours.js";
 import { horsDisponibilite, plageLibre } from "./disponibilites.js";
 import { empechementDeSeance } from "./empechements.js";
@@ -60,14 +61,14 @@ export const minutesSeance = (s) => enMinutes(s.heure) + (s.n ? 1440 : 0);
 const parHeure = (a, b) => minutesSeance(a) - minutesSeance(b);
 
 // Documents de séances → liste à plat, une entrée par séance :
-// { film, titre, titreOriginal, annee, duree, affiche, genres, cinema, jour, heure, n, v, r, f, ap }
+// { film, titre, titreOriginal, annee, duree, affiche, genres, sorties, cinema, jour, heure, n, v, r, f, ap }
 export function seancesAPlat(docs) {
   const res = [];
   for (const d of docs || []) {
     for (const f of d?.films || []) {
       for (const s of f.s || []) {
         res.push({
-          film: f.id || f.t, titre: f.t, titreOriginal: f.to || null, annee: f.a || null, duree: f.d || null, affiche: f.p || null, genres: f.g || [],
+          film: f.id || f.t, titre: f.t, titreOriginal: f.to || null, annee: f.a || null, duree: f.d || null, affiche: f.p || null, genres: f.g || [], sorties: f.so || [],
           cinema: d.cinema, jour: d.jour, heure: s.h, n: s.n ? 1 : 0, v: s.v || null, r: s.r || null, f: s.f || null, ap: !!s.ap,
         });
       }
@@ -91,7 +92,7 @@ export function filtrerSeances(seances, { vo = false, texte = "", maintenant = n
   });
 }
 
-const infosFilm = (s) => ({ film: s.film, titre: s.titre, titreOriginal: s.titreOriginal, annee: s.annee, duree: s.duree, affiche: s.affiche, genres: s.genres });
+const infosFilm = (s) => ({ film: s.film, titre: s.titre, titreOriginal: s.titreOriginal, annee: s.annee, duree: s.duree, affiche: s.affiche, genres: s.genres, sorties: s.sorties || [] });
 
 // Vue « par film » : [{ ...film, nbSeances, cinemas: [{ cinema, seances }] }], films par titre, cinémas dans l'ordre donné.
 export function parFilm(seances, ordreCinemas = []) {

@@ -72,7 +72,14 @@ const lendemain = (iso) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDat
 // ordre des séances : les séances de nuit (n) après celles du jour
 const parHeure = (a, b) => (a.n || 0) - (b.n || 0) || a.h.localeCompare(b.h);
 
-// Un film d'une réponse AlloCiné → { id, t, to?, a?, d?, p?, g?, s: [{ h, n?, v?, r?, f?, ap? }] }, ou null s'il n'a aucune séance ce jour-là.
+// Dates de sortie en salles annoncées par AlloCiné (« movie.releases », sortie d'origine et ressorties), triées, sans doublon :
+// servent à ranger le film dans sa rubrique sur la page Séances (web/logique/rubriques.js), comme le fait Séquence-Plan.
+export function datesSortie(m) {
+  const l = (m?.releases || []).map(r => String(r?.releaseDate?.date || "").slice(0, 10)).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d));
+  return [...new Set(l)].sort().slice(-6);
+}
+
+// Un film d'une réponse AlloCiné → { id, t, to?, a?, d?, p?, g?, so?, s: [{ h, n?, v?, r?, f?, ap? }] }, ou null s'il n'a aucune séance ce jour-là.
 // jour : seules les séances de ce jour-là sont gardées, plus celles de la nuit suivante (avant 5 h le lendemain), marquées « n: 1 »
 // (séance de minuit d'un samedi soir, par exemple).
 export function convertirFilm(x, jour) {
@@ -99,11 +106,12 @@ export function convertirFilm(x, jour) {
   const d = dureeMinutes(m.runtime);
   const p = m.poster?.url || null;
   const g = (m.genres || []).map(x => x?.translate || x?.tag || (typeof x === "string" ? x : null)).filter(Boolean);
+  const so = datesSortie(m);
   const id = String(m.internalId || m.id || "").replace(/^\D+/, "") || null;
   return {
     id, t: m.title,
     ...(m.originalTitle && m.originalTitle !== m.title ? { to: m.originalTitle } : {}),
-    ...(a ? { a } : {}), ...(d ? { d } : {}), ...(p ? { p } : {}), ...(g.length ? { g } : {}),
+    ...(a ? { a } : {}), ...(d ? { d } : {}), ...(p ? { p } : {}), ...(g.length ? { g } : {}), ...(so.length ? { so } : {}),
     s: seances,
   };
 }
