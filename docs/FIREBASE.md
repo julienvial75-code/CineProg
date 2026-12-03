@@ -1,4 +1,4 @@
-# Créer le projet Firebase de Ciné Prog
+# Créer le projet Firebase de MatchCut
 
 À faire une fois, avec ton compte Google (15 minutes). Tout reste dans l'offre gratuite **Spark** : aucune carte bancaire.
 

@@ -46,7 +46,7 @@ test("versions, durées et formats", () => {
   assert.equal(formatSeance({ experience: [{ name: "Dolby Cinema" }] }), "Dolby");
 });
 
-test("un film AlloCiné devient un film Ciné Prog, séances du jour et de la nuit suivante", () => {
+test("un film AlloCiné devient un film MatchCut, séances du jour et de la nuit suivante", () => {
   const f = convertirFilm(film("Fatherland", {
     original: [seance("2026-12-09T21:30:00"), seance("2026-12-09T14:00:00", "ORIGINAL", ["https://www.ugc.fr/reservationSeances.html?id=42"]), seance("2026-12-10T00:15:00")],
     dubbed: [seance("2026-12-09T16:00:00", "DUBBED"), seance("2026-12-10T14:00:00", "DUBBED")],

@@ -185,3 +185,10 @@ body[data-genre=generique] {
   [data-genre=generique] h1 { letter-spacing:.18em; text-indent:.18em; font-size:1.45rem; }
   [data-genre=generique] h2 { letter-spacing:.12em; }
 }
+
+/* Accent du logo MatchCut dans l'en-tête de chaque décor (l'en-tête est sombre partout). */
+[data-genre=thriller] .marque { --marque-accent:#ff3d3d; }
+[data-genre=western] .marque { --marque-accent:#e0663f; }
+[data-genre=sf] .marque { --marque-accent:#3fe0ff; }
+[data-genre=fantasy] .marque { --marque-accent:#e7c766; }
+[data-genre=generique] .marque { --marque-accent:#e8564b; }

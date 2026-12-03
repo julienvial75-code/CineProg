@@ -827,7 +827,7 @@ function afficherCompte() {
     </div>
     <div class="carte bloc">
       <h2>Supprimer mon compte</h2>
-      <p class="aide petit">Efface la copie de tes réglages et ton compte Ciné Prog. Tes réglages restent sur cet appareil.</p>
+      <p class="aide petit">Efface la copie de tes réglages et ton compte MatchCut. Tes réglages restent sur cet appareil.</p>
       <div class="actions"><button type="button" class="secondaire danger" data-compte="supprimer">${compte.confirmer ? "Confirmer : tout supprimer" : "Supprimer mon compte et mes données"}</button></div>
     </div>` : `
     <div class="carte bloc">
@@ -835,7 +835,7 @@ function afficherCompte() {
       <p class="aide petit">Facultatif. Sans compte, le site marche pareil et tout reste sur cet appareil.
         Avec un compte Google, une copie de tes salles, de tes dispos, de tes règles, de tes films déjà vus et de ton calendrier est gardée
         dans la base du site (en Europe), pour les retrouver sur ton téléphone comme sur ton ordinateur.
-        Ciné Prog ne reçoit que ton nom et ton adresse e-mail, et ne t'écrira jamais.</p>
+        MatchCut ne reçoit que ton nom et ton adresse e-mail, et ne t'écrira jamais.</p>
       <p class="aide petit" aria-live="polite">${echapper(compte.etat)}</p>
       <div class="actions"><button type="button" class="bouton" data-compte="connecter">Se connecter avec Google</button></div>
       <p class="aide petit">Détails dans la <a href="confidentialite.html">page confidentialité</a>.</p>

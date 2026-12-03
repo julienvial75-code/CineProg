@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Ciné Prog : les horaires et la liste des cinémas sont publics en lecture.
+// MatchCut : les horaires et la liste des cinémas sont publics en lecture.
 // Personne ne peut y écrire depuis le site : seuls le relevé des horaires et le calcul des trajets écrivent, par le SDK Admin (non soumis à ces règles).
 // Seule exception, la connexion Google facultative (étape 8) : chacun lit, écrit et supprime son propre document, et rien d'autre.
 //   cinemas/{idCinema}                 fiche d'un cinéma

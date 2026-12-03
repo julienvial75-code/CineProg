@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ciné Prog</title>
+  <title>MatchCut</title>
   <meta name="description" content="Organiser ses journées de cinéma à Paris : choisir ses salles, dire quand on est libre, voir les séances qui tiennent dans ses créneaux, les enchaîner et les épingler sur un calendrier.">
   <link rel="icon" href="icone.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
@@ -14,7 +14,7 @@
     try { document.body.dataset.genre = { seances: "thriller", enchainer: "thriller", salles: "western", calendrier: "sf", dispos: "fantasy", compte: "generique" }[location.hash.slice(1)]
       || (JSON.parse(localStorage.getItem("cineprog.salles") || "[]").length ? "thriller" : "western"); } catch {}</script>
   <header class="entete">
-    <a class="marque" href="#seances"><img src="icone.svg" alt="" width="32" height="32"><span>Ciné Prog</span></a>
+    <a class="marque" aria-label="MatchCut, accueil" href="#seances"><svg class="logo" viewBox="0 0 64 64" width="32" height="32" aria-hidden="true"><path d="M29 10a22 22 0 0 0 0 44z" fill="currentColor"/><path fill="currentColor" fill-rule="evenodd" d="M35 10a22 22 0 0 1 0 44z M43.5 19.5a4.2 4.2 0 1 0 .01 0z M48 32a4.2 4.2 0 1 0 .01 0z M43.5 44.5a4.2 4.2 0 1 0 .01 0z"/><path class="coupe" d="M32 4v56" stroke-width="2.5" stroke-linecap="round"/></svg><span>Match<span class="cut">Cut</span></span></a>
     <nav class="onglets" aria-label="Sections">
       <a href="#seances" data-onglet="seances">Séances</a>
       <a href="#calendrier" data-onglet="calendrier">Calendrier <span class="compteur" id="nb-epingles"></span></a>

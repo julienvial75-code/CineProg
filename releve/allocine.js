@@ -1,4 +1,4 @@
-// Connecteur AlloCiné : lit les séances d'un cinéma pour un jour et les met au format de Ciné Prog.
+// Connecteur AlloCiné : lit les séances d'un cinéma pour un jour et les met au format de MatchCut.
 // Source : les horaires publiés par AlloCiné, lus par l'accès NON OFFICIEL qu'utilisent leurs propres pages (repris du relevé
 // de Séquence-Plan, job/seances.js). Il peut changer ou être coupé sans prévenir : le relevé garde alors les horaires déjà en
 // base et le signale. Tout ce qui dépend d'AlloCiné est dans ce fichier, pour pouvoir passer plus tard aux sources officielles

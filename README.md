@@ -1,9 +1,9 @@
-# Ciné Prog
+# MatchCut
 
 Site gratuit qui aide un cinéphile à remplir ses journées de cinéma à Paris : on choisit ses salles, on dit quand on est libre,
 et le site propose des enchaînements de séances réalistes, puis les épingle sur un calendrier.
 
-Plan détaillé : document « Ciné Prog — plan détaillé ». Ce dépôt reprend des briques de Séquence-Plan
+Plan détaillé : document « Ciné Prog — plan détaillé » (ancien nom du site). Ce dépôt reprend des briques de Séquence-Plan
 (dépôt `file-visionnage`), copiées et détachées : les deux applications évoluent séparément.
 
 ## Organisation
