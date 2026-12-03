@@ -1,13 +1,14 @@
 // Point d'entrée du site : choisir ses salles (#salles), dire quand on est libre (#dispos, étape 4), voir les séances (#seances)
-// et les enchaîner (#enchainer, étape 6).
+// les enchaîner (#enchainer, étape 6) et les épingler sur un calendrier (#calendrier, étape 7).
 // Les salles choisies, les disponibilités et les préférences d'affichage restent dans le navigateur (aucun compte).
 import { chargerCinemas, chargerSeances, dernierReleve, chargerTrajets } from "./donnees.js";
 import { decoderTable, trajetsEntre, creerTableTrajets } from "./logique/trajets.js";
-import { isoJour, JOURS } from "./logique/jours.js";
+import { isoJour, JOURS, plusJours } from "./logique/jours.js";
 import { lireDispos, erreurDisponibilites } from "./logique/disponibilites.js";
 import { lireEmpechements, erreurEmpechement, empechementsAVenir, quandEmpechement } from "./logique/empechements.js";
 import { finSeance, plageSeance, enchainementsPossibles, programmesDuJour, seancesCompatibles, lireReglages, completerReglages, bornesAttente, memeSeance } from "./logique/enchainements.js";
 import { lienReservation } from "./logique/reservation.js";
+import { lireEpingles, versEpingle, cleEpingle, estEpinglee, basculerEpingle, nbAVenir, seancesDuJour, semainesCalendrier, fichierIcs, MAX_PAR_JOUR } from "./logique/calendrier.js";
 import {
   rechercherCinemas, parArrondissement, joursProposes, libelleJour, seancesAPlat, filtrerSeances, parFilm, parCinema,
   lireSalles, libelleArrondissement, raisonHorsCreneau,
@@ -37,23 +38,16 @@ const etat = {
   trajets: null,            // table des temps de trajet (decoderTable), chargée à la première ouverture de « Mes salles »
   reglages: lireReglages(memoire.lire("reglages")),      // attente minimale et maximale entre deux séances (étape 6)
   nbFilms: [2, 3].includes(Number(memoire.lire("nbFilms"))) ? Number(memoire.lire("nbFilms")) : 0,   // idées : le plus possible, 2 ou 3 films
-  soirees: lireSoirees(memoire.lire("soirees")),         // séances enchaînées, par jour : { "AAAA-MM-JJ": [{ cinema, film, heure }] }
+  // séances épinglées sur le calendrier (étape 7), par jour : { "AAAA-MM-JJ": [{ cinema, film, heure, titre, duree, v, f, n, r }] }.
+  // Clé « soirees » : celle des journées composées de l'étape 6, qui deviennent les séances épinglées de ces jours-là.
+  soirees: lireEpingles(memoire.lire("soirees"), isoJour(new Date())),
 };
 const enregistrerSalles = () => { memoire.ecrire("salles", JSON.stringify(etat.salles)); majCompteur(); };
-// enchaînements composés sur la page « Enchaîner », gardés par jour (les jours passés sont oubliés)
-function lireSoirees(texte) {
-  try {
-    const o = JSON.parse(texte || "{}"), auj = isoJour(new Date()), res = {};
-    for (const [j, l] of Object.entries(o && typeof o === "object" ? o : {})) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(j) || j < auj || !Array.isArray(l)) continue;
-      const ok = l.filter(x => x && typeof x.cinema === "string" && x.film != null && /^\d{2}:\d{2}$/.test(x.heure)).slice(0, 8)
-        .map(x => ({ cinema: x.cinema, film: x.film, heure: x.heure }));
-      if (ok.length) res[j] = ok;
-    }
-    return res;
-  } catch { return {}; }
-}
-const majCompteur = () => { $("nb-salles").textContent = etat.salles.length ? String(etat.salles.length) : ""; };
+const majCompteur = () => {
+  $("nb-salles").textContent = etat.salles.length ? String(etat.salles.length) : "";
+  const n = nbAVenir(etat.soirees, isoJour(new Date()));
+  $("nb-epingles").textContent = n ? String(n) : "";
+};
 const nomCinema = (id) => etat.parId.get(id)?.nom || id;
 // les salles choisies, dans l'ordre alphabétique (ordre d'affichage des séances)
 const sallesTriees = () => [...etat.salles].sort((a, b) => nomCinema(a).localeCompare(nomCinema(b), "fr"));
@@ -61,11 +55,13 @@ const sallesTriees = () => [...etat.salles].sort((a, b) => nomCinema(a).localeCo
 // ============================== navigation ==============================
 function afficherOnglet() {
   let onglet = location.hash.slice(1);
-  if (!["salles", "seances", "dispos", "enchainer"].includes(onglet)) onglet = etat.salles.length ? "seances" : "salles";
-  for (const o of ["seances", "salles", "dispos", "enchainer"]) $(`vue-${o}`).hidden = onglet !== o;
+  const onglets = ["seances", "salles", "dispos", "enchainer", "calendrier"];
+  if (!onglets.includes(onglet)) onglet = etat.salles.length ? "seances" : "salles";
+  for (const o of onglets) $(`vue-${o}`).hidden = onglet !== o;
+  document.body.classList.toggle("large", onglet === "calendrier");
   document.querySelectorAll("[data-onglet]").forEach(a => a.setAttribute("aria-current", a.dataset.onglet === onglet ? "page" : "false"));
   if (onglet === "salles") afficherSalles(); else if (onglet === "dispos") afficherDispos();
-  else if (onglet === "enchainer") afficherEnchainer(); else afficherSeances();
+  else if (onglet === "enchainer") afficherEnchainer(); else if (onglet === "calendrier") afficherCalendrier(); else afficherSeances();
   window.scrollTo(0, 0);
 }
 
@@ -261,16 +257,22 @@ function horaire(s) {
   const titre = [raison ? `Pas dans tes créneaux : ${raison}` : null, s.n ? "Séance de nuit, après minuit" : null, fin ? `fin vers ${fin}` : "durée inconnue", lien ? "réserver sur le site de la salle" : null].filter(Boolean).join(" · ");
   const contenu = `<b>${echapper(s.heure)}</b>${etiquettes.map(e => `<i class="${e === "Avant-première" ? "ap" : ""}">${echapper(e)}</i>`).join("")}${s.raison ? `<i class="raison">${echapper(s.raison.type === "empechement" ? s.raison.texte : "pas libre")}</i>` : ""}`;
   const classes = `horaire ${s.n ? "nuit" : ""} ${s.raison ? "hors" : ""}`;
-  return lien
+  const chip = lien
     ? `<a class="${classes}" href="${echapper(lien)}" target="_blank" rel="noopener" title="${echapper(titre)}">${contenu}</a>`
     : `<span class="${classes}" title="${echapper(titre)}">${contenu}</span>`;
+  // bouton épingle (étape 7) : ajoute la séance au calendrier, ou l'en retire
+  const ep = estEpinglee(etat.soirees, s);
+  return `<span class="groupe-horaire ${ep ? "epinglee" : ""}">${chip}<button type="button" class="epingle" data-epingler="${echapper(cleEpingle(s))}"
+    aria-pressed="${ep}" title="${ep ? "Retirer du calendrier" : "Épingler sur mon calendrier"}" aria-label="${ep ? "Retirer du calendrier" : "Épingler"} : ${echapper(s.titre)} à ${echapper(s.heure)}">${ICONE_EPINGLE}</button></span>`;
 }
+const ICONE_EPINGLE = `<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M15 3l6 6-2 1-3 3 .5 5-1.5 1.5-4-4L5 21l-1-1 5.5-6-4-4L7 8.5l5 .5 3-3z"/></svg>`;
 const horaires = (l) => `<div class="horaires">${l.map(horaire).join("")}</div>`;
 
 let docsDuJour = [];
 let demande = 0;
 async function afficherSeances({ sansCharger = false } = {}) {
   afficherJours();
+  majCompteur();
   $("vo").checked = etat.vo;
   document.querySelectorAll("[data-vue]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.vue === etat.vue)));
   const salles = sallesTriees();
@@ -281,6 +283,7 @@ async function afficherSeances({ sansCharger = false } = {}) {
   }
   if (!sansCharger) {
     const n = ++demande;
+    $("info-epingle").hidden = true;
     $("resume").textContent = "Chargement des séances…";
     try {
       const docs = await chargerSeances(salles, etat.jour);
@@ -355,6 +358,22 @@ function vueParSalle(seances, salles) {
 }
 
 // affiche réduite introuvable : l'affiche d'origine, sinon un cadre vide
+// épingler une séance depuis la page Séances
+$("programme").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-epingler]");
+  if (!b) return;
+  const s = seancesAPlat(docsDuJour).find(x => cleEpingle(x) === b.dataset.epingler);
+  if (!s) return;
+  const avant = estEpinglee(etat.soirees, s);
+  if (!avant && (etat.soirees[s.jour] || []).length >= MAX_PAR_JOUR) { $("info-epingle").textContent = `Déjà ${MAX_PAR_JOUR} séances épinglées ce jour-là.`; return; }
+  etat.soirees = basculerEpingle(etat.soirees, s);
+  enregistrerSoirees();
+  const conflit = !avant && seancesDuJour(etat.soirees, s.jour, { trajets: etat.trajets, reglages: etat.reglages }).find(x => cleEpingle(x) === cleEpingle(s) && x.etat === "conflit");
+  $("info-epingle").innerHTML = avant ? `Retirée du calendrier : ${echapper(s.titre)} à ${echapper(s.heure)}.`
+    : `Épinglée : ${echapper(s.titre)} à ${echapper(s.heure)}.${conflit ? ` <b>Attention, elle chevauche ${echapper(conflit.avec.titre || "une autre séance")} (${echapper(conflit.avec.heure)}).</b>` : ""} <a href="#calendrier">Voir mon calendrier</a>`;
+  $("info-epingle").hidden = false;
+  afficherSeances({ sansCharger: true });
+});
 $("programme").addEventListener("error", (ev) => {
   const img = ev.target;
   if (img.tagName !== "IMG") return;
@@ -367,9 +386,9 @@ $("programme").addEventListener("error", (ev) => {
 // (Mes règles) et des disponibilités :
 //   - « Idées de programmes » : les meilleurs doubles, triples… programmes calculés d'office ;
 //   - « Ma journée » : on part d'une séance, puis le site propose ce qui peut venir juste avant ou juste après.
-// La journée composée reste dans le navigateur (clé cineprog.soirees) ; le calendrier viendra à l'étape 7.
+// La journée composée, ce sont les séances épinglées de ce jour (étape 7) : elle apparaît sur le calendrier.
 const cleSeance = (s) => `${s.cinema}|${s.film}|${s.heure}`;
-const enregistrerSoirees = () => memoire.ecrire("soirees", JSON.stringify(etat.soirees));
+const enregistrerSoirees = () => { memoire.ecrire("soirees", JSON.stringify(etat.soirees)); majCompteur(); };
 const texteAttente = (a) => a < 0 ? `arrivée pendant les pubs, ${-a} min après l'heure` : a === 0 ? "arrivée pile à l'heure" : `${a} min d'attente`;
 const texteLien = (l) => `${l.trajet ? `${l.trajet} min de trajet · ` : "sur place · "}${texteAttente(l.attente)}`;
 const debutFin = (s) => { const f = finSeance(s, etat.reglages); return `${echapper(s.heure)}${f ? `–${f}` : ""}`; };
@@ -415,13 +434,14 @@ $("jours-ench").addEventListener("click", (ev) => {
 let seancesEnch = [];        // séances du jour affiché, filtrées (VO, déjà commencées)
 let toutesEnch = [];         // toutes les séances du jour affiché
 let demandeEnch = 0;
-// les séances de la journée composée, retrouvées dans le programme du jour (une séance disparue du programme est oubliée)
+// les séances épinglées du jour, retrouvées dans le programme du jour (une séance disparue du programme, ou d'une salle
+// qu'on ne suit plus, garde ce qui a été noté en l'épinglant)
 function chaineDuJour() {
-  const l = (etat.soirees[etat.jour] || []).map(x => toutesEnch.find(s => cleSeance(s) === cleSeance(x))).filter(Boolean);
+  const l = (etat.soirees[etat.jour] || []).map(x => toutesEnch.find(s => cleSeance(s) === cleSeance(x)) || { ...x, jour: etat.jour, titre: x.titre || "Séance épinglée" });
   return l.sort((a, b) => plageSeance(a).debut - plageSeance(b).debut);
 }
 function enregistrerChaine(chaine) {
-  if (chaine.length) etat.soirees[etat.jour] = chaine.map(s => ({ cinema: s.cinema, film: s.film, heure: s.heure }));
+  if (chaine.length) etat.soirees[etat.jour] = chaine.slice(0, MAX_PAR_JOUR).map(versEpingle);
   else delete etat.soirees[etat.jour];
   enregistrerSoirees();
 }
@@ -487,7 +507,7 @@ function dessinerIdees() {
           ${k ? `<li class="lien">${echapper(texteLien(p.liens[k - 1]))}</li>` : ""}
           <li class="etape"><span><b>${debutFin(s)}</b> ${echapper(s.titre)}${s.v ? ` <i>${echapper(s.v)}</i>` : ""}<small>${echapper(nomCinema(s.cinema))}</small></span></li>`).join("")}
         </ol>
-        <button type="button" class="secondaire" data-programme="${i}">Choisir ce programme</button>
+        <button type="button" class="secondaire" data-programme="${i}">Épingler ce programme</button>
       </article>`).join("")}` : `<p class="vide petit">Aucun enchaînement${etat.nbFilms ? ` de ${etat.nbFilms} films` : ""} possible ce jour-là avec tes règles (${echapper(resumeReglages())}).</p>`;
   $("idees").dataset.programmes = JSON.stringify(idees.map(p => p.seances.map(cleSeance)));
 }
@@ -540,7 +560,7 @@ function dessinerChaine(chaine) {
     if (k) {
       const p = chaine[k - 1], trajet = (etat.trajets || creerTableTrajets()).tempsTrajet(p.cinema, s.cinema);
       const attente = plageSeance(s).debut - plageSeance(p, etat.reglages).fin - (trajet ?? 0);
-      lien = `<li class="lien">${trajet == null ? "trajet inconnu" : echapper(texteLien({ trajet, attente }))}</li>`;
+      lien = `<li class="lien">${trajet == null ? "trajet inconnu" : attente < -etat.reglages.retardTolere ? `<b class="alerte">Les deux films se chevauchent</b>` : echapper(texteLien({ trajet, attente }))}</li>`;
     }
     const resa = lienReservation(s);
     return `${lien}<li class="etape"><span><b>${debutFin(s)}</b> ${echapper(s.titre)}${s.v ? ` <i>${echapper(s.v)}</i>` : ""}<small>${echapper(nomCinema(s.cinema))}</small></span>
@@ -551,9 +571,10 @@ function dessinerChaine(chaine) {
   $("soiree").innerHTML = `
     <div class="carte journee">
       <h2>Ma journée · ${chaine.length} film${chaine.length > 1 ? "s" : ""}</h2>
+      <p class="aide petit">Épinglée sur <a href="#calendrier">ton calendrier</a>.</p>
       <ol class="etapes">${etapes}</ol>
       ${chaine.length > 1 ? `<p class="aide petit">Réserve dans l'ordre de la journée, en commençant par la séance qui risque d'être complète. Vérifie toujours les horaires sur le site de la salle.</p>` : ""}
-      <div class="actions"><button type="button" class="secondaire" id="effacer-journee">Tout effacer</button></div>
+      <div class="actions"><button type="button" class="secondaire" id="effacer-journee">Tout retirer du calendrier</button></div>
     </div>
     <h3 class="titre-ench">Après <i>${echapper(dernier.titre)}</i>${finDernier ? ` (fin vers ${finDernier})` : ""}</h3>
     ${apres.length ? `<div class="candidats">${candidats(apres, "apres")}</div>`
@@ -569,10 +590,85 @@ $("soiree").addEventListener("click", (ev) => {
     const s = seancesEnch.find(x => cleSeance(x) === ajout.dataset.ajouter);
     if (!s) return;
     const chaine = chaineDuJour();
+    if (chaine.length >= MAX_PAR_JOUR) return;
     if (!chaine.some(x => memeSeance(x, s))) enregistrerChaine([...chaine, s]);
   } else if (retrait) enregistrerChaine(chaineDuJour().filter(x => cleSeance(x) !== retrait.dataset.retirer));
   else return;
   afficherEnchainer({ sansCharger: true });
+});
+
+// ============================== calendrier (étape 7) ==============================
+// Les séances épinglées depuis « Séances » ou « Enchaîner », semaine par semaine, du lundi de la semaine en cours.
+// Sur un écran large, une grille de 7 jours ; sur téléphone, la liste des jours qui ont une séance.
+const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const dateCourte = (iso) => `${Number(iso.slice(8))}${iso.slice(8) === "01" ? "er" : ""} ${MOIS[Number(iso.slice(5, 7)) - 1]}`;
+async function afficherCalendrier() {
+  majCompteur();
+  const auj = aujourdhui();
+  const options = { trajets: etat.trajets, reglages: etat.reglages };
+  const n = nbAVenir(etat.soirees, auj);
+  $("resume-cal").textContent = n ? `${n} séance${n > 1 ? "s" : ""} à venir.` : "";
+  $("exporter-cal").hidden = !n;
+  if (!Object.keys(etat.soirees).length) {
+    $("calendrier").innerHTML = `<div class="carte invitation"><h2>Rien d'épinglé pour l'instant</h2>
+      <p>Sur la page Séances, touche l'épingle à côté d'un horaire. Sur la page Enchaîner, choisis un programme ou compose ta journée :
+        tes séances s'afficheront ici.</p>
+      <p><a class="bouton" href="#seances">Voir les séances</a> <a class="secondaire" href="#enchainer">Enchaîner</a></p></div>`;
+    return;
+  }
+  $("calendrier").innerHTML = semainesCalendrier(etat.soirees, auj).map(sem => {
+    const nb = sem.jours.reduce((t, j) => t + (etat.soirees[j.iso]?.length || 0), 0);
+    return `<section class="semaine">
+      <h2>Semaine du ${dateCourte(sem.lundi)} <small>${nb ? `${nb} séance${nb > 1 ? "s" : ""}` : "rien d'épinglé"}</small></h2>
+      <div class="grille-cal">${sem.jours.map(j => celluleJour(j, seancesDuJour(etat.soirees, j.iso, options), auj)).join("")}</div>
+    </section>`;
+  }).join("");
+  // les trajets servent à repérer les enchaînements trop serrés : on redessine quand la table arrive
+  if (!etat.trajets && etat.salles.length) { if (await tableTrajets()) afficherCalendrier(); }
+}
+function celluleJour(j, seances, auj) {
+  const enchainable = !j.passe && j.iso <= plusJours(auj, 7);
+  return `<div class="jour-cal ${seances.length ? "" : "vide"} ${j.passe ? "passe" : ""} ${j.aujourdhui ? "auj" : ""}">
+    <h3><span class="nom-jour">${j.nom.slice(0, 3)}<span class="long">${j.nom.slice(3)}</span></span> ${Number(j.iso.slice(8))}${j.aujourdhui ? ` <em>aujourd'hui</em>` : ""}</h3>
+    ${seances.map(s => blocSeance(s, j)).join("")}
+    ${enchainable ? `<button type="button" class="lien-jour" data-enchainer="${j.iso}">${seances.length ? "Compléter la journée" : "Enchaîner ce jour"}</button>` : ""}
+  </div>`;
+}
+function blocSeance(s, j) {
+  const fin = finSeance(s, etat.reglages), resa = lienReservation(s);
+  const alerte = s.etat === "conflit" ? `<b class="alerte">Chevauche ${echapper(s.avec?.titre || "une autre séance")}</b>`
+    : s.etat === "serre" ? `<b class="alerte douce">Enchaînement serré</b>` : "";
+  return `<article class="seance-cal ${s.etat}">
+    <p class="heure">${echapper(s.heure)}${fin ? `–${fin}` : ""}${s.v ? ` <i>${echapper(s.v)}</i>` : ""}</p>
+    <p class="titre">${echapper(s.titre || "Séance épinglée")}</p>
+    <p class="lieu-cal">${echapper(nomCinema(s.cinema))}</p>
+    ${alerte}
+    <p class="actions-cal">${resa && !j.passe ? `<a href="${echapper(resa)}" target="_blank" rel="noopener">Réserver ↗</a>` : ""}
+      <button type="button" data-desepingler="${echapper(`${j.iso}|${cleEpingle(s)}`)}" aria-label="Retirer ${echapper(s.titre || "la séance")} du calendrier">Retirer</button></p>
+  </article>`;
+}
+$("calendrier").addEventListener("click", (ev) => {
+  const r = ev.target.closest("[data-desepingler]"), e = ev.target.closest("[data-enchainer]");
+  if (r) {
+    const [jour, ...reste] = r.dataset.desepingler.split("|"), cle = reste.join("|");
+    const s = (etat.soirees[jour] || []).find(x => cleEpingle(x) === cle);
+    if (!s) return;
+    etat.soirees = basculerEpingle(etat.soirees, { ...s, jour });
+    enregistrerSoirees();
+    afficherCalendrier();
+  } else if (e) {
+    etat.jour = e.dataset.enchainer;
+    location.hash = "#enchainer";
+  }
+});
+// export vers l'agenda du téléphone ou de l'ordinateur (Google Agenda, Apple Calendrier, Outlook)
+$("exporter-cal").addEventListener("click", () => {
+  const texte = fichierIcs(etat.soirees, { cinemas: etat.parId, lien: lienReservation, depuis: aujourdhui(), reglages: etat.reglages });
+  const url = URL.createObjectURL(new Blob([texte], { type: "text/calendar;charset=utf-8" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: `cine-prog-${aujourdhui()}.ics` });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  $("info-cal").textContent = "Fichier téléchargé : ouvre-le pour ajouter tes séances à ton agenda. Refais-le après chaque changement.";
 });
 
 // ============================== démarrage ==============================

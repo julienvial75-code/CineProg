@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ciné Prog</title>
-  <meta name="description" content="Organiser ses journées de cinéma à Paris : choisir ses salles, dire quand on est libre, voir les séances qui tiennent dans ses créneaux et les enchaîner.">
+  <meta name="description" content="Organiser ses journées de cinéma à Paris : choisir ses salles, dire quand on est libre, voir les séances qui tiennent dans ses créneaux, les enchaîner et les épingler sur un calendrier.">
   <link rel="icon" href="icone.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -14,6 +14,7 @@
     <nav class="onglets" aria-label="Sections">
       <a href="#seances" data-onglet="seances">Séances</a>
       <a href="#enchainer" data-onglet="enchainer">Enchaîner</a>
+      <a href="#calendrier" data-onglet="calendrier">Calendrier <span class="compteur" id="nb-epingles"></span></a>
       <a href="#salles" data-onglet="salles"><span class="long">Mes </span>salles <span class="compteur" id="nb-salles"></span></a>
       <a href="#dispos" data-onglet="dispos"><span class="long">Mes </span>dispos</a>
     </nav>
@@ -34,6 +35,7 @@
       </div>
       <p class="resume" id="resume" aria-live="polite"></p>
       <p class="filtre-creneaux" id="filtre-creneaux" hidden></p>
+      <p class="info-epingle" id="info-epingle" aria-live="polite" hidden></p>
       <div id="programme"></div>
     </section>
 
@@ -62,6 +64,18 @@
       <p class="filtre-creneaux" id="creneaux-ench" hidden></p>
       <div id="idees"></div>
       <div id="soiree"></div>
+    </section>
+
+    <!-- Calendrier des séances épinglées (étape 7) -->
+    <section id="vue-calendrier" hidden>
+      <h1>Mon calendrier</h1>
+      <p class="aide">Les séances que tu épingles depuis Séances ou Enchaîner. Elles restent sur cet appareil, sans compte.</p>
+      <div class="outils">
+        <p class="resume" id="resume-cal"></p>
+        <button type="button" class="secondaire" id="exporter-cal" hidden>Ajouter à mon agenda (.ics)</button>
+      </div>
+      <p class="aide petit" id="info-cal" aria-live="polite"></p>
+      <div id="calendrier"></div>
     </section>
 
     <!-- Choix des salles -->

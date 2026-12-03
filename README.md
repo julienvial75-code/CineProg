@@ -9,9 +9,9 @@ Plan détaillé : document « Ciné Prog — plan détaillé ». Ce dépôt repr
 ## Organisation
 
 - `web/` : le site (pages fixes, Firebase Hosting). Tout le calcul se fait dans le navigateur.
-  - `app.js` : les écrans « Mes salles » (#salles), « Mes dispos » (#dispos), « Séances » (#seances) et « Enchaîner » (#enchainer). Les salles choisies,
+  - `app.js` : les écrans « Mes salles » (#salles), « Mes dispos » (#dispos), « Séances » (#seances), « Enchaîner » (#enchainer) et « Calendrier » (#calendrier). Les salles choisies,
     les disponibilités et les indisponibilités restent dans le navigateur (aucun compte, clés `cineprog.salles`, `cineprog.dispos`,
-    `cineprog.empechements`, `cineprog.reglages` pour l'attente acceptée, `cineprog.soirees` pour les journées composées). La page Séances masque les séances hors des créneaux (case « Quand je ne suis pas libre » pour les voir barrées) ;
+    `cineprog.empechements`, `cineprog.reglages` pour l'attente acceptée, `cineprog.soirees` pour les séances épinglées sur le calendrier, par jour). La page Séances masque les séances hors des créneaux (case « Quand je ne suis pas libre » pour les voir barrées) ;
   - `donnees.js` : lecture de la base par l'adresse web publique de Firestore (pas de bibliothèque Firebase, lecture seule) ;
   - `web/logique/` : la logique pure, sans base de données, testée :
     - `jours.js` : jours de la semaine, heures, jours fériés ;
@@ -19,6 +19,8 @@ Plan détaillé : document « Ciné Prog — plan détaillé ». Ce dépôt repr
     - `disponibilites.js` : grille des disponibilités habituelles ;
     - `enchainements.js` : plages des séances, conflits, enchaînements avant ou après une séance épinglée (attente minimale et
       maximale réglables, arrivée pendant les pubs), idées de programmes du jour (le plus de films, le moins d'attente et de trajet) ;
+    - `calendrier.js` : séances épinglées (depuis Séances ou Enchaîner), semaines du calendrier, chevauchements,
+      export vers un agenda (fichier .ics) ;
     - `trajets.js` : tableau des temps de trajet entre cinémas ;
     - `reservation.js` : liens vers la billetterie des salles ;
     - `programme.js` : recherche des salles, jours proposés, séances par film ou par salle, filtres (VO, titre, séances passées, créneaux).
@@ -43,4 +45,6 @@ Plan détaillé : document « Ciné Prog — plan détaillé ». Ce dépôt repr
 5. **Trajets** : temps porte à porte entre cinémas, recalculés chaque mois.
 6. **Enchaînements** : page « Enchaîner » : idées de programmes du jour et composition de sa journée séance par séance, trajets,
    attente acceptée (min/max) et disponibilités compris.
-7. Calendrier. 8. Ouverture.
+7. **Calendrier** : épingle à côté de chaque horaire (Séances), journée composée et programmes épinglés (Enchaîner), page « Calendrier »
+   semaine par semaine (chevauchements signalés, réservation, retrait) et export vers son agenda (.ics).
+8. Ouverture.

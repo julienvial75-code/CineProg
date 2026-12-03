@@ -219,3 +219,54 @@ button.horaire.choix:hover { border-color: var(--accent); }
 .avant-ench .candidats { margin-top: 8px; }
 @media (max-width: 480px) { .onglets .long { display: none; } .onglets { gap: 0; } .onglets a { padding: 7px 8px; } .onglets a .compteur { margin-left: 0; } }
 .onglets a:first-letter { text-transform: uppercase; }
+
+/* --- calendrier (étape 7) --- */
+body.large main { max-width: 1120px; }
+.onglets { overflow-x: auto; scrollbar-width: none; }
+.groupe-horaire { display: inline-flex; align-items: stretch; }
+.groupe-horaire .horaire { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.epingle {
+  display: inline-flex; align-items: center; padding: 0 7px; border: 1px solid var(--bord); border-left: 0;
+  border-radius: 0 8px 8px 0; background: var(--carte); color: var(--discret);
+}
+.epingle:hover { color: var(--accent); border-color: var(--accent); }
+.groupe-horaire.epinglee .horaire, .groupe-horaire.epinglee .epingle { border-color: var(--accent); background: var(--accent-doux); }
+.groupe-horaire.epinglee .epingle { color: var(--accent); }
+.info-epingle { font-size: 0.9rem; background: var(--accent-doux); border-radius: 8px; padding: 6px 10px; margin: -4px 0 12px; }
+.info-epingle a { color: var(--accent); font-weight: 600; }
+.alerte { display: block; color: var(--accent); font-size: 0.82rem; font-weight: 600; }
+.alerte.douce { color: #b26a00; }
+@media (prefers-color-scheme: dark) { .alerte.douce { color: #f0a54a; } }
+#vue-calendrier .outils .resume { margin: 0; flex: 1; }
+.semaine { margin: 0 0 24px; }
+.semaine h2 small { color: var(--discret); font-weight: 400; font-size: 0.85rem; margin-left: 4px; }
+.grille-cal { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.jour-cal { background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 10px 12px; }
+.jour-cal.vide:not(.auj) { display: none; }
+.jour-cal.passe { opacity: 0.6; }
+.jour-cal.auj { border-color: var(--accent); }
+.jour-cal h3 { font-size: 0.95rem; text-transform: capitalize; margin: 0 0 6px; }
+.jour-cal h3 em { font-style: normal; font-weight: 600; font-size: 0.75rem; color: var(--accent); text-transform: none; }
+.seance-cal { border-left: 3px solid var(--accent); background: var(--fond); border-radius: 6px; padding: 6px 8px; margin: 0 0 6px; }
+.seance-cal.conflit { border-left-color: var(--accent); outline: 1px dashed var(--accent); }
+.seance-cal.serre { border-left-color: #b26a00; }
+.seance-cal p { margin: 0; }
+.seance-cal .heure { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+.seance-cal .heure i { font-style: normal; font-size: 0.72rem; font-weight: 600; color: var(--discret); }
+.seance-cal .titre { font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.seance-cal .lieu-cal { color: var(--discret); font-size: 0.84rem; line-height: 1.25; }
+.actions-cal { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px !important; font-size: 0.84rem; }
+.actions-cal a { color: var(--accent); font-weight: 600; text-decoration: none; }
+.actions-cal button { border: 0; background: none; padding: 0; color: var(--discret); text-decoration: underline; font-size: inherit; }
+.lien-jour { border: 0; background: none; padding: 2px 0; color: var(--accent); font-weight: 600; font-size: 0.84rem; text-align: left; }
+.jour-cal.vide .lien-jour { color: var(--discret); font-weight: 400; }
+.nom-jour .long { display: inline; }
+@media (min-width: 900px) {
+  .grille-cal { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .jour-cal { padding: 8px; min-height: 120px; }
+  .jour-cal.vide:not(.auj) { display: block; }
+  .nom-jour .long { display: none; }
+  .seance-cal { padding: 5px 6px; }
+  .seance-cal .titre { font-size: 0.88rem; }
+  .seance-cal .lieu-cal, .actions-cal { font-size: 0.78rem; }
+}
