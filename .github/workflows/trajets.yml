@@ -1,0 +1,48 @@
+# Calcul des temps de trajet entre tous les cinémas de Paris (releve/trajets.js), vers la base Firestore lue par le site.
+#  - Une fois par mois, le 1er à 4 h 37 (heure de Paris en hiver) : les horaires des transports changent peu, et les cinémas
+#    ne bougent pas. Aussi à lancer à la main (onglet Actions) après l'ajout d'un cinéma dans releve/cinemas.js.
+#  - Sur une pull request qui touche le calcul : un essai complet, sans rien écrire, dont le bilan s'affiche dans le résumé.
+# Gratuit : données ouvertes d'Île-de-France Mobilités et géocodage de l'IGN, sans clé ; 10 à 20 min de calcul.
+name: Temps de trajet
+
+on:
+  schedule:
+    - cron: "37 3 1 * *"
+  pull_request:
+    paths: ["releve/trajets*.js", "releve/cinemas.js", ".github/workflows/trajets.yml"]
+  workflow_dispatch:
+    inputs:
+      a_blanc:
+        description: "Essai à blanc (tout calculer, ne rien écrire dans la base)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: trajets-${{ github.event_name == 'pull_request' && github.head_ref || 'base' }}
+  cancel-in-progress: true
+
+jobs:
+  trajets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: releve
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node --max-old-space-size=6000 trajets.js
+        env:
+          DRY_RUN: ${{ (github.event_name == 'pull_request' || inputs.a_blanc) && '1' || '0' }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ github.event_name != 'pull_request' && secrets.FIREBASE_SERVICE_ACCOUNT || '' }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trajets
+          path: /tmp/gtfs/trajets.json
+          if-no-files-found: ignore
