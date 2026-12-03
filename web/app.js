@@ -92,6 +92,8 @@ const nomCinema = (id) => etat.parId.get(id)?.nom || id;
 const sallesTriees = () => [...etat.salles].sort((a, b) => nomCinema(a).localeCompare(nomCinema(b), "fr"));
 
 // ============================== navigation ==============================
+// Chaque page a son décor de cinéma (decors.css).
+const GENRES = { seances: "thriller", salles: "western", calendrier: "sf", dispos: "fantasy", compte: "generique" };
 function afficherOnglet() {
   let onglet = location.hash.slice(1);
   if (onglet === "enchainer") { history.replaceState(null, "", "#seances"); onglet = "seances"; }   // ancienne page, réunie à Séances
@@ -99,6 +101,7 @@ function afficherOnglet() {
   if (!onglets.includes(onglet)) onglet = etat.salles.length ? "seances" : "salles";
   for (const o of onglets) $(`vue-${o}`).hidden = onglet !== o;
   document.body.classList.toggle("large", onglet === "calendrier");
+  document.body.dataset.genre = GENRES[onglet];   // décor de cinéma de la page (decors.css)
   document.querySelectorAll("[data-onglet]").forEach(a => a.setAttribute("aria-current", a.dataset.onglet === onglet ? "page" : "false"));
   if (onglet === "salles") afficherSalles(); else if (onglet === "dispos") afficherDispos();
   else if (onglet === "calendrier") afficherCalendrier();

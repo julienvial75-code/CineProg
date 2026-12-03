@@ -7,8 +7,12 @@
   <meta name="description" content="Organiser ses journées de cinéma à Paris : choisir ses salles, dire quand on est libre, voir les séances qui tiennent dans ses créneaux, les enchaîner et les épingler sur un calendrier.">
   <link rel="icon" href="icone.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="decors.css">
 </head>
 <body>
+  <script>/* décor de la page dès le premier affichage, avant app.js */
+    try { document.body.dataset.genre = { seances: "thriller", enchainer: "thriller", salles: "western", calendrier: "sf", dispos: "fantasy", compte: "generique" }[location.hash.slice(1)]
+      || (JSON.parse(localStorage.getItem("cineprog.salles") || "[]").length ? "thriller" : "western"); } catch {}</script>
   <header class="entete">
     <a class="marque" href="#seances"><img src="icone.svg" alt="" width="32" height="32"><span>Ciné Prog</span></a>
     <nav class="onglets" aria-label="Sections">

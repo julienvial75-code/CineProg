@@ -1,0 +1,4 @@
+Polices servies par le site lui-même (aucun appel à Google Fonts), sous licence SIL Open Font License 1.1 :
+Bebas Neue, Oswald, Share Tech Mono (thriller) · Rye, Bitter (western) · Orbitron (science-fiction) ·
+Cinzel, Cinzel Decorative, EB Garamond (fantasy et générique de fin). Sous-ensemble « latin » de Google Fonts.
+Licence : https://openfontlicense.org
