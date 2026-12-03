@@ -74,3 +74,12 @@ export async function dernierReleve() {
     return dates.pop() || null;
   } catch { return null; }
 }
+
+// Tableau des temps de trajet entre cinémas (calcul mensuel, releve/trajets.js) : { cinemas, temps, marche, jour, majLe }, ou
+// null s'il n'est pas encore calculé ou si la base ne répond pas. Lu une fois par visite.
+let trajets;
+export async function chargerTrajets() {
+  if (trajets !== undefined) return trajets;
+  try { trajets = champs((await lireJson(`${API}/trajets/paris?key=${apiKey}`)).fields); } catch { trajets = null; }
+  return trajets;
+}
