@@ -54,7 +54,7 @@ test("séances à plat, filtres VO, titre et heure", () => {
   const s = seancesAPlat(DOCS);
   assert.equal(s.length, 5);
   assert.deepEqual(s.find(x => x.cinema === "C0159" && x.film === "1"), {
-    film: "1", titre: "Vertigo", titreOriginal: null, annee: null, duree: 128, affiche: null, genres: [], sorties: [],
+    film: "1", titre: "Vertigo", titreOriginal: null, annee: null, duree: 128, affiche: null, genres: [], sorties: [], ressortie: false,
     cinema: "C0159", jour: "2026-12-03", heure: "18:00", n: 0, v: "VF", r: null, f: "IMAX", ap: true,
   });
   assert.equal(minutesSeance({ heure: "00:15", n: 1 }), 1455);

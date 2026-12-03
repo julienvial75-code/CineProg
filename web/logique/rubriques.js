@@ -5,7 +5,8 @@
 // Module pur : testé dans tests/rubriques.test.js.
 //
 // Règles reprises de Séquence-Plan, pour le jour affiché :
-//   Reprises : film d'au moins 5 ans (année de production AlloCiné), même s'il ressort cette semaine ;
+//   Reprises : film d'au moins 5 ans (année de production AlloCiné), même s'il ressort cette semaine ; sans année connue,
+//     film qu'AlloCiné annonce en ressortie ;
 //   Avant-premières et festivals : film pas encore sorti en salles à cette date (aucune date de sortie passée), ou dont
 //     toutes les séances sont marquées avant-première par AlloCiné ;
 //   Nouveautés de la semaine : film récent (2 ans au plus) sorti depuis le mercredi de la semaine de cinéma (mercredi → mardi) ;
@@ -31,11 +32,11 @@ export function debutSemaineCinema(jour) {
   return plusJours(jour, -((j - 3 + 7) % 7));
 }
 
-// Rubrique d'un film ({ annee, sorties, seances? }) le jour donné : identifiant d'une des RUBRIQUES.
+// Rubrique d'un film ({ annee, sorties, ressortie, seances? }) le jour donné : identifiant d'une des RUBRIQUES.
 export function rubriqueFilm(film, jour) {
   const annee = Number(jour.slice(0, 4));
   const a = Number(film?.annee) || null;
-  if (a && a <= annee - AGE_MIN_REPRISE) return "reprises";
+  if (a ? a <= annee - AGE_MIN_REPRISE : film?.ressortie) return "reprises";
   const sorties = (film?.sorties || []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
   const passees = sorties.filter(d => d <= jour);
   if (sorties.length && !passees.length) return "avant-premieres";

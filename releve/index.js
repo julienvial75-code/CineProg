@@ -10,7 +10,7 @@
 //
 // Base Firestore (lisible par le site, voir firestore.rules) :
 //   cinemas/{id}                 { nom, adresse, arrondissement, actif, majLe }
-//   seances/{id}_{AAAA-MM-JJ}    { cinema, jour, majLe, films: [{ id, t, to?, a?, d?, p?, g?, so?, s: [{ h, n?, v?, r?, f?, ap? }] }] }
+//   seances/{id}_{AAAA-MM-JJ}    { cinema, jour, majLe, films: [{ id, t, to?, a?, d?, p?, g?, so?, rs?, s: [{ h, n?, v?, r?, f?, ap? }] }] }
 //   etat/releve                  { complet: {…}, quotidien: {…} } : date et bilan des derniers passages (affichables par le site)
 //   systeme/releve               { aRelire: [{ c, j, n }] } : jours à relire par les passages quotidiens (privé)
 import { appendFileSync } from "node:fs";
