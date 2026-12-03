@@ -4,7 +4,7 @@
 // Module pur (aucune lecture de base) : testé dans tests/synchro.test.js.
 
 // Réglages copiés dans le compte. Doit rester identique à la liste de firestore.rules (utilisateurs/{uid}).
-export const CLES = ["salles", "dispos", "empechements", "soirees", "reglages", "vo", "vue", "nbFilms", "vus"];
+export const CLES = ["salles", "dispos", "empechements", "soirees", "reglages", "vo", "vue", "nbFilms", "vus", "decor"];
 const TAILLE_MAX = 200000;        // une valeur plus longue n'est pas copiée (le document de la base est limité à 1 Mo)
 
 const lireJson = (t, defaut) => { try { const o = JSON.parse(t); return o ?? defaut; } catch { return defaut; } };

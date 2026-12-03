@@ -428,3 +428,40 @@ body:has(.panneau[open]) { overflow: hidden; }
 .pied-seances:not(:has(> :not([hidden]):not(:empty))) { display: none; }
 .pied-seances .resume { margin-bottom: 10px; min-height: 0; }
 .pied-seances .filtre-creneaux { margin: 0 0 10px; }
+
+/* --- choix du décor (decor.js) : bouton à droite de l'en-tête, menu des quatre décors --- */
+.entete .onglets { flex: 0 1 auto; margin-left: auto; min-width: 0; }
+.choix-decor { position: relative; flex: none; }
+.bouton-decor { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--bord); border-radius: 999px;
+  background: transparent; color: inherit; font-size: 0.88rem; font-weight: 600; line-height: 1; }
+.bouton-decor:hover, .bouton-decor[aria-expanded=true] { border-color: var(--marque-accent, var(--accent)); color: var(--marque-accent, var(--accent)); }
+.menu-decor { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; width: 250px; padding: 8px; border-radius: 10px;
+  background: #15161a; color: #eee; border: 1px solid #34363d; box-shadow: 0 12px 32px rgba(0,0,0,.45); text-align: left; }
+.titre-menu-decor { margin: 2px 6px 8px; font-size: 0.74rem; letter-spacing: .1em; text-transform: uppercase; color: #9a9ca4; }
+.menu-decor [data-decor] { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border: 0; border-radius: 7px; background: transparent; color: inherit; text-align: left; }
+.menu-decor [data-decor]:hover, .menu-decor [data-decor]:focus-visible { background: #24262c; outline: none; }
+.menu-decor [data-decor][aria-checked=true] { background: #2a2c33; box-shadow: inset 0 0 0 1px #50535c; }
+.menu-decor [data-decor][aria-checked=true]::after { content: "✓"; margin-left: auto; color: #fff; }
+.menu-decor .vignette { flex: none; width: 40px; height: 28px; border-radius: 4px; border: 1px solid #ffffff22; position: relative; overflow: hidden; }
+.menu-decor .vignette::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: 6px; height: 3px; border-radius: 2px; }
+/* chaque entrée s'affiche dans son propre décor, quel que soit le décor en cours */
+.menu-decor [data-decor=thriller] .nom { font-family: "Oswald", sans-serif; text-transform: uppercase; letter-spacing: .06em; font-size: 1rem; }
+.menu-decor [data-decor=thriller] .vignette { background: repeating-linear-gradient(180deg, #ffffff10 0 4px, transparent 4px 8px), #0c0e13; }
+.menu-decor [data-decor=thriller] .vignette::after { background: #ff3d3d; box-shadow: 0 0 6px #ff3d3d; }
+.menu-decor [data-decor=sf] .nom { font-family: "Orbitron", sans-serif; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; font-size: 0.74rem; }
+.menu-decor [data-decor=sf] .vignette { background: radial-gradient(1px 1px at 20% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 20%, #fff, transparent), radial-gradient(1px 1px at 50% 60%, #fffa, transparent), #060a15; }
+.menu-decor [data-decor=sf] .vignette::after { background: #3fe0ff; box-shadow: 0 0 6px #3fe0ff; }
+.menu-decor [data-decor=western] .nom { font-family: "Rye", serif; font-size: 1rem; }
+.menu-decor [data-decor=western] .vignette { background: #f2e3c6; border-color: #a92f1c; }
+.menu-decor [data-decor=western] .vignette::after { background: #a92f1c; }
+.menu-decor [data-decor=fantasy] .nom { font-family: "Cinzel", serif; font-weight: 700; font-size: 1rem; }
+.menu-decor [data-decor=fantasy] .vignette { background: radial-gradient(ellipse at 50% 0%, #fffaeb, transparent 70%), #eee2c3; border-color: #a98326; }
+.menu-decor [data-decor=fantasy] .vignette::after { background: #7d1f2c; }
+@media (max-width: 640px) {
+  .libelle-decor { display: none; }
+  .bouton-decor { padding: 5px; border-radius: 8px; }
+}
+@media (max-width: 400px) {
+  .entete { gap: 6px; }
+  .onglets a { padding: 7px 6px; }
+}
