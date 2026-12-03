@@ -279,3 +279,55 @@ body.large main { max-width: 1120px; }
 .legal p, .legal li { color: var(--texte); }
 .legal ul { padding-left: 20px; }
 .legal .maj { color: var(--discret); font-size: 0.9rem; }
+
+/* --- page Séances : séances et journée réunies --- */
+.lieu { color: var(--accent); font-size: 0.9rem; }
+.cinema h2 { color: var(--accent); border-bottom: 2px solid var(--accent); margin-bottom: 4px; }
+.cinema .film.compact .affiche { flex-basis: 45px; width: 45px; height: 60px; }
+button.horaire { color: inherit; cursor: pointer; font: inherit; }
+button.horaire:hover { border-color: var(--accent); }
+.horaire svg { align-self: center; color: var(--accent); }
+.horaire.epinglee { border-color: var(--accent); background: var(--accent-doux); }
+.horaire.epinglee b { color: var(--accent); }
+.horaire.chevauche { border-style: dashed; opacity: 0.6; }
+.titre-film { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.vu-bouton {
+  flex: 0 0 auto; border: 1px solid var(--bord); background: transparent; color: var(--discret);
+  border-radius: 999px; padding: 1px 9px; font-size: 0.76rem; font-weight: 600; white-space: nowrap;
+}
+.vu-bouton:hover { color: var(--accent); border-color: var(--accent); }
+.entete-liste { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 26px 0 4px; }
+.entete-liste h2 { margin: 0; }
+#aide-liste { margin-bottom: 8px; }
+.vus { margin: 0 0 10px; font-size: 0.9rem; }
+.vus summary { cursor: pointer; color: var(--discret); font-weight: 600; }
+.vus ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.vus li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid var(--bord); }
+.toast {
+  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 10; width: max-content; max-width: calc(100% - 32px);
+  background: var(--texte); color: var(--fond); border-radius: 10px; padding: 10px 14px; font-size: 0.92rem; box-shadow: 0 4px 16px rgba(0,0,0,.2);
+}
+.lien-toast { border: 0; background: none; color: inherit; font-weight: 700; text-decoration: underline; padding: 0 0 0 6px; font-size: inherit; }
+
+.journee { padding: 16px 18px; margin: 0 0 8px; }
+.journee h2 { margin: 0 0 8px; }
+.entete-idees { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+.entete-idees h2 { margin: 0; }
+.idees { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.idees .programme { border: 1px solid var(--bord); border-radius: 12px; padding: 10px 12px; margin: 0; background: var(--fond); }
+.etapes .etape { display: grid; grid-template-columns: 6.6em 1fr auto; align-items: start; gap: 2px 10px; padding: 6px 0; }
+.etapes .etape .h { font-weight: 700; font-variant-numeric: tabular-nums; }
+.etapes .etape .quoi b { font-weight: 700; }
+.etapes .etape .cine { display: block; color: var(--accent); font-size: 0.86rem; font-weight: 600; }
+.etapes .lien { margin-left: 2.6em; }
+.suite { border-top: 1px solid var(--bord); margin-top: 14px; padding-top: 10px; }
+.suite h3 { font-size: 1rem; margin: 0 0 4px; }
+.salle-ench span { color: var(--discret); font-weight: 400; }
+@media (max-width: 480px) {
+  .etapes .etape { grid-template-columns: 1fr auto; }
+  .etapes .etape .h { grid-column: 1 / -1; }
+  .etapes .lien { margin-left: 6px; }
+}
+.idees .etapes .etape { padding: 3px 0; }
+.idees .programme header { margin-bottom: 2px; }
+@media (min-width: 700px) { .idees { grid-template-columns: 1fr 1fr; } .idees .etapes .etape { grid-template-columns: 1fr; gap: 0; } .idees .etapes .lien { margin-left: 6px; } }
