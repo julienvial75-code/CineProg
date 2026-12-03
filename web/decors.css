@@ -444,6 +444,8 @@ body[data-genre=western], body[data-genre=fantasy] { color-scheme: light; }
 @media (prefers-reduced-motion: reduce) {
   .scene-decor *, .scene-decor *::before { animation: none !important; }
   .sd-goutte-2, .sd-eclat, .sd-goutte-chute, .sd-fumee circle { opacity: 0; }
+}
+
 /* Bouton du compte : l'avatar prend l'accent du décor */
 [data-genre=thriller] .bouton-compte { --marque-accent:#ff3d3d; }
 [data-genre=western] .bouton-compte { --marque-accent:#e0663f; }
