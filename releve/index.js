@@ -160,6 +160,20 @@ async function ecrireVersions() {
   await db.collection("etat").doc("versions").set({ doubles, majLe: Timestamp.fromDate(new Date()) });
   return doubles.length;
 }
+// liste des cinémas en un seul document (etat/cinemas) : le site la lit en 1 lecture au lieu d'une par cinéma
+// (quota gratuit de Firebase : 50 000 lectures par jour pour tout le site, épuisé le 3 décembre 2026)
+const cinemasRef = db?.collection("etat").doc("cinemas");
+async function ecrireListeCinemas(liste) {
+  if (DRY_RUN) return;
+  await cinemasRef.set({ liste, majLe: Timestamp.fromDate(new Date()) });
+}
+// vérification quotidienne : crée etat/cinemas d'après la collection cinemas s'il n'existe pas encore
+async function creerListeCinemasSiAbsente() {
+  if (DRY_RUN || (await cinemasRef.get()).exists) return false;
+  const snap = await db.collection("cinemas").get();
+  await ecrireListeCinemas(snap.docs.map(d => { const c = d.data(); return { id: d.id, nom: c.nom, adresse: c.adresse, arrondissement: c.arrondissement, actif: !!c.actif }; }));
+  return true;
+}
 const compterSeances = (lus, cles) => [...cles].reduce((t, k) => t + (lus.get(k)?.films || []).reduce((s, f) => s + f.s.length, 0), 0);
 const ids = CINEMAS.map(c => c.id);
 const debut = Date.now();
@@ -229,6 +243,7 @@ if (MODE === "complet") {
     const lot = db.batch();
     for (const c of CINEMAS) lot.set(db.collection("cinemas").doc(c.id), { nom: c.nom, adresse: c.adresse, arrondissement: c.arrondissement, actif: actifs.has(c.id), majLe: Timestamp.fromDate(new Date()) }, { merge: true });
     await lot.commit();
+    await ecrireListeCinemas(CINEMAS.map(c => ({ id: c.id, nom: c.nom, adresse: c.adresse, arrondissement: c.arrondissement, actif: actifs.has(c.id) })));
     await systemeRef.set({ aRelire, majLe: Timestamp.fromDate(new Date()) });
     await etatRef.set({ complet: { semaine, debut: maintenant.toISOString(), fin: new Date().toISOString(), termine: true, cinemas: CINEMAS.length, actifs: actifs.size,
       jours: aEcrire.size, seances: compterSeances(r.lus, aEcrire), manques: manques.length, aRelire: aRelire.length, erreur: null } }, { merge: true });
@@ -263,6 +278,7 @@ if (MODE === "quotidien") {
   const manques = [...r.lus].filter(([, x]) => x.echec && !x.abandon).length;
   if (!DRY_RUN) {
     await systemeRef.set({ aRelire, majLe: Timestamp.fromDate(new Date()) });
+    if (await creerListeCinemasSiAbsente()) noter("Liste des cinémas enregistrée en un seul document (etat/cinemas).");
     await etatRef.set({ quotidien: { jour: aujourdhui, fin: new Date().toISOString(), termine: true, jours: n, seances: compterSeances(r.lus, aEcrire), manques, aRelire: aRelire.length, erreur: null } }, { merge: true });
   }
   noter(`${aEcrire.size} jours de cinéma enregistrés (${compterSeances(r.lus, aEcrire)} séances) ; ${r.pages + rattrapes} pages lues en ${duree()} ; ${manques} sans réponse (${refusRien} refus « rien de publié » ignorés) ; ${aRelire.length} jours encore à relire ; ${efface} jours passés effacés ; ${nbDoubles} films proposés en VO et en VF.`);

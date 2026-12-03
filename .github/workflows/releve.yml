@@ -11,7 +11,7 @@ name: Relevé des horaires
 on:
   schedule:
     - cron: "17 4 * * *"     # vérification quotidienne
-    - cron: "17 7 * * *"     # rattrapage de la vérification quotidienne
+    - cron: "17 9 * * *"     # rattrapage de la vérification quotidienne (après 9 h UTC : le quota gratuit de Firebase repart à 8 h UTC)
     - cron: "7 8 * * 2"      # passage complet du mardi
     - cron: "7 13 * * 2"     # rattrapage du passage complet
     - cron: "7 5 * * 3"      # second rattrapage, mercredi matin
@@ -56,7 +56,7 @@ jobs:
         run: |
           case "$EVENEMENT|$CRON" in
             "schedule|17 4 * * *") echo "mode=quotidien" >> "$GITHUB_OUTPUT"; echo "sauter=0" >> "$GITHUB_OUTPUT" ;;
-            "schedule|17 7 * * *") echo "mode=quotidien" >> "$GITHUB_OUTPUT"; echo "sauter=1" >> "$GITHUB_OUTPUT" ;;
+            "schedule|17 9 * * *") echo "mode=quotidien" >> "$GITHUB_OUTPUT"; echo "sauter=1" >> "$GITHUB_OUTPUT" ;;
             "schedule|7 8 * * 2")  echo "mode=complet"   >> "$GITHUB_OUTPUT"; echo "sauter=1" >> "$GITHUB_OUTPUT" ;;
             "schedule|"*)          echo "mode=complet"   >> "$GITHUB_OUTPUT"; echo "sauter=1" >> "$GITHUB_OUTPUT" ;;
             "pull_request|"*)      echo "mode=essai"     >> "$GITHUB_OUTPUT"; echo "sauter=0" >> "$GITHUB_OUTPUT" ;;

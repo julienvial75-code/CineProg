@@ -1,0 +1,90 @@
+// Base factice pour regarder le site dans un navigateur automatisé (Playwright) SANS lire la vraie base.
+// Le 3 décembre 2026, des séries de captures d'écran faites sur la vraie base ont épuisé le quota gratuit de Firebase
+// (50 000 lectures par jour pour tout le site) : toute capture ou vérification automatisée doit passer par ce module.
+//
+//   import { brancherBaseFactice } from "./tests/outils/base-factice.mjs";
+//   const base = await brancherBaseFactice(context);          // avant d'ouvrir la page
+//   … base.lectures : nombre de documents demandés à la base factice (pour vérifier la sobriété du site)
+//
+// Les cinémas sont les vrais (releve/cinemas.js) ; les films et les séances sont inventés, sur 8 jours à partir d'aujourd'hui.
+// Toute adresse de la vraie base qui n'est pas imitée ici est refusée (erreur 418), jamais transmise.
+import { CINEMAS } from "../../releve/cinemas.js";
+
+const enFirestore = (v) => {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (typeof v === "string") return { stringValue: v };
+  if (typeof v === "boolean") return { booleanValue: v };
+  if (typeof v === "number") return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(enFirestore) } };
+  return { mapValue: { fields: champsFirestore(v) } };
+};
+const champsFirestore = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, enFirestore(v)]));
+
+const FILMS = [
+  { id: "f1", t: "La Nuit du chasseur", a: 1955, d: 93, g: ["Thriller"], so: ["1956-05-16", "2026-11-26"], rs: true },
+  { id: "f2", t: "Les Rayons du matin", a: 2026, d: 112, g: ["Drame"], so: ["2026-12-02"] },
+  { id: "f3", t: "Station Orbitale", a: 2026, d: 128, g: ["Science-fiction"], so: ["2026-11-18"] },
+  { id: "f4", t: "Le Dernier Convoi", a: 2025, d: 104, g: ["Western"], so: ["2026-10-29"] },
+  { id: "f5", t: "Avant l'aube", a: 2026, d: 97, g: ["Comédie"], so: ["2026-12-16"] },
+  { id: "f6", t: "Le Château des brumes", a: 2026, d: 119, g: ["Fantastique"], so: ["2026-11-25"] },
+];
+const HEURES = ["11:00", "13:30", "14:15", "16:00", "17:45", "19:30", "20:10", "21:45"];
+
+const jourParis = (decalage = 0) => {
+  const d = new Date(Date.now() + decalage * 86400000);
+  return d.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+};
+
+// Séances inventées d'un cinéma pour un jour (stables : mêmes entrées, même résultat)
+function seancesFactices(c, j, rang) {
+  if (rang % 4 === 3) return null;                                  // un cinéma sur quatre : rien de publié
+  const graine = (rang * 7 + Number(j.slice(-2))) % FILMS.length;
+  const films = [0, 1, 2].map(k => FILMS[(graine + k) % FILMS.length]).map((f, k) => ({
+    ...f, s: HEURES.filter((_, h) => (h + k + rang) % 3 === 0).map((h, n) => ({ h, v: n % 2 ? "VF" : "VO" })),
+  }));
+  return { cinema: c, jour: j, films };
+}
+
+export async function brancherBaseFactice(context, { avecListeCinemas = true } = {}) {
+  const jours = Array.from({ length: 8 }, (_, i) => jourParis(i));
+  const actifs = CINEMAS.map((c, i) => ({ ...c, actif: i % 4 !== 3 }));
+  const rang = new Map(CINEMAS.map((c, i) => [c.id, i]));
+  const maintenant = new Date().toISOString();
+  const docs = new Map([
+    ["etat/releve", { complet: { debut: maintenant, fin: maintenant, termine: true }, quotidien: { fin: maintenant, termine: true } }],
+    ["etat/versions", { doubles: ["f2", "f3"] }],
+  ]);
+  if (avecListeCinemas) docs.set("etat/cinemas", { liste: actifs.map(({ id, nom, adresse, arrondissement, actif }) => ({ id, nom, adresse, arrondissement, actif })) });
+  for (const c of actifs) docs.set(`cinemas/${c.id}`, { nom: c.nom, adresse: c.adresse, arrondissement: c.arrondissement, actif: c.actif });
+  for (const c of CINEMAS) for (const j of jours) { const s = seancesFactices(c.id, j, rang.get(c.id)); if (s) docs.set(`seances/${c.id}_${j}`, s); }
+
+  const etat = { lectures: 0, demandes: 0 };
+  const json = (route, status, corps) => route.fulfill({ status, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(corps) });
+  await context.route(/^https:\/\/firestore\.googleapis\.com\//, async (route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET, POST" } });
+    etat.demandes++;
+    const url = new URL(req.url());
+    const m = url.pathname.match(/\/documents(?::batchGet|\/(.+))?$/);
+    if (!m) return json(route, 418, { error: { message: "base factice : adresse non imitée" } });
+    if (url.pathname.endsWith(":batchGet")) {
+      const noms = JSON.parse(req.postData() || "{}").documents || [];
+      etat.lectures += noms.length;
+      return json(route, 200, noms.map(nom => {
+        const d = docs.get(nom.split("/documents/")[1]);
+        return d ? { found: { name: nom, fields: champsFirestore(d) } } : { missing: nom };
+      }));
+    }
+    const chemin = decodeURIComponent(m[1]);
+    if (chemin === "cinemas") {
+      const liste = [...docs].filter(([k]) => k.startsWith("cinemas/"));
+      etat.lectures += liste.length;
+      return json(route, 200, { documents: liste.map(([k, d]) => ({ name: `projects/x/databases/(default)/documents/${k}`, fields: champsFirestore(d) })) });
+    }
+    if (chemin.startsWith("utilisateurs/")) return json(route, 418, { error: { message: "base factice : comptes non imités" } });
+    etat.lectures++;
+    const d = docs.get(chemin);
+    return d ? json(route, 200, { name: chemin, fields: champsFirestore(d) }) : json(route, 404, { error: { code: 404, status: "NOT_FOUND" } });
+  });
+  return etat;
+}

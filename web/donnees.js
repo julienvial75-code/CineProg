@@ -1,10 +1,13 @@
 // Lecture de la base (Firestore), directement par son adresse web publique : pas de bibliothèque Firebase à charger,
 // et seulement de la lecture (la base refuse toute écriture depuis le site, voir firestore.rules).
-//   cinemas/{id}               la liste des cinémas (une seule lecture, gardée pour la visite)
+// Tout ce qui est lu est gardé dans le navigateur jusqu'au relevé suivant (web/logique/cache.js) : le quota gratuit est de
+// 50 000 lectures par jour pour tout le site.
+//   etat/cinemas               la liste des cinémas, en un seul document (sinon la collection cinemas/{id})
 //   seances/{id}_{AAAA-MM-JJ}  les séances d'un cinéma pour un jour (lues pour les salles choisies et le jour affiché)
 //   etat/releve                la date du dernier relevé des horaires
 //   etat/versions              les films proposés aussi en VO dans Paris (filtre VO)
 import { CONFIG } from "./config.js";
+import { CLE_CACHE, tamponReleve, choisirCache, lireCache, enregistrerCache } from "./logique/cache.js";
 
 const { projectId, apiKey } = CONFIG.firebase;
 const RACINE = `projects/${projectId}/databases/(default)/documents`;
@@ -28,69 +31,100 @@ const idDe = (name) => name.split("/").pop();
 
 async function lireJson(url, options) {
   const rep = await fetch(url, options);
-  if (!rep.ok) throw new Error(`La base ne répond pas (erreur ${rep.status}).`);
+  if (!rep.ok) { const e = new Error(`La base ne répond pas (erreur ${rep.status}).`); e.status = rep.status; throw e; }
   return rep.json();
 }
+const lireDoc = async (chemin) => champs((await lireJson(`${API}/${chemin}?key=${apiKey}`)).fields);
 
-// Tous les cinémas : [{ id, nom, adresse, arrondissement, actif }]
-let cinemas = null;
+// ------------------------- copie locale (web/logique/cache.js) -------------------------
+// etat/releve n'est lu qu'une fois par visite : il sert de tampon pour la copie locale et donne la date de mise à jour.
+let releve;
+const lireReleve = () => (releve ??= lireDoc("etat/releve").catch(() => null));
+const stockage = () => { try { return window.localStorage; } catch { return null; } };
+let memo;
+async function copie() {
+  if (memo) return memo;
+  const e = await lireReleve();
+  let garde = null;
+  try { garde = lireCache(stockage()?.getItem(CLE_CACHE)); } catch {}
+  memo = choisirCache(garde, tamponReleve(e));
+  return memo;
+}
+const garder = () => enregistrerCache(stockage(), memo);
+
+// Tous les cinémas : [{ id, nom, adresse, arrondissement, actif }]. Une seule lecture (etat/cinemas, écrit par le relevé) ;
+// tant que ce document n'existe pas, la collection cinemas (une lecture par cinéma).
 export async function chargerCinemas() {
-  if (cinemas) return cinemas;
-  const res = [];
-  let page = "";
-  do {
-    const j = await lireJson(`${API}/cinemas?pageSize=300&key=${apiKey}${page ? `&pageToken=${encodeURIComponent(page)}` : ""}`);
-    for (const d of j.documents || []) res.push({ id: idDe(d.name), ...champs(d.fields) });
-    page = j.nextPageToken || "";
-  } while (page);
-  cinemas = res;
-  return res;
+  const c = await copie();
+  if (c.cinemas?.length) return c.cinemas;
+  let res;
+  try {
+    res = (await lireDoc("etat/cinemas")).liste;
+  } catch (e) { if (e.status !== 404) throw e; }
+  if (!Array.isArray(res) || !res.length) {
+    res = [];
+    let page = "";
+    do {
+      const j = await lireJson(`${API}/cinemas?pageSize=300&key=${apiKey}${page ? `&pageToken=${encodeURIComponent(page)}` : ""}`);
+      for (const d of j.documents || []) res.push({ id: idDe(d.name), ...champs(d.fields) });
+      page = j.nextPageToken || "";
+    } while (page);
+  }
+  c.cinemas = res.map(({ id, nom, adresse, arrondissement, actif }) => ({ id, nom, adresse, arrondissement, actif }));
+  garder();
+  return c.cinemas;
 }
 
 // Séances des cinémas donnés pour un jour, en une seule demande : [{ cinema, jour, films }] (les jours sans document sont omis).
-// Gardées en mémoire pendant la visite.
-const cache = new Map();
+// Gardées dans la copie locale jusqu'au prochain relevé.
 export async function chargerSeances(ids, jour) {
-  const manquants = ids.filter(c => !cache.has(`${c}_${jour}`));
+  const c = await copie();
+  const cache = c.seances;
+  const manquants = ids.filter(id => !(`${id}_${jour}` in cache));
   for (let i = 0; i < manquants.length; i += 100) {
     const lot = manquants.slice(i, i + 100);
     const j = await lireJson(`${API.replace(/\/documents$/, "/documents:batchGet")}?key=${apiKey}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ documents: lot.map(c => `${RACINE}/seances/${c}_${jour}`) }),
+      body: JSON.stringify({ documents: lot.map(id => `${RACINE}/seances/${id}_${jour}`) }),
     });
     for (const x of j) {
-      if (x.found) cache.set(idDe(x.found.name), champs(x.found.fields));
-      else if (x.missing) cache.set(idDe(x.missing), null);
+      if (x.found) { const { majLe, ...doc } = champs(x.found.fields); cache[idDe(x.found.name)] = doc; }
+      else if (x.missing) cache[idDe(x.missing)] = null;
     }
   }
-  return ids.map(c => cache.get(`${c}_${jour}`)).filter(Boolean);
+  if (manquants.length) {
+    // les jours passés n'ont plus d'intérêt
+    const auj = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+    for (const k of Object.keys(cache)) if (k.slice(-10) < auj) delete cache[k];
+    garder();
+  }
+  return ids.map(id => cache[`${id}_${jour}`]).filter(Boolean);
 }
 
 // Date du dernier relevé des horaires (texte ISO), ou null
 export async function dernierReleve() {
-  try {
-    const e = champs((await lireJson(`${API}/etat/releve?key=${apiKey}`)).fields);
-    const dates = [e.complet?.termine && e.complet.fin, e.quotidien?.termine && e.quotidien.fin].filter(Boolean).sort();
-    return dates.pop() || null;
-  } catch { return null; }
+  const e = await lireReleve();
+  if (!e) return null;
+  const dates = [e.complet?.termine && e.complet.fin, e.quotidien?.termine && e.quotidien.fin].filter(Boolean).sort();
+  return dates.pop() || null;
 }
 
 // Tableau des temps de trajet entre cinémas (calcul mensuel, releve/trajets.js) : { cinemas, temps, marche, jour, majLe }, ou
-// null s'il n'est pas encore calculé ou si la base ne répond pas. Lu une fois par visite.
-let trajets;
+// null s'il n'est pas encore calculé ou si la base ne répond pas.
 export async function chargerTrajets() {
-  if (trajets !== undefined) return trajets;
-  try { trajets = champs((await lireJson(`${API}/trajets/paris?key=${apiKey}`)).fields); } catch { trajets = null; }
-  return trajets;
+  const c = await copie();
+  if (c.trajets) return c.trajets;
+  try { c.trajets = await lireDoc("trajets/paris"); garder(); } catch { return null; }
+  return c.trajets;
 }
 
 // Films proposés aussi en VO quelque part dans Paris (relevé, etat/versions) : le filtre VO n'écarte que leur VF.
-// Ensemble vide s'il n'est pas encore calculé ou si la base ne répond pas (le site juge alors sur les salles choisies). Lu une fois par visite.
-let doubles;
+// Ensemble vide s'il n'est pas encore calculé ou si la base ne répond pas (le site juge alors sur les salles choisies).
 export async function chargerDoubles() {
-  if (doubles) return doubles;
-  try { doubles = new Set((champs((await lireJson(`${API}/etat/versions?key=${apiKey}`)).fields).doubles || []).map(String)); }
-  catch { doubles = new Set(); }
-  return doubles;
+  const c = await copie();
+  if (!c.doubles) {
+    try { c.doubles = ((await lireDoc("etat/versions")).doubles || []).map(String); garder(); } catch { return new Set(); }
+  }
+  return new Set(c.doubles);
 }

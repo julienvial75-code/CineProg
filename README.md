@@ -15,7 +15,7 @@ Plan détaillé : document « Ciné Prog — plan détaillé » (ancien nom du s
   - `compte.js` : connexion Google facultative (#compte, page « Mes appareils »), chargée seulement à la demande ; copie des réglages
     dans `utilisateurs/{uid}`, export et suppression du compte ;
   - `mentions-legales.html`, `confidentialite.html` : pages légales (RGPD) ;
-  - `donnees.js` : lecture de la base par l'adresse web publique de Firestore (pas de bibliothèque Firebase, lecture seule) ;
+  - `donnees.js` : lecture de la base par l'adresse web publique de Firestore (pas de bibliothèque Firebase, lecture seule). Ce qui est lu reste dans le navigateur jusqu'au relevé suivant (`logique/cache.js`, clé `cineprog.cache-base`) : une visite coûte quelques lectures au lieu de plus de 110, et la dernière copie sert si la base ne répond pas ;
   - `web/logique/` : la logique pure, sans base de données, testée :
     - `jours.js` : jours de la semaine, heures, jours fériés ;
     - `empechements.js` : indisponibilités (« Match du PSG »), repris tel quel de Séquence-Plan ;
@@ -37,9 +37,11 @@ Plan détaillé : document « Ciné Prog — plan détaillé » (ancien nom du s
   Passage complet le mardi matin (8 jours, environ 1 000 pages espacées de 10 s, 2 à 3 h) et vérification chaque matin
   (aujourd'hui et demain, plus les programmes publiés en retard). Lancement à la main : onglet Actions › Relevé des horaires › Run workflow.
 - `tests/` : tests automatisés (`cd tests && npm test`), lancés par GitHub à chaque envoi.
+  `tests/outils/base-factice.mjs` imite la base pour regarder le site avec Playwright : **toute capture d'écran ou vérification automatisée
+  doit l'utiliser**, jamais la vraie base (le 3 décembre 2026, des captures répétées ont épuisé le quota gratuit de 50 000 lectures par jour).
 - `firestore.rules` : la base est publique en lecture, fermée en écriture (seul le relevé des horaires écrit), sauf `utilisateurs/{uid}` :
   chaque compte lit, écrit et supprime son seul document.
-  Collections : `cinemas/{id}`, `seances/{id}_{AAAA-MM-JJ}` (films et séances d'un cinéma pour un jour), `etat/releve` (date des derniers relevés).
+  Collections : `cinemas/{id}` (et la même liste en un seul document `etat/cinemas`, lue par le site), `seances/{id}_{AAAA-MM-JJ}` (films et séances d'un cinéma pour un jour), `etat/releve` (date des derniers relevés).
 - `docs/FIREBASE.md` : création du projet Firebase et première mise en ligne.
 
 ## Feuille de route
