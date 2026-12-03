@@ -1,7 +1,7 @@
 // Point d'entrée du site : choisir ses salles (#salles), dire quand on est libre (#dispos, étape 4), voir les séances et
 // composer sa journée en les enchaînant (#seances, étapes 3 et 6), la retrouver sur un calendrier (#calendrier, étape 7).
 // Les salles choisies, les disponibilités et les préférences d'affichage restent dans le navigateur (aucun compte).
-import { chargerCinemas, chargerSeances, dernierReleve, chargerTrajets } from "./donnees.js";
+import { chargerCinemas, chargerSeances, dernierReleve, chargerTrajets, chargerDoubles } from "./donnees.js";
 import { decoderTable, trajetsEntre, creerTableTrajets } from "./logique/trajets.js";
 import { isoJour, JOURS, plusJours } from "./logique/jours.js";
 import { lireDispos, erreurDisponibilites } from "./logique/disponibilites.js";
@@ -371,6 +371,7 @@ const ICONE_COCHE = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden
 const horaires = (l, chaine) => `<div class="horaires">${l.map(s => horaire(s, chaine)).join("")}</div>`;
 
 let toutes = [];             // toutes les séances du jour affiché, dans les salles choisies
+let doublesParis = new Set(); // films proposés aussi en VO dans Paris (filtre VO : seule leur VF est écartée)
 let seancesEnch = [];        // celles qu'on peut encore voir (VO, déjà commencées, films vus écartés) : base des enchaînements
 let demande = 0;
 
@@ -391,9 +392,10 @@ async function afficherSeances({ sansCharger = false } = {}) {
     const n = ++demande;
     $("resume").textContent = "Chargement des séances…";
     try {
-      const [docs] = await Promise.all([chargerSeances(salles, etat.jour), tableTrajets()]);
+      const [docs, , doubles] = await Promise.all([chargerSeances(salles, etat.jour), tableTrajets(), chargerDoubles()]);
       if (n !== demande) return;          // un autre jour a été choisi entre-temps
       toutes = seancesAPlat(docs);
+      doublesParis = doubles;
     } catch {
       if (n !== demande) return;
       $("resume").textContent = ""; $("soiree").innerHTML = "";
@@ -405,12 +407,12 @@ async function afficherSeances({ sansCharger = false } = {}) {
   const maintenant = etat.jour === auj ? maintenantMinutes() : null;
   const masques = idsMasques();
   const nonVues = masques.size ? toutes.filter(s => !masques.has(String(s.film))) : toutes;
-  seancesEnch = filtrerSeances(nonVues, { vo: etat.vo, maintenant });
+  seancesEnch = filtrerSeances(nonVues, { vo: etat.vo, doublesConnus: doublesParis, maintenant });
   const texteMasques = dessinerVus();
 
   // --- la liste : disponibilités (séances hors créneaux retirées, ou barrées à la demande), recherche ---
-  const filtrees = filtrerSeances(nonVues, { vo: etat.vo, texte: etat.texteFilm, maintenant });
-  const passees = maintenant != null ? filtrerSeances(nonVues, { vo: etat.vo, texte: etat.texteFilm }).length - filtrees.length : 0;
+  const filtrees = filtrerSeances(nonVues, { vo: etat.vo, doublesConnus: doublesParis, texte: etat.texteFilm, maintenant });
+  const passees = maintenant != null ? filtrerSeances(nonVues, { vo: etat.vo, doublesConnus: doublesParis, texte: etat.texteFilm }).length - filtrees.length : 0;
   const creneaux = { dispos: etat.dispos, empechements: etat.empechements };
   const notees = filtrees.map(s => ({ ...s, raison: raisonHorsCreneau(s, creneaux) }));
   const nbHors = notees.filter(s => s.raison).length;
