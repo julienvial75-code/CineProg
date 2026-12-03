@@ -65,7 +65,7 @@ const etat = {
   // Clé « soirees » : celle des journées composées de l'étape 6, qui deviennent les séances épinglées de ces jours-là.
   soirees: lireEpingles(memoire.lire("soirees"), isoJour(new Date())),
   vus: lireVus(memoire.lire("vus")),       // films déjà vus, masqués partout
-  revoir: false,            // « Revoir les films programmés ou vus » : ne plus masquer les films déjà vus ni ceux programmés un autre jour
+  revoir: false,            // « Revoir les films vus » : ne plus masquer les films déjà vus ni ceux programmés un autre jour
   plusIdees: false,         // montrer toutes les idées de programmes, pas seulement les 2 premières
 };
 // relit les réglages du navigateur (après les avoir récupérés du compte)
@@ -262,7 +262,7 @@ $("liste-empechements").addEventListener("click", (ev) => {
 //     tant que la journée est vide, des idées de programmes calculées d'office ;
 //   - en dessous, toutes les séances (par film ou par salle) : toucher un horaire l'ajoute à la journée ou l'en retire.
 // Les films déjà vus (logique/vus.js) et ceux déjà programmés un autre jour (logique/calendrier.js) sont masqués partout,
-// sauf quand « Revoir les films programmés ou vus » est coché.
+// sauf quand « Revoir les films vus » est coché.
 const maintenantMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 const aujourdhui = () => isoJour(new Date());
 const cleSeance = (s) => `${s.cinema}|${s.film}|${s.heure}`;
@@ -392,7 +392,8 @@ async function afficherSeances({ sansCharger = false } = {}) {
   }
   if (!sansCharger) {
     const n = ++demande;
-    $("resume").textContent = "Chargement des séances…";
+    $("resume").textContent = "";
+    $("programme").innerHTML = `<p class="vide">Chargement des séances…</p>`;
     try {
       const [docs, , doubles] = await Promise.all([chargerSeances(salles, etat.jour), tableTrajets(), chargerDoubles()]);
       if (n !== demande) return;          // un autre jour a été choisi entre-temps
@@ -440,7 +441,7 @@ async function afficherSeances({ sansCharger = false } = {}) {
       : nbHors ? "Aucune séance ne tient dans tes créneaux ce jour-là. Coche « Quand je ne suis pas libre » pour les voir quand même."
       : etat.vo && toutes.length ? "Aucune séance en VO ce jour-là dans tes salles."
       : passees ? "Les séances d'aujourd'hui sont terminées. Regarde demain !"
-      : toutes.length ? "Tu as déjà vu ou programmé tous les films de ce jour-là. Coche « Revoir les films programmés ou vus » pour les retrouver."
+      : toutes.length ? "Tu as déjà vu ou programmé tous les films de ce jour-là. Coche « Revoir les films vus » pour les retrouver."
       : "Pas encore d'horaires pour ce jour-là dans tes salles. Les programmes de la semaine sortent le mardi.";
     $("programme").innerHTML = `<p class="vide">${pourquoi}</p>`;
     return;
