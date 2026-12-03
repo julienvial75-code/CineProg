@@ -78,3 +78,14 @@ export function erreurEmpechement({ nom, date, jour, debut, fin } = {}, aujourdh
 export const empechementsAVenir = (liste, aujourdhui) => (liste || [])
   .filter(e => e.jour || (e.date && e.date >= aujourdhui))
   .sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999") || JOURS.indexOf(a.jour) - JOURS.indexOf(b.jour) || a.debut.localeCompare(b.debut));
+
+// Liste lue depuis le stockage du navigateur : les empêchements bien formés, passés retirés (texte illisible → []).
+export function lireEmpechements(texte, aujourdhui = null) {
+  try {
+    const l = JSON.parse(texte || "[]");
+    if (!Array.isArray(l)) return [];
+    const propres = l.filter(e => e && typeof e === "object" && typeof e.id === "string" && !erreurEmpechement(e))
+      .map(({ id, nom, debut, fin, date, jour }) => ({ id, nom: String(nom).slice(0, 40), debut, fin, ...(jour ? { jour } : { date }) }));
+    return aujourdhui ? empechementsAVenir(propres, aujourdhui) : propres;
+  } catch { return []; }
+}

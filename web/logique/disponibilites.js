@@ -39,3 +39,15 @@ export function erreurDisponibilites(dispos) {
   }
   return null;
 }
+
+// Grille lue depuis le stockage du navigateur : seuls les jours connus avec deux heures valides et différentes sont gardés
+// (texte illisible → {}).
+export function lireDispos(texte) {
+  try {
+    const g = JSON.parse(texte || "{}");
+    if (!g || typeof g !== "object" || Array.isArray(g)) return {};
+    const ok = (h) => /^\d{2}:\d{2}$/.test(String(h || ""));
+    return Object.fromEntries(JOURS.filter(j => ok(g[j]?.debut) && ok(g[j]?.fin) && g[j].debut !== g[j].fin)
+      .map(j => [j, { debut: g[j].debut, fin: g[j].fin }]));
+  } catch { return {}; }
+}

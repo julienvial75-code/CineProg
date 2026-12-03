@@ -9,7 +9,9 @@ Plan détaillé : document « Ciné Prog — plan détaillé ». Ce dépôt repr
 ## Organisation
 
 - `web/` : le site (pages fixes, Firebase Hosting). Tout le calcul se fait dans le navigateur.
-  - `app.js` : les écrans « Mes salles » (#salles) et « Séances » (#seances). Les salles choisies restent dans le navigateur (aucun compte) ;
+  - `app.js` : les écrans « Mes salles » (#salles), « Mes dispos » (#dispos) et « Séances » (#seances). Les salles choisies,
+    les disponibilités et les indisponibilités restent dans le navigateur (aucun compte, clés `cineprog.salles`, `cineprog.dispos`,
+    `cineprog.empechements`). La page Séances masque les séances hors des créneaux (case « Quand je ne suis pas libre » pour les voir barrées) ;
   - `donnees.js` : lecture de la base par l'adresse web publique de Firestore (pas de bibliothèque Firebase, lecture seule) ;
   - `web/logique/` : la logique pure, sans base de données, testée :
     - `jours.js` : jours de la semaine, heures, jours fériés ;
@@ -18,7 +20,7 @@ Plan détaillé : document « Ciné Prog — plan détaillé ». Ce dépôt repr
     - `enchainements.js` : plages des séances, conflits, enchaînements avant ou après une séance épinglée ;
     - `trajets.js` : tableau des temps de trajet entre cinémas ;
     - `reservation.js` : liens vers la billetterie des salles ;
-    - `programme.js` : recherche des salles, jours proposés, séances par film ou par salle, filtres (VO, titre, séances passées).
+    - `programme.js` : recherche des salles, jours proposés, séances par film ou par salle, filtres (VO, titre, séances passées, créneaux).
 - `releve/` : le relevé des horaires des cinémas de Paris (AlloCiné), lancé par GitHub Actions (`.github/workflows/releve.yml`) :
   - `cinemas.js` : les 107 lieux de Paris intra-muros connus d'AlloCiné (ajouter une ligne pour un nouveau cinéma) ;
   - `allocine.js` : le connecteur AlloCiné (seul fichier à changer pour passer aux sources officielles des exploitants) ;
@@ -36,4 +38,5 @@ Plan détaillé : document « Ciné Prog — plan détaillé ». Ce dépôt repr
 1. **Socle** (ce dépôt) : page d'accueil, mise en ligne, logique reprise de Séquence-Plan.
 2. **Horaires** : cinémas de Paris, relevé AlloCiné complet le mardi et vérification légère chaque jour, un document par cinéma et par jour.
 3. **Choisir ses salles et voir les séances** : par film ou par salle, sur 8 jours, filtre VO, lien de réservation sur chaque horaire.
-4. Disponibilités. 5. Trajets. 6. Enchaînements. 7. Calendrier. 8. Ouverture.
+4. **Disponibilités** : plage horaire par jour de la semaine et indisponibilités (une fois ou chaque semaine) ; seules les séances qui y tiennent sont montrées.
+5. Trajets. 6. Enchaînements. 7. Calendrier. 8. Ouverture.
