@@ -419,3 +419,12 @@ body:has(.panneau[open]) { overflow: hidden; }
   .bloc-journee .note-calendrier { display: none; }
 }
 @media (max-width: 640px) { .panneau-pied .bouton { letter-spacing: .02em; font-size: 0.86rem; } }
+
+/* --- Séances : les filtres sur une ligne, le détail (résumé, séances masquées, films vus) en bas de page --- */
+#vue-seances .outils { gap: 8px 12px; }
+#vue-seances .outils .bascule { font-size: .95rem; }
+#vue-seances .outils input[type=search] { flex: 1 1 140px; width: auto; min-width: 0; }
+.pied-seances { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--bord); }
+.pied-seances:not(:has(> :not([hidden]):not(:empty))) { display: none; }
+.pied-seances .resume { margin-bottom: 10px; min-height: 0; }
+.pied-seances .filtre-creneaux { margin: 0 0 10px; }
