@@ -812,6 +812,58 @@ const lireLocal = () => {
 const heureCourte = () => new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 function messageCompte(texte) { compte.etat = texte; if (location.hash === "#compte") afficherCompte(); }
 
+// Bouton du compte dans l'en-tête, sur toutes les pages : « Se connecter » (avec le G de Google) tant qu'on n'est pas connecté,
+// l'initiale du compte avec une pastille verte une fois connecté. Il ouvre la connexion Google, ou la page « Mes appareils ».
+const LOGO_GOOGLE = `<svg class="g" viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.6 5.9c4.4-4.1 6.7-10.1 6.7-17.3z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-2.9-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.2 1.5-4.9 2.3-8.3 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>`;
+const boutonCompte = document.createElement("button");
+boutonCompte.type = "button";
+boutonCompte.className = "bouton-compte";
+document.querySelector(".entete").appendChild(boutonCompte);
+function majBoutonCompte() {
+  const u = compte.utilisateur;
+  // déjà connecté sur cet appareil : en attendant que Google le confirme, on montre un rond vide plutôt que « Se connecter »
+  let attente = false;
+  if (!u && !compte.module && !compte.echec) { try { attente = !!localStorage.getItem(DEJA_CONNECTE); } catch {} }
+  boutonCompte.classList.toggle("connecte", !!u || attente);
+  if (attente) {
+    boutonCompte.innerHTML = `<span class="avatar" aria-hidden="true"></span><span class="libelle-compte">Mon compte</span>`;
+    boutonCompte.title = "Mes appareils";
+    boutonCompte.setAttribute("aria-label", "Mon compte");
+  } else if (u) {
+    const initiale = (u.nom || u.email || "?").trim().charAt(0).toUpperCase();
+    boutonCompte.innerHTML = `<span class="avatar" aria-hidden="true">${echapper(initiale)}</span><span class="libelle-compte">Connecté</span>`;
+    boutonCompte.title = `Connecté avec ${u.email || "Google"} : tes réglages te suivent sur tous tes appareils`;
+    boutonCompte.setAttribute("aria-label", `Mon compte, connecté avec ${u.email || "Google"}`);
+  } else {
+    boutonCompte.innerHTML = `${LOGO_GOOGLE}<span class="libelle-compte">Se connecter</span>`;
+    boutonCompte.title = "Se connecter avec Google pour retrouver tes réglages sur tous tes appareils (facultatif)";
+    boutonCompte.setAttribute("aria-label", "Se connecter avec Google (facultatif)");
+  }
+}
+majBoutonCompte();
+// Connexion Google, depuis l'en-tête ou depuis la page « Mes appareils ». Rend vrai si la connexion a abouti.
+async function lancerConnexion() {
+  const m = await moduleCompte();
+  messageCompte("Connexion…");
+  try { await m.connecter(); return true; }
+  catch (e) {
+    messageCompte(e?.code === "auth/popup-closed-by-user" || e?.code === "auth/cancelled-popup-request" ? ""
+      : e?.code === "auth/popup-blocked" ? "Ton navigateur a bloqué la fenêtre de connexion : autorise-la puis réessaie."
+      : "La connexion n'a pas abouti. Réessaie dans un instant.");
+    return false;
+  }
+}
+boutonCompte.addEventListener("click", async () => {
+  if (boutonCompte.classList.contains("connecte")) { location.hash = "#compte"; return; }
+  boutonCompte.disabled = true;
+  try {
+    if (!(await lancerConnexion()) && compte.etat) location.hash = "#compte";   // l'explication de l'échec est sur la page
+  } catch {
+    messageCompte("Impossible de joindre le service de connexion. Vérifie ta connexion et réessaie.");
+    location.hash = "#compte";
+  } finally { boutonCompte.disabled = false; }
+});
+
 async function moduleCompte() {
   if (!compte.module) {
     compte.module = await import("./compte.js");
@@ -822,6 +874,7 @@ async function moduleCompte() {
 async function quandConnexion(u) {
   compte.utilisateur = u;
   compte.pret = false;
+  majBoutonCompte();
   if (!u) {
     try { localStorage.removeItem(DEJA_CONNECTE); } catch {}
     if (!compte.etat.startsWith("Ton compte")) messageCompte(compte.etat ? "Déconnecté. Tes réglages restent sur cet appareil." : "");
@@ -861,7 +914,7 @@ function afficherCompte() {
       <h2>Connecté</h2>
       <p>${echapper(u.nom || "")}${u.nom ? " · " : ""}<b>${echapper(u.email || "")}</b></p>
       <p class="aide petit" aria-live="polite">${echapper(compte.etat)}</p>
-      <p class="aide petit">Sur ton autre appareil, ouvre cine-prog.web.app, va sur cette page et connecte-toi avec le même compte Google :
+      <p class="aide petit">Sur ton autre appareil, ouvre cine-prog.web.app et touche « Se connecter » en haut à droite, avec le même compte Google :
         tes salles, tes dispos, tes règles d'enchaînement, tes films déjà vus, ton calendrier et ton décor s'y retrouvent.</p>
       <div class="actions">
         <button type="button" class="secondaire" data-compte="exporter">Télécharger mes données</button>
@@ -891,15 +944,8 @@ $("compte").addEventListener("click", async (ev) => {
   b.disabled = true;
   try {
     const m = await moduleCompte();
-    if (action === "connecter") {
-      messageCompte("Connexion…");
-      try { await m.connecter(); }
-      catch (e) {
-        messageCompte(e?.code === "auth/popup-closed-by-user" || e?.code === "auth/cancelled-popup-request" ? ""
-          : e?.code === "auth/popup-blocked" ? "Ton navigateur a bloqué la fenêtre de connexion : autorise-la puis réessaie."
-          : "La connexion n'a pas abouti. Réessaie dans un instant.");
-      }
-    } else if (action === "deconnecter") {
+    if (action === "connecter") await lancerConnexion();
+    else if (action === "deconnecter") {
       clearTimeout(compte.minuteur);
       await m.deconnecter();
     } else if (action === "exporter") {
@@ -941,7 +987,7 @@ async function demarrer() {
   // déjà connecté sur cet appareil : on recharge le compte pour récupérer les modifications faites ailleurs
   let connu = false;
   try { connu = !!localStorage.getItem(DEJA_CONNECTE); } catch {}
-  if (connu) moduleCompte().catch(() => messageCompte("Impossible de joindre ton compte pour le moment."));
+  if (connu) moduleCompte().catch(() => { compte.echec = true; majBoutonCompte(); messageCompte("Impossible de joindre ton compte pour le moment."); });
   const maj = await dernierReleve();
   if (maj) $("maj").textContent = `Horaires mis à jour le ${new Date(maj).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" })}.`;
 }
