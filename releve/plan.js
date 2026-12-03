@@ -106,3 +106,26 @@ export function bilanQuotidien(resultats, cinemas, aujourdhui, aRelireAvant = []
   }
   return { aEcrire, aRelire };
 }
+
+/**
+ * Refus « no.showtime.error » à ne pas retenter (premier relevé complet, 3 décembre 2026 : une vingtaine de lieux culturels sans
+ * programme répondaient ce refus pour tous leurs jours, et leurs 170 jours relus deux fois ont rallongé le passage d'une heure et demie).
+ * Comme dans Séquence-Plan, un refus après le dernier jour où le cinéma a des séances, ou pour un cinéma sans aucune séance,
+ * veut dire « rien de publié » ; seuls les refus AVANT ce dernier jour sont de vrais ratés, à retenter.
+ * @param resultats Map « cinema|jour » → { films: n } ou { echec: true, refus?: true }
+ * @returns Set des clés « cinema|jour » à traiter comme « rien de publié »
+ */
+export function refusRienDePublie(resultats) {
+  const dernier = new Map();
+  for (const [k, r] of resultats) {
+    const [c, j] = k.split("|");
+    if (r?.films > 0 && !(dernier.get(c) >= j)) dernier.set(c, j);
+  }
+  const rien = new Set();
+  for (const [k, r] of resultats) {
+    if (!r?.echec || !r.refus) continue;
+    const [c, j] = k.split("|");
+    if (!dernier.has(c) || j > dernier.get(c)) rien.add(k);
+  }
+  return rien;
+}

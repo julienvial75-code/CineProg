@@ -16,7 +16,7 @@
 import { appendFileSync } from "node:fs";
 import { CINEMAS } from "./cinemas.js";
 import { UA_ALLOCINE, lireJour } from "./allocine.js";
-import { isoParis, joursComplet, semaineVisee, bilanComplet, aLireQuotidien, bilanQuotidien } from "./plan.js";
+import { isoParis, joursComplet, semaineVisee, bilanComplet, aLireQuotidien, bilanQuotidien, refusRienDePublie } from "./plan.js";
 
 const MODE = process.env.MODE || "quotidien";
 const ESSAI = MODE === "essai";
@@ -68,7 +68,7 @@ const etatRef = db?.collection("etat").doc("releve");
 const systemeRef = db?.collection("systeme").doc("releve");
 
 // --- lecture d'une liste de (cinéma, jour), espacée ---
-// lus : Map « c|j » → { films: [...] } ou { echec, message }
+// lus : Map « c|j » → { films: [...] } ou { echec, message, refus? } (refus : « no.showtime.error » d'AlloCiné)
 async function toutLire(liste, { surCinemaFini } = {}) {
   const lus = new Map();
   let pages = 0, reussis = 0, echecs = 0, premiereErreur = null;
@@ -80,7 +80,7 @@ async function toutLire(liste, { surCinemaFini } = {}) {
       lus.set(`${c}|${j}`, { films: r.films });
     } catch (e) {
       echecs++; premiereErreur ||= e.message;
-      lus.set(`${c}|${j}`, { echec: true, message: e.message });
+      lus.set(`${c}|${j}`, { echec: true, message: e.message, ...(e.refusSansSeance ? { refus: true } : {}) });
       // AlloCiné coupé dès le départ : inutile d'insister pendant des heures
       if (reussis === 0 && echecs >= 10) { noter(`⚠️ AlloCiné ne répond pas (${premiereErreur}). Rien n'a été modifié dans la base.`); return { lus, pages, reussis, echecs, premiereErreur, coupe: true }; }
     }
@@ -95,7 +95,7 @@ async function toutLire(liste, { surCinemaFini } = {}) {
 async function rattraper(lus) {
   let rattrapes = 0;
   for (let tour = 0; tour < 2; tour++) {
-    const manques = [...lus].filter(([, r]) => r.echec).map(([k]) => k);
+    const manques = [...lus].filter(([, r]) => r.echec && !r.abandon).map(([k]) => k);
     if (!manques.length) break;
     console.log(`Rattrapage ${tour + 1} : ${manques.length} jours à relire dans 2 minutes.`);
     await pause(ESSAI ? 5000 : 120000);
@@ -108,7 +108,14 @@ async function rattraper(lus) {
   return rattrapes;
 }
 
-const resultatsPourBilan = (lus) => new Map([...lus].map(([k, r]) => [k, r.echec ? { echec: true } : { films: r.films.length }]));
+// Refus qui veulent dire « rien de publié » (refusRienDePublie) : au passage complet, comptés comme des jours vides ; au passage
+// quotidien, ni retentés ni enregistrés (on garde ce qui est en base, par prudence). Renvoie leur nombre.
+function classerRefus(lus) {
+  const rien = refusRienDePublie(resultatsPourBilan(lus));
+  for (const k of rien) lus.set(k, MODE === "complet" ? { films: [], refus: true } : { ...lus.get(k), abandon: true });
+  return rien.size;
+}
+const resultatsPourBilan = (lus) => new Map([...lus].map(([k, r]) => [k, r.echec ? { echec: true, ...(r.refus ? { refus: true } : {}) } : { films: r.films.length }]));
 const docSeances = (k, films) => {
   const [c, j] = k.split("|");
   return [db.collection("seances").doc(`${c}_${j}`), { cinema: c, jour: j, majLe: Timestamp.fromDate(new Date()), films }];
@@ -194,11 +201,12 @@ if (MODE === "complet") {
     if (etatRef && !DRY_RUN) await etatRef.set({ complet: { semaine, fin: new Date().toISOString(), termine: false, erreur: r.premiereErreur } }, { merge: true });
     finir(1);
   }
+  const refusRien = classerRefus(r.lus);
   const rattrapes = await rattraper(r.lus);
   const { aEcrire, aRelire, actifs } = bilanComplet(resultatsPourBilan(r.lus), ids, jours);
   await ecrire([...aEcrire].filter(k => !ecrits.has(k)), r.lus);
   const efface = await effacerPasses();
-  const manques = [...r.lus].filter(([, x]) => x.echec).map(([k]) => k);
+  const manques = [...r.lus].filter(([, x]) => x.echec).map(([k]) => k);   // (après classerRefus : les refus « rien de publié » n'y sont plus)
   if (!DRY_RUN) {
     const lot = db.batch();
     for (const c of CINEMAS) lot.set(db.collection("cinemas").doc(c.id), { nom: c.nom, adresse: c.adresse, arrondissement: c.arrondissement, actif: actifs.has(c.id), majLe: Timestamp.fromDate(new Date()) }, { merge: true });
@@ -208,7 +216,7 @@ if (MODE === "complet") {
       jours: aEcrire.size, seances: compterSeances(r.lus, aEcrire), manques: manques.length, aRelire: aRelire.length, erreur: null } }, { merge: true });
   }
   noter(`${actifs.size} cinémas sur ${CINEMAS.length} ont des séances ; ${compterSeances(r.lus, aEcrire)} séances enregistrées sur ${aEcrire.size} jours de cinéma.`);
-  noter(`${r.pages + rattrapes} pages lues en ${duree()} ; ${manques.length} jours sans réponse après rattrapage (${rattrapes} rattrapés) ; ${aRelire.length} jours à relire demain matin ; ${efface} jours passés effacés.`);
+  noter(`${r.pages + rattrapes} pages lues en ${duree()} ; ${manques.length} jours sans réponse après rattrapage (${rattrapes} rattrapés, ${refusRien} refus « rien de publié » non retentés) ; ${aRelire.length} jours à relire demain matin ; ${efface} jours passés effacés.`);
   if (manques.length) noter(`Jours sans réponse : ${manques.slice(0, 15).join(", ")}${manques.length > 15 ? "…" : ""} (première erreur : ${r.premiereErreur})`);
   if (DRY_RUN) noter("Essai à blanc : rien n'a été écrit dans la base.");
   finir(0);
@@ -228,16 +236,17 @@ if (MODE === "quotidien") {
     if (etatRef && !DRY_RUN) await etatRef.set({ quotidien: { jour: aujourdhui, fin: new Date().toISOString(), termine: false, erreur: r.premiereErreur } }, { merge: true });
     finir(1);
   }
+  const refusRien = classerRefus(r.lus);
   const rattrapes = await rattraper(r.lus);
   const { aEcrire, aRelire } = bilanQuotidien(resultatsPourBilan(r.lus), ids, aujourdhui, avant);
   const n = await ecrire(aEcrire, r.lus);
   const efface = await effacerPasses();
-  const manques = [...r.lus].filter(([, x]) => x.echec).length;
+  const manques = [...r.lus].filter(([, x]) => x.echec && !x.abandon).length;
   if (!DRY_RUN) {
     await systemeRef.set({ aRelire, majLe: Timestamp.fromDate(new Date()) });
     await etatRef.set({ quotidien: { jour: aujourdhui, fin: new Date().toISOString(), termine: true, jours: n, seances: compterSeances(r.lus, aEcrire), manques, aRelire: aRelire.length, erreur: null } }, { merge: true });
   }
-  noter(`${aEcrire.size} jours de cinéma enregistrés (${compterSeances(r.lus, aEcrire)} séances) ; ${r.pages + rattrapes} pages lues en ${duree()} ; ${manques} sans réponse ; ${aRelire.length} jours encore à relire ; ${efface} jours passés effacés.`);
+  noter(`${aEcrire.size} jours de cinéma enregistrés (${compterSeances(r.lus, aEcrire)} séances) ; ${r.pages + rattrapes} pages lues en ${duree()} ; ${manques} sans réponse (${refusRien} refus « rien de publié » ignorés) ; ${aRelire.length} jours encore à relire ; ${efface} jours passés effacés.`);
   if (DRY_RUN) noter("Essai à blanc : rien n'a été écrit dans la base.");
   finir(0);
 }
