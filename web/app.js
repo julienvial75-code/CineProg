@@ -1,11 +1,12 @@
-// Point d'entrée du site : choisir ses salles (#salles), dire quand on est libre (#dispos, étape 4) et voir les séances (#seances).
+// Point d'entrée du site : choisir ses salles (#salles), dire quand on est libre (#dispos, étape 4), voir les séances (#seances)
+// et les enchaîner (#enchainer, étape 6).
 // Les salles choisies, les disponibilités et les préférences d'affichage restent dans le navigateur (aucun compte).
 import { chargerCinemas, chargerSeances, dernierReleve, chargerTrajets } from "./donnees.js";
-import { decoderTable, trajetsEntre } from "./logique/trajets.js";
+import { decoderTable, trajetsEntre, creerTableTrajets } from "./logique/trajets.js";
 import { isoJour, JOURS } from "./logique/jours.js";
 import { lireDispos, erreurDisponibilites } from "./logique/disponibilites.js";
 import { lireEmpechements, erreurEmpechement, empechementsAVenir, quandEmpechement } from "./logique/empechements.js";
-import { finSeance } from "./logique/enchainements.js";
+import { finSeance, plageSeance, enchainementsPossibles, programmesDuJour, seancesCompatibles, lireReglages, completerReglages, bornesAttente, memeSeance } from "./logique/enchainements.js";
 import { lienReservation } from "./logique/reservation.js";
 import {
   rechercherCinemas, parArrondissement, joursProposes, libelleJour, seancesAPlat, filtrerSeances, parFilm, parCinema,
@@ -34,8 +35,24 @@ const etat = {
   cinemas: [],
   parId: new Map(),
   trajets: null,            // table des temps de trajet (decoderTable), chargée à la première ouverture de « Mes salles »
+  reglages: lireReglages(memoire.lire("reglages")),      // attente minimale et maximale entre deux séances (étape 6)
+  nbFilms: [2, 3].includes(Number(memoire.lire("nbFilms"))) ? Number(memoire.lire("nbFilms")) : 0,   // idées : le plus possible, 2 ou 3 films
+  soirees: lireSoirees(memoire.lire("soirees")),         // séances enchaînées, par jour : { "AAAA-MM-JJ": [{ cinema, film, heure }] }
 };
 const enregistrerSalles = () => { memoire.ecrire("salles", JSON.stringify(etat.salles)); majCompteur(); };
+// enchaînements composés sur la page « Enchaîner », gardés par jour (les jours passés sont oubliés)
+function lireSoirees(texte) {
+  try {
+    const o = JSON.parse(texte || "{}"), auj = isoJour(new Date()), res = {};
+    for (const [j, l] of Object.entries(o && typeof o === "object" ? o : {})) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(j) || j < auj || !Array.isArray(l)) continue;
+      const ok = l.filter(x => x && typeof x.cinema === "string" && x.film != null && /^\d{2}:\d{2}$/.test(x.heure)).slice(0, 8)
+        .map(x => ({ cinema: x.cinema, film: x.film, heure: x.heure }));
+      if (ok.length) res[j] = ok;
+    }
+    return res;
+  } catch { return {}; }
+}
 const majCompteur = () => { $("nb-salles").textContent = etat.salles.length ? String(etat.salles.length) : ""; };
 const nomCinema = (id) => etat.parId.get(id)?.nom || id;
 // les salles choisies, dans l'ordre alphabétique (ordre d'affichage des séances)
@@ -44,10 +61,11 @@ const sallesTriees = () => [...etat.salles].sort((a, b) => nomCinema(a).localeCo
 // ============================== navigation ==============================
 function afficherOnglet() {
   let onglet = location.hash.slice(1);
-  if (!["salles", "seances", "dispos"].includes(onglet)) onglet = etat.salles.length ? "seances" : "salles";
-  for (const o of ["seances", "salles", "dispos"]) $(`vue-${o}`).hidden = onglet !== o;
+  if (!["salles", "seances", "dispos", "enchainer"].includes(onglet)) onglet = etat.salles.length ? "seances" : "salles";
+  for (const o of ["seances", "salles", "dispos", "enchainer"]) $(`vue-${o}`).hidden = onglet !== o;
   document.querySelectorAll("[data-onglet]").forEach(a => a.setAttribute("aria-current", a.dataset.onglet === onglet ? "page" : "false"));
-  if (onglet === "salles") afficherSalles(); else if (onglet === "dispos") afficherDispos(); else afficherSeances();
+  if (onglet === "salles") afficherSalles(); else if (onglet === "dispos") afficherDispos();
+  else if (onglet === "enchainer") afficherEnchainer(); else afficherSeances();
   window.scrollTo(0, 0);
 }
 
@@ -84,16 +102,20 @@ $("liste-salles").addEventListener("change", (ev) => {
   afficherTrajets();
 });
 
+// table des temps de trajet, lue une fois ; null si elle n'est pas encore calculée
+async function tableTrajets() {
+  if (!etat.trajets) {
+    const doc = await chargerTrajets();
+    if (doc?.cinemas?.length) etat.trajets = decoderTable(doc);
+  }
+  return etat.trajets;
+}
 // --- temps de trajet entre les salles choisies (étape 5) : les 5 plus proches de chacune ---
 const VOISINS_MONTRES = 5;
 async function afficherTrajets() {
   const bloc = $("trajets");
   if (etat.salles.length < 2) { bloc.hidden = true; return; }
-  if (!etat.trajets) {
-    const doc = await chargerTrajets();
-    if (!doc?.cinemas?.length) { bloc.hidden = true; return; }
-    etat.trajets = decoderTable(doc);
-  }
+  if (!(await tableTrajets())) { bloc.hidden = true; return; }
   const lignes = trajetsEntre(sallesTriees(), etat.trajets).filter(l => l.voisins.length);
   bloc.hidden = !lignes.length;
   $("liste-trajets").innerHTML = lignes.map(l => `
@@ -195,11 +217,11 @@ $("liste-empechements").addEventListener("click", (ev) => {
 const maintenantMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 const aujourdhui = () => isoJour(new Date());
 
-function afficherJours() {
+function afficherJours(conteneur = "jours") {
   const auj = aujourdhui();
   const jours = joursProposes(auj);
   if (!etat.jour || etat.jour < auj) etat.jour = auj;
-  $("jours").innerHTML = jours.map(j => `<button type="button" role="tab" data-jour="${j.iso}" aria-selected="${j.iso === etat.jour}" title="${echapper(j.long)}">${echapper(j.court)}</button>`).join("");
+  $(conteneur).innerHTML = jours.map(j => `<button type="button" role="tab" data-jour="${j.iso}" aria-selected="${j.iso === etat.jour}" title="${echapper(j.long)}">${echapper(j.court)}</button>`).join("");
 }
 $("jours").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-jour]");
@@ -339,6 +361,219 @@ $("programme").addEventListener("error", (ev) => {
   if (img.dataset.originale && img.src !== img.dataset.originale) img.src = img.dataset.originale;
   else img.replaceWith(Object.assign(document.createElement("div"), { className: "affiche" }));
 }, true);
+
+// ============================== enchaînements (étape 6) ==============================
+// Deux façons d'enchaîner les films d'un jour dans ses salles, en tenant compte des trajets, de l'attente acceptée
+// (Mes règles) et des disponibilités :
+//   - « Idées de programmes » : les meilleurs doubles, triples… programmes calculés d'office ;
+//   - « Ma journée » : on part d'une séance, puis le site propose ce qui peut venir juste avant ou juste après.
+// La journée composée reste dans le navigateur (clé cineprog.soirees) ; le calendrier viendra à l'étape 7.
+const cleSeance = (s) => `${s.cinema}|${s.film}|${s.heure}`;
+const enregistrerSoirees = () => memoire.ecrire("soirees", JSON.stringify(etat.soirees));
+const texteAttente = (a) => a < 0 ? `arrivée pendant les pubs, ${-a} min après l'heure` : a === 0 ? "arrivée pile à l'heure" : `${a} min d'attente`;
+const texteLien = (l) => `${l.trajet ? `${l.trajet} min de trajet · ` : "sur place · "}${texteAttente(l.attente)}`;
+const debutFin = (s) => { const f = finSeance(s, etat.reglages); return `${echapper(s.heure)}${f ? `–${f}` : ""}`; };
+const optionsEnch = () => ({ trajets: etat.trajets || creerTableTrajets(), reglages: etat.reglages, dispos: etat.dispos, empechements: etat.empechements });
+
+function resumeReglages() {
+  const b = bornesAttente(etat.reglages);
+  return b.min > 0 ? `de ${b.min} à ${b.max} min d'attente entre deux films`
+    : `jusqu'à ${b.max} min d'attente entre deux films${b.min < 0 ? ", arrivée pendant les pubs acceptée" : ""}`;
+}
+function afficherReglages() {
+  const r = etat.reglages;
+  $("attente-min").value = r.attenteMin; $("val-min").textContent = `${r.attenteMin} min`;
+  $("attente-max").value = r.attenteMax; $("val-max").textContent = `${r.attenteMax} min`;
+  $("pendant-pubs").checked = r.pendantPubs; $("pendant-pubs").disabled = r.attenteMin > 0;
+  $("pendant-pubs").closest("label").classList.toggle("inactive", r.attenteMin > 0);
+  $("resume-reglages").textContent = resumeReglages();
+}
+function changerReglages() {
+  etat.reglages = completerReglages({ ...etat.reglages, attenteMin: Number($("attente-min").value),
+    attenteMax: Number($("attente-max").value), pendantPubs: $("pendant-pubs").checked });
+  memoire.ecrire("reglages", JSON.stringify({ attenteMin: etat.reglages.attenteMin, attenteMax: etat.reglages.attenteMax, pendantPubs: etat.reglages.pendantPubs }));
+  afficherReglages();
+  afficherEnchainer({ sansCharger: true });
+}
+for (const id of ["attente-min", "attente-max"]) $(id).addEventListener("input", changerReglages);
+$("pendant-pubs").addEventListener("change", changerReglages);
+$("nb-films").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-nb]");
+  if (!b) return;
+  etat.nbFilms = Number(b.dataset.nb);
+  memoire.ecrire("nbFilms", String(etat.nbFilms));
+  afficherEnchainer({ sansCharger: true });
+});
+$("vo-ench").addEventListener("change", (ev) => { etat.vo = ev.target.checked; memoire.ecrire("vo", etat.vo ? "1" : "0"); afficherEnchainer({ sansCharger: true }); });
+$("jours-ench").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-jour]");
+  if (!b) return;
+  etat.jour = b.dataset.jour;
+  afficherEnchainer();
+});
+
+let seancesEnch = [];        // séances du jour affiché, filtrées (VO, déjà commencées)
+let toutesEnch = [];         // toutes les séances du jour affiché
+let demandeEnch = 0;
+// les séances de la journée composée, retrouvées dans le programme du jour (une séance disparue du programme est oubliée)
+function chaineDuJour() {
+  const l = (etat.soirees[etat.jour] || []).map(x => toutesEnch.find(s => cleSeance(s) === cleSeance(x))).filter(Boolean);
+  return l.sort((a, b) => plageSeance(a).debut - plageSeance(b).debut);
+}
+function enregistrerChaine(chaine) {
+  if (chaine.length) etat.soirees[etat.jour] = chaine.map(s => ({ cinema: s.cinema, film: s.film, heure: s.heure }));
+  else delete etat.soirees[etat.jour];
+  enregistrerSoirees();
+}
+
+async function afficherEnchainer({ sansCharger = false } = {}) {
+  afficherJours("jours-ench");
+  afficherReglages();
+  $("vo-ench").checked = etat.vo;
+  document.querySelectorAll("[data-nb]").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.nb) === etat.nbFilms)));
+  const salles = sallesTriees();
+  if (!salles.length) {
+    $("resume-ench").textContent = ""; $("idees").innerHTML = ""; $("creneaux-ench").hidden = true;
+    $("soiree").innerHTML = `<div class="carte invitation"><h2>Choisis d'abord tes salles</h2><p>Le site cherchera comment enchaîner leurs films, trajets compris.</p><a class="bouton" href="#salles">Choisir mes salles</a></div>`;
+    return;
+  }
+  if (!sansCharger) {
+    const n = ++demandeEnch;
+    $("resume-ench").textContent = "Chargement des séances…";
+    try {
+      const [docs] = await Promise.all([chargerSeances(salles, etat.jour), tableTrajets()]);
+      if (n !== demandeEnch) return;
+      toutesEnch = seancesAPlat(docs);
+    } catch {
+      if (n !== demandeEnch) return;
+      $("resume-ench").textContent = ""; $("idees").innerHTML = "";
+      $("soiree").innerHTML = `<p class="vide">Impossible de lire les séances pour le moment. Vérifie ta connexion et recharge la page.</p>`;
+      return;
+    }
+  }
+  const auj = aujourdhui();
+  seancesEnch = filtrerSeances(toutesEnch, { vo: etat.vo, maintenant: etat.jour === auj ? maintenantMinutes() : null });
+  const compatibles = seancesCompatibles(seancesEnch, { dispos: etat.dispos, empechements: etat.empechements, reglages: etat.reglages });
+  const nbHors = seancesEnch.length - compatibles.length;
+  $("creneaux-ench").hidden = !nbHors;
+  $("creneaux-ench").innerHTML = nbHors ? `${nbHors} séance${nbHors > 1 ? "s" : ""} hors de tes créneaux ${nbHors > 1 ? "sont écartées" : "est écartée"}. <a href="#dispos">Mes dispos</a>` : "";
+  const sansTrajets = !etat.trajets && salles.length > 1;
+  $("resume-ench").textContent = `${libelleJour(etat.jour, auj).long} : ${compatibles.length} séance${compatibles.length > 1 ? "s" : ""} possible${compatibles.length > 1 ? "s" : ""} dans tes ${salles.length > 1 ? `${salles.length} salles` : "salle"}.${sansTrajets ? " Temps de trajet indisponibles : seuls les enchaînements dans une même salle sont proposés." : ""}`;
+  if (!compatibles.length) {
+    $("idees").innerHTML = "";
+    $("soiree").innerHTML = `<p class="vide">${seancesEnch.length ? "Aucune séance ne tient dans tes créneaux ce jour-là."
+      : etat.vo && toutesEnch.length ? "Aucune séance en VO ce jour-là dans tes salles."
+      : etat.jour === auj && toutesEnch.length ? "Les séances d'aujourd'hui sont terminées. Regarde demain !"
+      : "Pas encore d'horaires pour ce jour-là dans tes salles. Les programmes de la semaine sortent le mardi."}</p>`;
+    return;
+  }
+  const chaine = chaineDuJour();
+  $("nb-films").hidden = chaine.length > 0;
+  if (chaine.length) { $("idees").innerHTML = ""; dessinerChaine(chaine); }
+  else { dessinerIdees(); dessinerDepart(compatibles); }
+}
+
+// --- idées de programmes ---
+function dessinerIdees() {
+  const idees = programmesDuJour(seancesEnch, { ...optionsEnch(), ...(etat.nbFilms ? { longueur: etat.nbFilms } : {}) });
+  $("nb-films").hidden = false;
+  $("idees").innerHTML = idees.length ? `
+    <h2 class="titre-ench">Idées de programmes</h2>
+    <p class="aide petit">${etat.nbFilms ? `${etat.nbFilms} films` : "Le plus de films possible"}, avec le moins d'attente et de trajet, en respectant tes règles et tes créneaux.</p>
+    ${idees.map((p, i) => `
+      <article class="carte programme">
+        <header><b>${p.seances.length} films</b> <span>${echapper(p.seances[0].heure)} → ${finSeance(p.seances.at(-1), etat.reglages) || "?"}</span></header>
+        <ol class="etapes">${p.seances.map((s, k) => `
+          ${k ? `<li class="lien">${echapper(texteLien(p.liens[k - 1]))}</li>` : ""}
+          <li class="etape"><span><b>${debutFin(s)}</b> ${echapper(s.titre)}${s.v ? ` <i>${echapper(s.v)}</i>` : ""}<small>${echapper(nomCinema(s.cinema))}</small></span></li>`).join("")}
+        </ol>
+        <button type="button" class="secondaire" data-programme="${i}">Choisir ce programme</button>
+      </article>`).join("")}` : `<p class="vide petit">Aucun enchaînement${etat.nbFilms ? ` de ${etat.nbFilms} films` : ""} possible ce jour-là avec tes règles (${echapper(resumeReglages())}).</p>`;
+  $("idees").dataset.programmes = JSON.stringify(idees.map(p => p.seances.map(cleSeance)));
+}
+$("idees").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-programme]");
+  if (!b) return;
+  const cles = JSON.parse($("idees").dataset.programmes || "[]")[Number(b.dataset.programme)] || [];
+  enregistrerChaine(cles.map(c => toutesEnch.find(s => cleSeance(s) === c)).filter(Boolean));
+  afficherEnchainer({ sansCharger: true });
+  $("soiree").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
+// --- composer sa journée : choix du premier film ---
+function dessinerDepart(compatibles) {
+  $("soiree").innerHTML = `
+    <h2 class="titre-ench">Ou compose ta journée</h2>
+    <p class="aide petit">Choisis une séance : le site te proposera les films à voir juste avant ou juste après, trajet compris.</p>
+    ${parFilm(compatibles, sallesTriees()).map(f => `
+      <article class="film compact">
+        <div class="corps">
+          <h3>${echapper(f.titre)}</h3>
+          <p class="meta">${metaFilm(f)}</p>
+          ${f.cinemas.map(c => `<div class="ligne"><span class="lieu">${echapper(nomCinema(c.cinema))}</span><div class="horaires">${c.seances.map(s =>
+            `<button type="button" class="horaire choix" data-ajouter="${echapper(cleSeance(s))}" title="${echapper(finSeance(s) ? `fin vers ${finSeance(s)}` : "durée inconnue")}"><b>${echapper(s.heure)}</b>${s.v ? `<i>${echapper(s.v)}</i>` : ""}</button>`).join("")}</div></div>`).join("")}
+        </div>
+      </article>`).join("")}`;
+}
+
+// --- la journée composée et ce qui peut s'y ajouter ---
+function candidats(liste, ou) {
+  if (!liste.length) return "";
+  let cinema = null;
+  return liste.map(o => {
+    const titre = o.cinema !== cinema ? `<h4 class="salle-ench">${o.trajet === 0 ? "Sur place" : `${echapper(nomCinema(o.cinema))} · ${o.trajet} min de trajet`}</h4>` : "";
+    cinema = o.cinema;
+    const fin = finSeance(o, etat.reglages);
+    return `${titre}<button type="button" class="candidat" data-ajouter="${echapper(cleSeance(o))}" data-ou="${ou}">
+      <b>${echapper(o.heure)}</b> <span class="t">${echapper(o.titre)}${o.v ? ` <i>${echapper(o.v)}</i>` : ""}</span>
+      <small>${ou === "apres" ? texteAttente(o.attente) : `${o.attente < 0 ? `tu arrives ${-o.attente} min après l'heure` : `${o.attente} min d'attente ensuite`}`} · ${fin ? `fin vers ${fin}` : "durée inconnue, comptée 2 h"}</small>
+    </button>`;
+  }).join("");
+}
+function dessinerChaine(chaine) {
+  const opts = { ...optionsEnch(), choisies: chaine };
+  const premier = chaine[0], dernier = chaine.at(-1);
+  const apres = enchainementsPossibles(dernier, seancesEnch, { ...opts, sens: "apres" });
+  const avant = enchainementsPossibles(premier, seancesEnch, { ...opts, sens: "avant" });
+  const etapes = chaine.map((s, k) => {
+    let lien = "";
+    if (k) {
+      const p = chaine[k - 1], trajet = (etat.trajets || creerTableTrajets()).tempsTrajet(p.cinema, s.cinema);
+      const attente = plageSeance(s).debut - plageSeance(p, etat.reglages).fin - (trajet ?? 0);
+      lien = `<li class="lien">${trajet == null ? "trajet inconnu" : echapper(texteLien({ trajet, attente }))}</li>`;
+    }
+    const resa = lienReservation(s);
+    return `${lien}<li class="etape"><span><b>${debutFin(s)}</b> ${echapper(s.titre)}${s.v ? ` <i>${echapper(s.v)}</i>` : ""}<small>${echapper(nomCinema(s.cinema))}</small></span>
+      <span class="actions-etape">${resa ? `<a class="secondaire petit" href="${echapper(resa)}" target="_blank" rel="noopener">Réserver ↗</a>` : ""}
+      ${k === 0 || k === chaine.length - 1 ? `<button type="button" class="secondaire petit" data-retirer="${echapper(cleSeance(s))}" aria-label="Retirer ${echapper(s.titre)}">Retirer</button>` : ""}</span></li>`;
+  }).join("");
+  const finDernier = finSeance(dernier, etat.reglages);
+  $("soiree").innerHTML = `
+    <div class="carte journee">
+      <h2>Ma journée · ${chaine.length} film${chaine.length > 1 ? "s" : ""}</h2>
+      <ol class="etapes">${etapes}</ol>
+      ${chaine.length > 1 ? `<p class="aide petit">Réserve dans l'ordre de la journée, en commençant par la séance qui risque d'être complète. Vérifie toujours les horaires sur le site de la salle.</p>` : ""}
+      <div class="actions"><button type="button" class="secondaire" id="effacer-journee">Tout effacer</button></div>
+    </div>
+    <h3 class="titre-ench">Après <i>${echapper(dernier.titre)}</i>${finDernier ? ` (fin vers ${finDernier})` : ""}</h3>
+    ${apres.length ? `<div class="candidats">${candidats(apres, "apres")}</div>`
+      : `<p class="vide petit">Rien à enchaîner après ce film avec tes règles. Tu peux allonger l'attente maximale dans « Mes règles ».</p>`}
+    ${avant.length ? `<details class="avant-ench"><summary>Voir aussi ce qui finit à temps avant <i>${echapper(premier.titre)}</i> (${avant.length})</summary>
+      <div class="candidats">${candidats(avant, "avant")}</div></details>` : ""}`;
+}
+$("soiree").addEventListener("click", (ev) => {
+  const ajout = ev.target.closest("[data-ajouter]");
+  const retrait = ev.target.closest("[data-retirer]");
+  if (ev.target.closest("#effacer-journee")) enregistrerChaine([]);
+  else if (ajout) {
+    const s = seancesEnch.find(x => cleSeance(x) === ajout.dataset.ajouter);
+    if (!s) return;
+    const chaine = chaineDuJour();
+    if (!chaine.some(x => memeSeance(x, s))) enregistrerChaine([...chaine, s]);
+  } else if (retrait) enregistrerChaine(chaineDuJour().filter(x => cleSeance(x) !== retrait.dataset.retirer));
+  else return;
+  afficherEnchainer({ sansCharger: true });
+});
 
 // ============================== démarrage ==============================
 async function demarrer() {
