@@ -44,6 +44,11 @@
         <input type="search" id="cherche-salle" placeholder="Nom, rue ou arrondissement (« 5e »)" autocomplete="off" aria-label="Chercher une salle">
         <label class="bascule"><input type="checkbox" id="inactifs"> Lieux sans séance cette semaine</label>
       </div>
+      <details class="trajets" id="trajets" hidden>
+        <summary>Temps de trajet entre mes salles</summary>
+        <p class="aide">Porte à porte, un soir de semaine, attente du métro comprise : à pied ou en transports, le plus rapide.</p>
+        <ul id="liste-trajets"></ul>
+      </details>
       <div id="liste-salles"></div>
       <div class="barre-bas" id="barre-salles" hidden>
         <span id="choix-salles"></span>

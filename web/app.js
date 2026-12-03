@@ -1,6 +1,7 @@
 // Point d'entrée du site : choisir ses salles (#salles), dire quand on est libre (#dispos, étape 4) et voir les séances (#seances).
 // Les salles choisies, les disponibilités et les préférences d'affichage restent dans le navigateur (aucun compte).
-import { chargerCinemas, chargerSeances, dernierReleve } from "./donnees.js";
+import { chargerCinemas, chargerSeances, dernierReleve, chargerTrajets } from "./donnees.js";
+import { decoderTable, trajetsEntre } from "./logique/trajets.js";
 import { isoJour, JOURS } from "./logique/jours.js";
 import { lireDispos, erreurDisponibilites } from "./logique/disponibilites.js";
 import { lireEmpechements, erreurEmpechement, empechementsAVenir, quandEmpechement } from "./logique/empechements.js";
@@ -32,6 +33,7 @@ const etat = {
   inactifs: false,
   cinemas: [],
   parId: new Map(),
+  trajets: null,            // table des temps de trajet (decoderTable), chargée à la première ouverture de « Mes salles »
 };
 const enregistrerSalles = () => { memoire.ecrire("salles", JSON.stringify(etat.salles)); majCompteur(); };
 const majCompteur = () => { $("nb-salles").textContent = etat.salles.length ? String(etat.salles.length) : ""; };
@@ -66,6 +68,7 @@ function afficherSalles() {
         </label>`).join("")}
     </fieldset>`).join("") : `<p class="vide">Aucune salle ne correspond à « ${echapper(etat.texteSalle)} ».</p>`;
   majBarreSalles();
+  afficherTrajets();
 }
 function majBarreSalles() {
   const n = etat.salles.length;
@@ -78,7 +81,25 @@ $("liste-salles").addEventListener("change", (ev) => {
   etat.salles = c.checked ? [...new Set([...etat.salles, c.value])] : etat.salles.filter(x => x !== c.value);
   enregistrerSalles();
   majBarreSalles();
+  afficherTrajets();
 });
+
+// --- temps de trajet entre les salles choisies (étape 5) : les 5 plus proches de chacune ---
+const VOISINS_MONTRES = 5;
+async function afficherTrajets() {
+  const bloc = $("trajets");
+  if (etat.salles.length < 2) { bloc.hidden = true; return; }
+  if (!etat.trajets) {
+    const doc = await chargerTrajets();
+    if (!doc?.cinemas?.length) { bloc.hidden = true; return; }
+    etat.trajets = decoderTable(doc);
+  }
+  const lignes = trajetsEntre(sallesTriees(), etat.trajets).filter(l => l.voisins.length);
+  bloc.hidden = !lignes.length;
+  $("liste-trajets").innerHTML = lignes.map(l => `
+    <li><b>${echapper(nomCinema(l.id))}</b>
+      <span>${l.voisins.slice(0, VOISINS_MONTRES).map(v => `${echapper(nomCinema(v.id))} <strong>${v.min} min</strong>`).join(" · ")}${l.voisins.length > VOISINS_MONTRES ? " · …" : ""}</span></li>`).join("");
+}
 $("cherche-salle").addEventListener("input", (ev) => { etat.texteSalle = ev.target.value; afficherSalles(); });
 $("inactifs").addEventListener("change", (ev) => { etat.inactifs = ev.target.checked; afficherSalles(); });
 $("effacer-salles").addEventListener("click", () => { etat.salles = []; enregistrerSalles(); afficherSalles(); });

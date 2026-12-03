@@ -167,3 +167,12 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .horaire .raison { font-style: normal; font-size: 0.72rem; color: #b26a00; font-weight: 600; }
 @media (prefers-color-scheme: dark) { .horaire .raison { color: #f0a54a; } }
 @media (max-width: 400px) { .onglets a { padding: 7px 8px; font-size: 0.94rem; } .entete { padding: 8px 10px; } }
+
+/* --- temps de trajet entre les salles choisies (étape 5) --- */
+.trajets { margin: 12px 0; padding: 10px 14px; background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; }
+.trajets summary { cursor: pointer; font-weight: 600; }
+.trajets .aide { margin: 8px 0; }
+.trajets ul { list-style: none; margin: 0; padding: 0; }
+.trajets li { padding: 7px 0; border-top: 1px solid var(--bord); display: flex; flex-direction: column; gap: 2px; }
+.trajets li span { color: var(--discret); font-size: 0.92rem; }
+.trajets li strong { color: var(--texte); font-weight: 600; white-space: nowrap; }
