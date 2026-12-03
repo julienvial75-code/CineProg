@@ -26,6 +26,14 @@
   <main>
     <!-- Séances du jour et programme de la journée (Séances et Enchaîner réunis) -->
     <section id="vue-seances" hidden>
+      <!-- La page ne montre que toutes les séances ; toucher un horaire ouvre le panneau « Ma journée » -->
+      <div class="titre-page">
+        <h1>Toutes les séances</h1>
+        <div class="segment" role="group" aria-label="Affichage" id="segment-vue">
+          <button type="button" data-vue="film">Par film</button>
+          <button type="button" data-vue="salle">Par salle</button>
+        </div>
+      </div>
       <div class="jours" id="jours" role="tablist" aria-label="Jour"></div>
       <div class="outils">
         <input type="search" id="cherche-film" placeholder="Chercher un film" autocomplete="off" aria-label="Chercher un film">
@@ -33,37 +41,47 @@
         <label class="bascule" id="bascule-creneaux" hidden><input type="checkbox" id="hors-creneaux"> Quand je ne suis pas libre</label>
         <label class="bascule" id="bascule-revoir" hidden title="Montrer aussi les films déjà ajoutés à ton calendrier un autre jour, et ceux que tu as déjà vus"><input type="checkbox" id="revoir"> Revoir les films programmés ou vus</label>
       </div>
-      <details class="reglages-ench" id="reglages-ench">
-        <summary>Mes règles : <span id="resume-reglages"></span></summary>
-        <p class="aide petit">L'attente se compte entre ton arrivée (fin du film précédent, plus le trajet) et l'heure de la séance suivante.
-          Une séance commence par environ 15 min de pubs et de bandes-annonces.</p>
-        <label class="reglage">Attente minimale <output id="val-min"></output>
-          <input type="range" id="attente-min" min="0" max="30" step="5"></label>
-        <label class="bascule"><input type="checkbox" id="pendant-pubs"> J'accepte d'arriver pendant les pubs (jusqu'à 10 min après l'heure)</label>
-        <label class="reglage">Attente maximale <output id="val-max"></output>
-          <input type="range" id="attente-max" min="20" max="90" step="5"></label>
-      </details>
       <p class="resume" id="resume" aria-live="polite"></p>
       <p class="filtre-creneaux" id="filtre-creneaux" hidden></p>
-
-      <!-- Ma journée (séances épinglées du jour) et ce qui peut s'y ajouter, ou des idées de programmes -->
-      <div id="soiree"></div>
-
-      <div class="entete-liste" id="entete-liste" hidden>
-        <h2>Toutes les séances</h2>
-        <div class="segment" role="group" aria-label="Affichage" id="segment-vue">
-          <button type="button" data-vue="film">Par film</button>
-          <button type="button" data-vue="salle">Par salle</button>
-        </div>
-      </div>
-      <p class="aide petit" id="aide-liste" hidden>Touche un horaire pour l'ajouter à ta journée (et à ton calendrier). Tu pourras réserver ensuite.</p>
+      <p class="aide-liste" id="aide-liste" hidden>Touche un horaire pour commencer ta journée : on te propose ensuite ce qui peut s'enchaîner, trajet compris.
+        <button type="button" class="lien-jour" id="ouvrir-idees">Ou pars d'un programme tout fait</button></p>
       <details class="vus" id="vus" hidden>
         <summary id="resume-vus"></summary>
         <ul id="liste-vus"></ul>
       </details>
       <div id="programme"></div>
+
+      <!-- Barre « Ma journée » : reste visible quand le panneau est fermé, pour le rouvrir -->
+      <div class="barre-journee" id="barre-journee" hidden>
+        <button type="button" id="rouvrir-journee"><span class="libelle">Ma journée</span> <span id="resume-barre"></span></button>
+      </div>
       <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
     </section>
+
+    <!-- Panneau « Ma journée » : la journée en cours, puis, bien à part, ce qui peut s'enchaîner après le dernier film -->
+    <dialog class="panneau" id="panneau" aria-labelledby="titre-panneau">
+      <header class="panneau-tete">
+        <div><p class="sur-titre" id="jour-panneau"></p><h2 id="titre-panneau">Ma journée</h2></div>
+        <button type="button" class="fermer" id="fermer-panneau" aria-label="Fermer et revenir aux séances">✕</button>
+      </header>
+      <div class="panneau-corps">
+        <div id="soiree"></div>
+        <details class="reglages-ench" id="reglages-ench">
+          <summary>Mes règles : <span id="resume-reglages"></span></summary>
+          <p class="aide petit">L'attente se compte entre ton arrivée (fin du film précédent, plus le trajet) et l'heure de la séance suivante.
+            Une séance commence par environ 15 min de pubs et de bandes-annonces.</p>
+          <label class="reglage">Attente minimale <output id="val-min"></output>
+            <input type="range" id="attente-min" min="0" max="30" step="5"></label>
+          <label class="bascule"><input type="checkbox" id="pendant-pubs"> J'accepte d'arriver pendant les pubs (jusqu'à 10 min après l'heure)</label>
+          <label class="reglage">Attente maximale <output id="val-max"></output>
+            <input type="range" id="attente-max" min="20" max="90" step="5"></label>
+        </details>
+      </div>
+      <footer class="panneau-pied" id="pied-panneau">
+        <button type="button" class="secondaire" id="voir-toutes"><span class="long-pc">Voir </span>toutes les séances</button>
+        <button type="button" class="bouton" id="journee-complete">Programmation complète</button>
+      </footer>
+    </dialog>
 
     <!-- Calendrier des séances épinglées (étape 7) -->
     <section id="vue-calendrier" hidden>

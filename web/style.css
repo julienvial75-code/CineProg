@@ -347,3 +347,75 @@ button.horaire:hover { border-color: var(--accent); }
 .idees .etapes .etape { padding: 3px 0; }
 .idees .programme header { margin-bottom: 2px; }
 @media (min-width: 700px) { .idees { grid-template-columns: 1fr 1fr; } .idees .etapes .etape { grid-template-columns: 1fr; gap: 0; } .idees .etapes .lien { margin-left: 6px; } }
+
+/* --- page Séances : toutes les séances, et « Ma journée » dans un panneau --- */
+.titre-page { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin: 4px 0 6px; }
+.titre-page h1 { margin: 0; }
+.aide-liste { font-size: 0.92rem; color: var(--discret); margin: 0 0 10px; }
+.aide-liste .lien-jour { font-size: inherit; padding: 0; }
+body:has(.panneau[open]) { overflow: hidden; }
+.barre-journee { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); pointer-events: none; display: flex; justify-content: center; }
+.barre-journee button {
+  pointer-events: auto; width: min(100%, 520px); display: flex; align-items: center; gap: 6px; justify-content: center;
+  background: var(--accent); color: var(--sur-accent); border: 0; border-radius: 12px; padding: 12px 18px; font-weight: 700;
+  box-shadow: 0 6px 24px rgba(0,0,0,.35); font-variant-numeric: tabular-nums;
+}
+.barre-journee button::after { content: "Modifier ›"; margin-left: auto; font-weight: 600; opacity: .85; }
+#vue-seances:has(.barre-journee:not([hidden])) .toast { bottom: 84px; }
+
+.panneau {
+  padding: 0; border: 1px solid var(--bord); border-radius: 14px; background: var(--fond); color: var(--texte);
+  width: min(680px, calc(100% - 32px)); max-height: min(88vh, 900px); max-width: none;
+  flex-direction: column; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.5);
+}
+.panneau[open] { display: flex; }
+.panneau::backdrop { background: rgba(0,0,0,.6); backdrop-filter: blur(2px); }
+.panneau-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 18px 12px; border-bottom: 1px solid var(--bord); background: var(--carte); }
+.panneau-tete h2 { margin: 0; }
+.sur-titre { margin: 0; font-size: 0.78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--discret); }
+.fermer { border: 1px solid var(--bord); background: transparent; color: var(--texte); border-radius: 999px; width: 38px; height: 38px; flex: none; font-size: 1rem; }
+.panneau-corps { flex: 1; overflow-y: auto; padding: 16px 18px 20px; overscroll-behavior: contain; }
+.panneau-pied { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--bord); background: var(--carte); }
+.panneau-pied .bouton { margin-left: auto; }
+.panneau .reglages-ench { margin: 16px 0 0; }
+@media (max-width: 640px) {
+  .panneau { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; margin: 0; }
+  .panneau-pied button { flex: 1; }
+}
+
+/* bloc 1 : la journée en cours, mise en avant */
+.bloc-journee { background: var(--carte); border: 2px solid var(--accent); border-radius: 12px; padding: 8px 14px 10px; }
+.bloc-journee .etapes .etape { padding: 9px 0; }
+.bloc-journee .etapes .etape .quoi b { font-size: 1.05rem; }
+.bloc-journee > .aide { margin: 6px 0 0; border-top: 1px solid var(--bord); padding-top: 8px; }
+.lien-discret { border: 0; background: none; padding: 0; color: var(--discret); text-decoration: underline; font-size: inherit; margin-left: 4px; }
+.alerte-journee { margin: 6px 0; color: var(--accent); font-weight: 600; font-size: 0.9rem; }
+
+/* bloc 2 : ce qui peut s'enchaîner, nettement à part */
+.bloc-suite { margin-top: 22px; padding-top: 18px; border-top: 2px dashed var(--bord); position: relative; }
+.bloc-suite::before { content: "↓"; position: absolute; top: -14px; left: 50%; transform: translateX(-50%); background: var(--fond); color: var(--discret); padding: 0 10px; font-weight: 700; }
+.bloc-suite h3 { font-size: 1.15rem; margin: 2px 0 2px; }
+.bloc-suite > .aide { margin: 0 0 8px; }
+.fin-options { border: 1px solid var(--bord); border-radius: 12px; padding: 12px 14px; background: var(--carte); }
+.fin-options p { margin: 0; }
+.bloc-idees .entete-idees { margin-bottom: 10px; }
+.bloc-idees .entete-idees .aide { margin: 0; flex: 1 1 260px; }
+.barre-journee button { white-space: nowrap; overflow: hidden; }
+.barre-journee #resume-barre { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) {
+  .barre-journee button { font-size: 0.92rem; padding: 12px 14px; }
+  .barre-journee button::after { content: "›"; font-size: 1.3rem; line-height: 1; }
+  .panneau-pied button { white-space: nowrap; font-size: 0.92rem; padding: 10px 10px; }
+  .bloc-journee { padding: 4px 12px 8px; }
+  .bloc-journee .etapes .etape { grid-template-columns: 1fr auto; padding: 7px 0; }
+  .bloc-journee .etapes .etape .h { grid-column: 1; }
+  .bloc-journee .actions-etape { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+  .bloc-journee .etapes .etape .quoi { grid-column: 1; }
+}
+.long-pc { display: inline; } @media (max-width: 640px) { .long-pc { display: none; } .panneau-pied #voir-toutes::first-letter { text-transform: uppercase; } }
+@media (max-width: 640px) {
+  .panneau-pied { flex-wrap: nowrap; }
+  .panneau-pied .bouton { margin-left: 0; }
+  .bloc-journee .note-calendrier { display: none; }
+}
+@media (max-width: 640px) { .panneau-pied .bouton { letter-spacing: .02em; font-size: 0.86rem; } }
