@@ -101,6 +101,7 @@ function afficherOnglet() {
   const onglets = ["seances", "salles", "dispos", "calendrier", "compte"];
   if (!onglets.includes(onglet)) onglet = etat.salles.length ? "seances" : "salles";
   for (const o of onglets) $(`vue-${o}`).hidden = onglet !== o;
+  if (onglet !== "seances") fermerPanneau();
   document.body.classList.toggle("large", onglet === "calendrier");
   document.body.dataset.genre = GENRES[onglet];   // décor de cinéma de la page (decors.css)
   document.querySelectorAll("[data-onglet]").forEach(a => a.setAttribute("aria-current", a.dataset.onglet === onglet ? "page" : "false"));
@@ -385,7 +386,7 @@ async function afficherSeances({ sansCharger = false } = {}) {
   const salles = sallesTriees();
   if (!salles.length) {
     $("resume").textContent = ""; $("soiree").innerHTML = ""; $("filtre-creneaux").hidden = true;
-    $("entete-liste").hidden = $("aide-liste").hidden = $("vus").hidden = true;
+    $("aide-liste").hidden = $("vus").hidden = $("barre-journee").hidden = true;
     $("programme").innerHTML = `<div class="carte invitation"><h2>Choisis d'abord tes salles</h2><p>Coche les cinémas de Paris où tu vas : leurs séances s'afficheront ici, jour par jour, et tu pourras composer tes journées, trajets compris.</p><a class="bouton" href="#salles">Choisir mes salles</a></div>`;
     return;
   }
@@ -432,7 +433,8 @@ async function afficherSeances({ sansCharger = false } = {}) {
 
   const chaine = chaineDuJour();
   dessinerJournee(chaine);
-  $("entete-liste").hidden = $("aide-liste").hidden = !gardees.length;
+  majBarreJournee(chaine);
+  $("aide-liste").hidden = !gardees.length || chaine.length > 0;
   if (!gardees.length) {
     const pourquoi = etat.texteFilm ? `Aucun film ne correspond à « ${echapper(etat.texteFilm)} » ce jour-là.`
       : nbHors ? "Aucune séance ne tient dans tes créneaux ce jour-là. Coche « Quand je ne suis pas libre » pour les voir quand même."
@@ -500,21 +502,37 @@ function toast(html) {
   minuteurToast = setTimeout(() => { t.hidden = true; }, 5000);
 }
 
-// après l'ajout d'une séance : faire remonter la page jusqu'à « Ma journée » et à ce qui peut suivre, qui sont en haut
-// et restent sinon hors de vue quand on a fait défiler la liste. Si la carte entière ne tient pas à l'écran (téléphone,
-// journée de 2 ou 3 films), on vise directement les propositions. Rien ne bouge si elles sont déjà visibles.
+// --- le panneau « Ma journée » (plein écran sur téléphone) et la barre qui permet de le rouvrir ---
+const panneau = $("panneau");
+function ouvrirPanneau() {
+  if (!panneau.open) { panneau.showModal(); panneau.querySelector(".panneau-corps").scrollTop = 0; }
+  montrerSuite();
+}
+// dans le panneau, après un ajout : montrer la journée en entier si les propositions restent visibles, sinon
+// faire défiler jusqu'au dernier film de la journée, suivi des propositions (journée de 2 ou 3 films sur téléphone)
 function montrerSuite() {
-  const carte = document.querySelector("#soiree .journee");
-  if (!carte) return;
-  const suite = carte.querySelector(".suite") || carte;
-  const haut = (document.querySelector(".entete")?.offsetHeight || 0) + 8;
-  const bas = window.innerHeight - (document.querySelector(".barre-bas:not([hidden])")?.offsetHeight || 0);
-  const rs = suite.getBoundingClientRect(), rc = carte.getBoundingClientRect();
-  if (rs.top >= haut && rs.top + Math.min(rs.height, 160) <= bas) return;
-  // la carte depuis son titre si les propositions restent visibles (au moins leur début), sinon les propositions
-  const cible = rs.top - rc.top + 160 <= bas - haut ? rc.top : rs.top;
-  const lent = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  window.scrollTo({ top: window.scrollY + cible - haut, behavior: lent ? "smooth" : "auto" });
+  const corps = panneau.querySelector(".panneau-corps"), suite = corps.querySelector(".bloc-suite");
+  const dernier = [...corps.querySelectorAll(".bloc-journee .etape")].pop();
+  const haut = (e) => e.getBoundingClientRect().top - corps.getBoundingClientRect().top + corps.scrollTop;
+  const top = suite && dernier && haut(suite) > corps.clientHeight * 0.5 ? haut(dernier) - 16 : 0;
+  corps.scrollTo({ top, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+function fermerPanneau() { if (panneau.open) panneau.close(); }
+$("fermer-panneau").addEventListener("click", fermerPanneau);
+$("voir-toutes").addEventListener("click", fermerPanneau);
+panneau.addEventListener("click", (ev) => { if (ev.target === panneau) fermerPanneau(); });   // clic sur le fond (ordinateur)
+panneau.addEventListener("close", () => { if (!$("vue-seances").hidden) afficherSeances({ sansCharger: true }); });
+$("journee-complete").addEventListener("click", () => {
+  fermerPanneau();
+  toast(`Ta journée de ${echapper(libelleJour(etat.jour, aujourdhui()).long.toLowerCase())} est sur <a href="#calendrier">ton calendrier</a>.`);
+});
+$("rouvrir-journee").addEventListener("click", ouvrirPanneau);
+$("ouvrir-idees").addEventListener("click", ouvrirPanneau);
+function majBarreJournee(chaine) {
+  $("barre-journee").hidden = !chaine.length;
+  if (!chaine.length) return;
+  const fin = finSeance(chaine.at(-1), etat.reglages);
+  $("resume-barre").textContent = `· ${chaine.length} film${chaine.length > 1 ? "s" : ""} · ${chaine[0].heure} → ${fin || "?"}`;
 }
 
 // toucher un horaire : ajouter la séance à la journée, ou l'en retirer ; « Déjà vu » : masquer le film
@@ -541,9 +559,8 @@ $("programme").addEventListener("click", (ev) => {
   enregistrerSoirees();
   const conflit = !avant && seancesDuJour(etat.soirees, s.jour, { trajets: etat.trajets, reglages: etat.reglages }).find(x => cleEpingle(x) === cleEpingle(s) && x.etat === "conflit");
   afficherSeances({ sansCharger: true });
-  if (!avant) montrerSuite();
-  toast(avant ? `Retirée de ta journée : ${echapper(s.titre)} à ${echapper(s.heure)}.`
-    : `Ajoutée à ta journée : ${echapper(s.titre)} à ${echapper(s.heure)}.${conflit ? ` <b>Elle chevauche ${echapper(conflit.avec.titre || "une autre séance")} (${echapper(conflit.avec.heure)}).</b>` : ""}`);
+  if (avant) toast(`Retirée de ta journée : ${echapper(s.titre)} à ${echapper(s.heure)}.`);
+  else { etat.alerte = conflit ? `${s.titre} (${s.heure}) chevauche ${conflit.avec.titre || "une autre séance"} (${conflit.avec.heure}).` : ""; ouvrirPanneau(); }
 });
 $("programme").addEventListener("error", (ev) => {
   const img = ev.target;
@@ -595,6 +612,9 @@ const etape = (s, actions = "") => `<li class="etape">
   ${actions ? `<span class="actions-etape">${actions}</span>` : ""}</li>`;
 
 function dessinerJournee(chaine) {
+  $("jour-panneau").textContent = libelleJour(etat.jour, aujourdhui()).long;
+  $("titre-panneau").textContent = chaine.length ? `Ma journée · ${chaine.length} film${chaine.length > 1 ? "s" : ""}` : "Des idées pour ta journée";
+  $("journee-complete").hidden = !chaine.length;
   if (chaine.length) return dessinerChaine(chaine);
   const possibles = seancesCompatibles(seancesEnch, { dispos: etat.dispos, empechements: etat.empechements, reglages: etat.reglages });
   if (!possibles.length) { $("soiree").innerHTML = ""; return; }
@@ -607,15 +627,13 @@ function dessinerIdees() {
   const idees = programmesDuJour(seancesEnch, { ...optionsEnch(), ...(etat.nbFilms ? { longueur: etat.nbFilms } : {}) });
   const montrees = etat.plusIdees ? idees : idees.slice(0, IDEES_MONTREES);
   $("soiree").innerHTML = `
-    <section class="carte journee vide-journee">
+    <section class="bloc-idees">
       <div class="entete-idees">
-        <h2>Ma journée</h2>
+        <p class="aide petit">Des programmes tout faits, avec le moins d'attente et de trajet. Choisis-en un, puis complète-le.</p>
         <div class="segment" role="group" aria-label="Nombre de films">
           ${[[0, "Le plus possible"], [2, "2 films"], [3, "3 films"]].map(([n, t]) => `<button type="button" data-nb="${n}" aria-pressed="${etat.nbFilms === n}">${t}</button>`).join("")}
         </div>
       </div>
-      <p class="aide petit">Touche un horaire plus bas pour commencer ta journée : le site te proposera ce qui peut venir juste avant ou juste après, trajet compris.
-        Ou pars d'une de ces idées${etat.nbFilms ? ` de ${etat.nbFilms} films` : ""}, avec le moins d'attente et de trajet :</p>
       ${idees.length ? `<div class="idees">${montrees.map((p, i) => `
         <article class="programme">
           <header><b>${p.seances.length} films</b> <span>${echapper(p.seances[0].heure)} → ${finSeance(p.seances.at(-1), etat.reglages) || "?"}</span></header>
@@ -656,22 +674,27 @@ function dessinerChaine(chaine) {
     }
     const resa = !passe && lienReservation(s);
     return lien + etape(s, `${resa ? `<a class="secondaire petit" href="${echapper(resa)}" target="_blank" rel="noopener">Réserver ↗</a>` : ""}
-      <button type="button" class="secondaire petit" data-retirer="${echapper(cleSeance(s))}" aria-label="Retirer ${echapper(s.titre)}">Retirer</button>`);
+      <button type="button" class="secondaire petit" data-retirer="${echapper(cleSeance(s))}" aria-label="Retirer ${echapper(s.titre)}" title="Retirer de ma journée">✕</button>`);
   }).join("");
   const finDernier = finSeance(dernier, etat.reglages);
+  const alerte = etat.alerte ? `<p class="alerte-journee">${echapper(etat.alerte)}</p>` : "";
+  etat.alerte = "";
   $("soiree").innerHTML = `
-    <section class="carte journee">
-      <h2>Ma journée · ${chaine.length} film${chaine.length > 1 ? "s" : ""}</h2>
+    <section class="bloc-journee" aria-label="Ma journée">
+      ${alerte}
       <ol class="etapes">${etapes}</ol>
-      <p class="aide petit">Elle est sur <a href="#calendrier">ton calendrier</a>. Réserver est facultatif : ${chaine.length > 1 ? "commence par la séance qui risque d'être complète, et " : ""}vérifie toujours les horaires sur le site de la salle.</p>
-      <div class="actions"><button type="button" class="secondaire petit" id="effacer-journee">Vider ma journée</button></div>
-      <div class="suite">
-        <h3>Après <i>${echapper(dernier.titre)}</i>${finDernier ? ` (fin vers ${finDernier})` : ""}</h3>
-        ${apres.length ? `<div class="candidats">${candidats(apres, "apres")}</div>`
-          : `<p class="vide petit">Rien à enchaîner après ce film avec tes règles. Tu peux allonger l'attente maximale dans « Mes règles ».</p>`}
-        ${avant.length ? `<details class="avant-ench"><summary>Ce qui finit à temps avant <i>${echapper(premier.titre)}</i> (${avant.length})</summary>
-          <div class="candidats">${candidats(avant, "avant")}</div></details>` : ""}
-      </div>
+      <p class="aide petit"><span class="note-calendrier">Déjà sur <a href="#calendrier">ton calendrier</a>. Réserver est facultatif ; vérifie les horaires sur le site de la salle.</span>
+        <button type="button" class="lien-discret" id="effacer-journee">Vider ma journée</button></p>
+    </section>
+    <section class="bloc-suite" aria-labelledby="titre-suite">
+      <p class="sur-titre">Et ensuite ?</p>
+      <h3 id="titre-suite">Enchaîner après <i>${echapper(dernier.titre)}</i></h3>
+      <p class="aide petit">${finDernier ? `Fin vers ${finDernier}. ` : ""}Touche une séance pour l'ajouter à ta journée.</p>
+      ${apres.length ? `<div class="candidats">${candidats(apres, "apres")}</div>`
+        : `<div class="fin-options"><p><b>Plus rien à enchaîner après ce film</b> avec tes règles.</p>
+            <p class="aide petit">Ta journée est complète. Tu peux allonger l'attente maximale dans « Mes règles » ci-dessous.</p></div>`}
+      ${avant.length ? `<details class="avant-ench"><summary>Ou ajouter un film avant <i>${echapper(premier.titre)}</i> (${avant.length})</summary>
+        <div class="candidats">${candidats(avant, "avant")}</div></details>` : ""}
     </section>`;
 }
 $("soiree").addEventListener("click", (ev) => {
@@ -696,7 +719,7 @@ $("soiree").addEventListener("click", (ev) => {
   } else if (retrait) enregistrerChaine(chaineDuJour().filter(x => cleSeance(x) !== retrait.dataset.retirer));
   else return;
   afficherSeances({ sansCharger: true });
-  if (ajout || prog) montrerSuite();
+  montrerSuite();
 });
 
 // ============================== calendrier (étape 7) ==============================
@@ -762,6 +785,7 @@ $("calendrier").addEventListener("click", (ev) => {
     etat.jour = e.dataset.enchainer;
     etat.plusIdees = false;
     location.hash = "#seances";
+    setTimeout(ouvrirPanneau, 300);
   }
 });
 // export vers l'agenda du téléphone ou de l'ordinateur (Google Agenda, Apple Calendrier, Outlook)

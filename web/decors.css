@@ -194,3 +194,13 @@ body[data-genre=generique] {
 [data-genre=sf] .marque { --marque-accent:#3fe0ff; }
 [data-genre=fantasy] .marque { --marque-accent:#e7c766; }
 [data-genre=generique] .marque { --marque-accent:#e8564b; }
+
+/* Séances : panneau « Ma journée » en thriller */
+[data-genre=thriller] .panneau { border-radius: 4px; border-top: 2px solid #ff3d3d; background: #0c0e13; }
+[data-genre=thriller] .bloc-journee { border-radius: 4px; box-shadow: 0 0 22px #ff3d3d33; background: #151921; }
+[data-genre=thriller] .sur-titre, [data-genre=thriller] .barre-journee button { font-family: "Oswald", sans-serif; letter-spacing: .08em; }
+[data-genre=thriller] .barre-journee button { border-radius: 4px; text-transform: uppercase; box-shadow: 0 0 22px #ff3d3d66; }
+[data-genre=thriller] .bloc-suite h3 { font-family: "Oswald", sans-serif; font-weight: 500; letter-spacing: .02em; }
+[data-genre=thriller] .candidat { border-radius: 4px; }
+[data-genre=thriller] .candidat b { font-family: "Share Tech Mono", ui-monospace, monospace; font-size: 1.05rem; }
+[data-genre=thriller] .fermer { border-radius: 4px; }
