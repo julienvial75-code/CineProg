@@ -479,11 +479,23 @@ function toast(html) {
   clearTimeout(minuteurToast);
   minuteurToast = setTimeout(() => { t.hidden = true; }, 5000);
 }
-$("toast").addEventListener("click", (ev) => {
-  if (!ev.target.closest("[data-voir-journee]")) return;
-  $("toast").hidden = true;
-  $("soiree").scrollIntoView({ behavior: "smooth", block: "start" });
-});
+
+// après l'ajout d'une séance : faire remonter la page jusqu'à « Ma journée » et à ce qui peut suivre, qui sont en haut
+// et restent sinon hors de vue quand on a fait défiler la liste. Si la carte entière ne tient pas à l'écran (téléphone,
+// journée de 2 ou 3 films), on vise directement les propositions. Rien ne bouge si elles sont déjà visibles.
+function montrerSuite() {
+  const carte = document.querySelector("#soiree .journee");
+  if (!carte) return;
+  const suite = carte.querySelector(".suite") || carte;
+  const haut = (document.querySelector(".entete")?.offsetHeight || 0) + 8;
+  const bas = window.innerHeight - (document.querySelector(".barre-bas:not([hidden])")?.offsetHeight || 0);
+  const rs = suite.getBoundingClientRect(), rc = carte.getBoundingClientRect();
+  if (rs.top >= haut && rs.top + Math.min(rs.height, 160) <= bas) return;
+  // la carte depuis son titre si les propositions restent visibles (au moins leur début), sinon les propositions
+  const cible = rs.top - rc.top + 160 <= bas - haut ? rc.top : rs.top;
+  const lent = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top: window.scrollY + cible - haut, behavior: lent ? "smooth" : "auto" });
+}
 
 // toucher un horaire : ajouter la séance à la journée, ou l'en retirer ; « Déjà vu » : masquer le film
 $("programme").addEventListener("click", (ev) => {
@@ -507,8 +519,9 @@ $("programme").addEventListener("click", (ev) => {
   enregistrerSoirees();
   const conflit = !avant && seancesDuJour(etat.soirees, s.jour, { trajets: etat.trajets, reglages: etat.reglages }).find(x => cleEpingle(x) === cleEpingle(s) && x.etat === "conflit");
   afficherSeances({ sansCharger: true });
+  if (!avant) montrerSuite();
   toast(avant ? `Retirée de ta journée : ${echapper(s.titre)} à ${echapper(s.heure)}.`
-    : `Ajoutée à ta journée : ${echapper(s.titre)} à ${echapper(s.heure)}.${conflit ? ` <b>Elle chevauche ${echapper(conflit.avec.titre || "une autre séance")} (${echapper(conflit.avec.heure)}).</b>` : ""} <button type="button" class="lien-toast" data-voir-journee>Voir ma journée</button>`);
+    : `Ajoutée à ta journée : ${echapper(s.titre)} à ${echapper(s.heure)}.${conflit ? ` <b>Elle chevauche ${echapper(conflit.avec.titre || "une autre séance")} (${echapper(conflit.avec.heure)}).</b>` : ""}`);
 });
 $("programme").addEventListener("error", (ev) => {
   const img = ev.target;
@@ -661,6 +674,7 @@ $("soiree").addEventListener("click", (ev) => {
   } else if (retrait) enregistrerChaine(chaineDuJour().filter(x => cleSeance(x) !== retrait.dataset.retirer));
   else return;
   afficherSeances({ sansCharger: true });
+  if (ajout || prog) montrerSuite();
 });
 
 // ============================== calendrier (étape 7) ==============================
