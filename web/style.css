@@ -296,6 +296,9 @@ button.horaire:hover { border-color: var(--accent); }
   border-radius: 999px; padding: 1px 9px; font-size: 0.76rem; font-weight: 600; white-space: nowrap;
 }
 .vu-bouton:hover { color: var(--accent); border-color: var(--accent); }
+.vu-bouton.actif { color: var(--accent); border-color: var(--accent); background: var(--accent-doux); }
+.marques { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; }
+.deja-prog { font-size: 0.76rem; font-weight: 600; color: var(--accent); background: var(--accent-doux); border-radius: 999px; padding: 1px 9px; white-space: nowrap; }
 .entete-liste { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 26px 0 4px; }
 .entete-liste h2 { margin: 0; }
 #aide-liste { margin-bottom: 8px; }

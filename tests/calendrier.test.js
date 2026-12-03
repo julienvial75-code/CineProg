@@ -1,7 +1,7 @@
 // Tests du calendrier des séances épinglées (web/logique/calendrier.js, étape 7).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lireEpingles, basculerEpingle, estEpinglee, nbAVenir, seancesDuJour, semainesCalendrier, fichierIcs, versEpingle, MAX_PAR_JOUR } from "../web/logique/calendrier.js";
+import { lireEpingles, basculerEpingle, estEpinglee, nbAVenir, seancesDuJour, semainesCalendrier, fichierIcs, versEpingle, filmsProgrammesAilleurs, MAX_PAR_JOUR } from "../web/logique/calendrier.js";
 import { creerTableTrajets } from "../web/logique/trajets.js";
 import { completerReglages } from "../web/logique/enchainements.js";
 
@@ -89,4 +89,16 @@ test("export .ics : heure de Paris, séance de nuit le lendemain, texte échapp�
   assert.match(ics, /LOCATION:UGC Ciné Cité Les Halles\\, 7 place de la Rotonde\\, 75001 Paris/);
   for (const l of ics.split("\r\n")) assert.ok(new TextEncoder().encode(l).length <= 75, `ligne trop longue : ${l}`);
   assert.match(ics.replace(/\r\n /g, ""), /URL:https:\/\/www\.ugc\.fr\/reservationSeances\.html\?id=123/);
+});
+
+test("films programmés un autre jour : masqués ailleurs, visibles le jour choisi", () => {
+  const ep = {
+    "2026-12-05": [{ cinema: "C1", film: 10, heure: "20:00" }, { cinema: "C1", film: "30", heure: "22:30" }],
+    "2026-12-04": [{ cinema: "C2", film: "10", heure: "14:00" }],
+    "2026-12-06": [{ cinema: "C2", film: "20", heure: "18:00" }],
+  };
+  const m = filmsProgrammesAilleurs(ep, "2026-12-05");
+  assert.deepEqual([...m], [["20", "2026-12-06"]]);   // 10 et 30 sont aussi programmés ce jour-là
+  assert.deepEqual([...filmsProgrammesAilleurs(ep, "2026-12-07")], [["10", "2026-12-04"], ["30", "2026-12-05"], ["20", "2026-12-06"]]);
+  assert.equal(filmsProgrammesAilleurs({}, "2026-12-05").size, 0);
 });
