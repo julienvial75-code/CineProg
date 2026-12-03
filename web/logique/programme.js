@@ -9,6 +9,7 @@ import { enMinutes, plusJours, versHeure } from "./jours.js";
 import { horsDisponibilite, plageLibre } from "./disponibilites.js";
 import { empechementDeSeance } from "./empechements.js";
 import { REGLAGES_DEFAUT } from "./enchainements.js";
+import { filmsDoubles, passeFiltreVO } from "./versions.js";
 
 // texte sans accents ni majuscules, pour chercher « gaumont opera » comme « Gaumont Opéra »
 export const simplifier = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
@@ -77,14 +78,16 @@ export function seancesAPlat(docs) {
 }
 
 // Garde les séances voulues :
-//   vo : seulement la version originale (VO, et les films français, dont la VF est la VO) ;
+//   vo : seulement la version originale : écarte la VF des films aussi proposés en VO (voir versions.js) ;
+//     doublesConnus : films doublés relevés dans tout Paris (etat/versions), ajoutés à ceux vus dans ces séances ;
 //   texte : titre (ou titre original) qui contient ces mots ;
 //   maintenant : minutes depuis minuit, pour le jour même : retire les séances commencées depuis plus de 10 min
 //   (on peut encore arriver pendant les pubs).
-export function filtrerSeances(seances, { vo = false, texte = "", maintenant = null, retardTolere = REGLAGES_DEFAUT.retardTolere } = {}) {
+export function filtrerSeances(seances, { vo = false, doublesConnus = null, texte = "", maintenant = null, retardTolere = REGLAGES_DEFAUT.retardTolere } = {}) {
   const q = simplifier(texte);
+  const doubles = vo ? new Set([...filmsDoubles(seances), ...(doublesConnus || [])].map(String)) : null;
   return seances.filter(s => {
-    if (vo && s.v !== "VO" && s.v !== "FR") return false;
+    if (vo && !passeFiltreVO(s, doubles)) return false;
     if (q && !simplifier(`${s.titre} ${s.titreOriginal || ""}`).includes(q)) return false;
     if (maintenant != null && minutesSeance(s) + retardTolere < maintenant) return false;
     return true;

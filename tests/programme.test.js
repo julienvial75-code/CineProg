@@ -5,6 +5,7 @@ import {
   simplifier, libelleArrondissement, rechercherCinemas, parArrondissement, joursProposes, seancesAPlat, filtrerSeances,
   parFilm, parCinema, lireSalles, minutesSeance,
 } from "../web/logique/programme.js";
+import { filmsDoubles } from "../web/logique/versions.js";
 import { depuisFirestore, champs } from "../web/donnees.js";
 
 const CINEMAS = [
@@ -98,4 +99,20 @@ test("valeurs de la base (format REST de Firestore)", () => {
   });
   assert.deepEqual(doc, { cinema: "C0073", films: [{ t: "Vertigo", d: 128, s: [] }], actif: true, rien: null });
   assert.equal(depuisFirestore(undefined), null);
+});
+
+test("filtre VO : un film seulement en VF est français, il reste ; la VF d'un film aussi en VO est écartée", () => {
+  const s = [
+    { film: "10", heure: "14:00", v: "VF" },                       // VF seule : film français (« Rex Studios »)
+    { film: "11", heure: "15:00", v: "VF" }, { film: "11", heure: "16:00", v: "FR" },   // français marqué VF dans une salle
+    { film: "12", heure: "17:00", v: "VF" }, { film: "12", heure: "18:00", v: "VO" },   // doublé : la VF part
+    { film: "13", heure: "19:00", v: "VF" },                       // doublé, mais en VO seulement hors des salles choisies
+    { film: "14", heure: "20:00", v: "VO" }, { film: "14", heure: "21:00", v: "FR" }, { film: "14", heure: "22:00", v: "VF" },
+  ];
+  assert.deepEqual([...filmsDoubles(s)], ["12"]);
+  assert.deepEqual(filtrerSeances(s, { vo: true }).map(x => x.heure), ["14:00", "15:00", "16:00", "18:00", "19:00", "20:00", "21:00", "22:00"]);
+  assert.deepEqual(filtrerSeances(s, { vo: true, doublesConnus: ["13"] }).map(x => x.heure), ["14:00", "15:00", "16:00", "18:00", "20:00", "21:00", "22:00"]);
+  assert.equal(filtrerSeances(s, { vo: false }).length, s.length);
+  // aussi à partir des documents de séances (relevé)
+  assert.deepEqual([...filmsDoubles(DOCS)], ["1", "3"]);
 });

@@ -3,6 +3,7 @@
 //   cinemas/{id}               la liste des cinémas (une seule lecture, gardée pour la visite)
 //   seances/{id}_{AAAA-MM-JJ}  les séances d'un cinéma pour un jour (lues pour les salles choisies et le jour affiché)
 //   etat/releve                la date du dernier relevé des horaires
+//   etat/versions              les films proposés aussi en VO dans Paris (filtre VO)
 import { CONFIG } from "./config.js";
 
 const { projectId, apiKey } = CONFIG.firebase;
@@ -82,4 +83,14 @@ export async function chargerTrajets() {
   if (trajets !== undefined) return trajets;
   try { trajets = champs((await lireJson(`${API}/trajets/paris?key=${apiKey}`)).fields); } catch { trajets = null; }
   return trajets;
+}
+
+// Films proposés aussi en VO quelque part dans Paris (relevé, etat/versions) : le filtre VO n'écarte que leur VF.
+// Ensemble vide s'il n'est pas encore calculé ou si la base ne répond pas (le site juge alors sur les salles choisies). Lu une fois par visite.
+let doubles;
+export async function chargerDoubles() {
+  if (doubles) return doubles;
+  try { doubles = new Set((champs((await lireJson(`${API}/etat/versions?key=${apiKey}`)).fields).doubles || []).map(String)); }
+  catch { doubles = new Set(); }
+  return doubles;
 }

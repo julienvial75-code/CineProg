@@ -12,10 +12,12 @@
 //   cinemas/{id}                 { nom, adresse, arrondissement, actif, majLe }
 //   seances/{id}_{AAAA-MM-JJ}    { cinema, jour, majLe, films: [{ id, t, to?, a?, d?, p?, g?, s: [{ h, n?, v?, r?, f?, ap? }] }] }
 //   etat/releve                  { complet: {…}, quotidien: {…} } : date et bilan des derniers passages (affichables par le site)
+//   etat/versions                { doubles: [idFilm], majLe } : films proposés aussi en VO dans Paris, pour le filtre VO du site
 //   systeme/releve               { aRelire: [{ c, j, n }] } : jours à relire par les passages quotidiens (privé)
 import { appendFileSync } from "node:fs";
 import { CINEMAS } from "./cinemas.js";
 import { UA_ALLOCINE, lireJour } from "./allocine.js";
+import { filmsDoubles } from "../web/logique/versions.js";
 import { isoParis, joursComplet, semaineVisee, bilanComplet, aLireQuotidien, bilanQuotidien, refusRienDePublie } from "./plan.js";
 
 const MODE = process.env.MODE || "quotidien";
@@ -147,6 +149,15 @@ async function effacerPasses() {
   }
   return n;
 }
+// films doublés (proposés en VO quelque part dans Paris d'ici une semaine, jamais en « FR ») : le filtre VO du site
+// n'écarte que leur VF, même dans une salle qui ne les donne qu'en VF (web/logique/versions.js)
+async function ecrireVersions() {
+  if (DRY_RUN) return 0;
+  const snap = await db.collection("seances").where("jour", ">=", aujourdhui).select("films").get();
+  const doubles = [...filmsDoubles(snap.docs.map(d => d.data()))].sort();
+  await db.collection("etat").doc("versions").set({ doubles, majLe: Timestamp.fromDate(new Date()) });
+  return doubles.length;
+}
 const compterSeances = (lus, cles) => [...cles].reduce((t, k) => t + (lus.get(k)?.films || []).reduce((s, f) => s + f.s.length, 0), 0);
 const ids = CINEMAS.map(c => c.id);
 const debut = Date.now();
@@ -206,6 +217,7 @@ if (MODE === "complet") {
   const { aEcrire, aRelire, actifs } = bilanComplet(resultatsPourBilan(r.lus), ids, jours);
   await ecrire([...aEcrire].filter(k => !ecrits.has(k)), r.lus);
   const efface = await effacerPasses();
+  const nbDoubles = await ecrireVersions();
   const manques = [...r.lus].filter(([, x]) => x.echec).map(([k]) => k);   // (après classerRefus : les refus « rien de publié » n'y sont plus)
   if (!DRY_RUN) {
     const lot = db.batch();
@@ -216,7 +228,7 @@ if (MODE === "complet") {
       jours: aEcrire.size, seances: compterSeances(r.lus, aEcrire), manques: manques.length, aRelire: aRelire.length, erreur: null } }, { merge: true });
   }
   noter(`${actifs.size} cinémas sur ${CINEMAS.length} ont des séances ; ${compterSeances(r.lus, aEcrire)} séances enregistrées sur ${aEcrire.size} jours de cinéma.`);
-  noter(`${r.pages + rattrapes} pages lues en ${duree()} ; ${manques.length} jours sans réponse après rattrapage (${rattrapes} rattrapés, ${refusRien} refus « rien de publié » non retentés) ; ${aRelire.length} jours à relire demain matin ; ${efface} jours passés effacés.`);
+  noter(`${r.pages + rattrapes} pages lues en ${duree()} ; ${manques.length} jours sans réponse après rattrapage (${rattrapes} rattrapés, ${refusRien} refus « rien de publié » non retentés) ; ${aRelire.length} jours à relire demain matin ; ${efface} jours passés effacés ; ${nbDoubles} films proposés en VO et en VF.`);
   if (manques.length) noter(`Jours sans réponse : ${manques.slice(0, 15).join(", ")}${manques.length > 15 ? "…" : ""} (première erreur : ${r.premiereErreur})`);
   if (DRY_RUN) noter("Essai à blanc : rien n'a été écrit dans la base.");
   finir(0);
@@ -241,12 +253,13 @@ if (MODE === "quotidien") {
   const { aEcrire, aRelire } = bilanQuotidien(resultatsPourBilan(r.lus), ids, aujourdhui, avant);
   const n = await ecrire(aEcrire, r.lus);
   const efface = await effacerPasses();
+  const nbDoubles = await ecrireVersions();
   const manques = [...r.lus].filter(([, x]) => x.echec && !x.abandon).length;
   if (!DRY_RUN) {
     await systemeRef.set({ aRelire, majLe: Timestamp.fromDate(new Date()) });
     await etatRef.set({ quotidien: { jour: aujourdhui, fin: new Date().toISOString(), termine: true, jours: n, seances: compterSeances(r.lus, aEcrire), manques, aRelire: aRelire.length, erreur: null } }, { merge: true });
   }
-  noter(`${aEcrire.size} jours de cinéma enregistrés (${compterSeances(r.lus, aEcrire)} séances) ; ${r.pages + rattrapes} pages lues en ${duree()} ; ${manques} sans réponse (${refusRien} refus « rien de publié » ignorés) ; ${aRelire.length} jours encore à relire ; ${efface} jours passés effacés.`);
+  noter(`${aEcrire.size} jours de cinéma enregistrés (${compterSeances(r.lus, aEcrire)} séances) ; ${r.pages + rattrapes} pages lues en ${duree()} ; ${manques} sans réponse (${refusRien} refus « rien de publié » ignorés) ; ${aRelire.length} jours encore à relire ; ${efface} jours passés effacés ; ${nbDoubles} films proposés en VO et en VF.`);
   if (DRY_RUN) noter("Essai à blanc : rien n'a été écrit dans la base.");
   finir(0);
 }
