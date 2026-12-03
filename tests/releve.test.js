@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { codeReservation, version, dureeMinutes, formatSeance, convertirFilm, lireJour } from "../releve/allocine.js";
-import { semaineVisee, joursComplet, bilanComplet, aLireQuotidien, bilanQuotidien } from "../releve/plan.js";
+import { semaineVisee, joursComplet, bilanComplet, aLireQuotidien, bilanQuotidien, refusRienDePublie } from "../releve/plan.js";
 import { CINEMAS } from "../releve/cinemas.js";
 import { urlReservation } from "../web/logique/reservation.js";
 
@@ -119,4 +119,13 @@ test("passage quotidien : aujourd'hui, demain et jours à relire", () => {
   const { aEcrire, aRelire: ensuite } = bilanQuotidien(res, ["A", "M"], "2026-12-09", aRelire);
   assert.deepEqual([...aEcrire].sort(), ["A|2026-12-09", "A|2026-12-10", "M|2026-12-09", "M|2026-12-15"]);
   assert.deepEqual(ensuite, [{ c: "A", j: "2026-12-12", n: 2 }]);
+});
+
+test("refus « no.showtime.error » : rien de publié après le dernier jour avec séances, ou cinéma sans séance", () => {
+  const res = new Map([
+    ["A|2026-12-03", { films: 4 }], ["A|2026-12-04", { echec: true, refus: true }], ["A|2026-12-05", { films: 2 }],
+    ["A|2026-12-06", { echec: true, refus: true }], ["A|2026-12-07", { echec: true }],
+    ["M|2026-12-03", { echec: true, refus: true }], ["M|2026-12-04", { echec: true, refus: true }],
+  ]);
+  assert.deepEqual([...refusRienDePublie(res)].sort(), ["A|2026-12-06", "M|2026-12-03", "M|2026-12-04"]);
 });
