@@ -1,7 +1,7 @@
 // Tests des enchaînements (web/logique/enchainements.js), règle reprise de Séquence-Plan.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { enchainementsPossibles, verifierSeance, plageSeance, finSeance, completerReglages, seancesCompatibles } from "../web/logique/enchainements.js";
+import { enchainementsPossibles, verifierSeance, plageSeance, finSeance, completerReglages, seancesCompatibles, bornesAttente, lireReglages, programmesDuJour } from "../web/logique/enchainements.js";
 import { creerTableTrajets } from "../web/logique/trajets.js";
 
 const HALLES = "C0159", BEAUBOURG = "C0050", BERCY = "C0026", AILLEURS = "C9999";
@@ -70,4 +70,69 @@ test("réglages : attente maximale bornée de 20 à 90 min", () => {
 test("séances compatibles avec l'emploi du temps", () => {
   const seances = [s("a", HALLES, "14:00"), s("b", HALLES, "20:00")];
   assert.deepEqual(seancesCompatibles(seances, { dispos: { mercredi: { debut: "19:00", fin: "23:00" } } }).map(x => x.film), ["b"]);
+});
+
+test("attente minimale réglable, et arrivée pendant les pubs", () => {
+  const premier = s("a", HALLES, "18:00", 100);              // fin 19:55
+  const seances = [s("b", HALLES, "19:50"), s("c", HALLES, "20:00"), s("d", HALLES, "20:10"), s("e", BEAUBOURG, "20:20")];
+  // par défaut : de −10 à 45 min
+  assert.deepEqual(bornesAttente(completerReglages({})), { min: -10, max: 45 });
+  assert.deepEqual(enchainementsPossibles(premier, seances, { trajets }).map(x => x.film), ["b", "c", "d", "e"]);
+  // sans arriver pendant les pubs : b (attente −5) disparaît
+  const sansPubs = completerReglages({ pendantPubs: false });
+  assert.deepEqual(bornesAttente(sansPubs), { min: 0, max: 45 });
+  assert.deepEqual(enchainementsPossibles(premier, seances, { trajets, reglages: sansPubs }).map(x => x.film), ["c", "d", "e"]);
+  // au moins 10 min : c (5 min) et e (19:55 + 15 = 20:10, 10 min) → c disparaît, e reste
+  const dix = completerReglages({ attenteMin: 10 });
+  assert.deepEqual(enchainementsPossibles(premier, seances, { trajets, reglages: dix }).map(x => [x.film, x.attente]), [["d", 15], ["e", 10]]);
+});
+
+test("réglages : attente minimale bornée de 0 à 30 min et jamais au-dessus de la maximale ; lecture du navigateur", () => {
+  assert.equal(completerReglages({ attenteMin: -5 }).attenteMin, 0);
+  assert.equal(completerReglages({ attenteMin: 50 }).attenteMin, 30);
+  assert.equal(completerReglages({ attenteMin: 30, attenteMax: 20 }).attenteMin, 20);
+  assert.equal(completerReglages({ pendantPubs: "non" }).pendantPubs, true);
+  assert.deepEqual(lireReglages('{"attenteMin":5,"attenteMax":60,"pendantPubs":false}'), completerReglages({ attenteMin: 5, attenteMax: 60, pendantPubs: false }));
+  assert.equal(lireReglages("pas du json").attenteMax, 45);
+  assert.equal(lireReglages("[1]").attenteMax, 45);
+});
+
+test("séance de nuit : comptée après minuit", () => {
+  assert.equal(plageSeance({ ...s("a", HALLES, "00:15"), n: 1 }).debut, 1455);
+});
+
+test("idées de programmes : le plus de films, puis le moins d'attente et de trajet", () => {
+  const seances = [
+    s("a", HALLES, "14:00", 100),     // 14:00 → 15:55
+    s("b", HALLES, "16:00", 100),     // 16:00 → 17:55 (5 min après a)
+    s("b", BEAUBOURG, "16:30", 100),  // 15 min de trajet depuis les Halles, 20 min d'attente : moins bien que b aux Halles
+    s("c", BERCY, "18:30", 90),       // 17:55 + 20 = 18:15, 15 min d'attente
+    s("d", HALLES, "18:00", 90),      // 5 min après b
+    s("e", AILLEURS, "18:00", 90),    // trajet inconnu : jamais enchaîné
+  ];
+  const p = programmesDuJour(seances, { trajets });
+  // premier : un programme de trois films (a, b, puis d sur place, sans attente) plutôt que c à Bercy
+  assert.deepEqual(p[0].seances.map(x => `${x.film}@${x.cinema}`), [`a@${HALLES}`, `b@${HALLES}`, `d@${HALLES}`]);
+  assert.deepEqual(p[0].liens, [{ trajet: 0, attente: 5 }, { trajet: 0, attente: 5 }]);
+  assert.equal(p[0].attenteTotale, 10);
+  // idées variées : « a + b + c » partage deux films sur trois avec la première, il n'est pas reproposé, ni « a + b » seul
+  assert.ok(!p.some(x => x.seances.length === 3 && x.seances.some(y => y.film === "c") && x.seances.some(y => y.film === "a")));
+  assert.ok(p.every(x => x.seances.length >= 2 && !x.seances.some(y => y.film === "e")));
+  assert.ok(!p.some(x => x.seances.length === 2 && x.seances.every(y => ["a", "b"].includes(y.film))));
+  // exactement 2 films : des doubles programmes, « a + b » sur place en tête (5 min d'attente)
+  const doubles = programmesDuJour(seances, { trajets, longueur: 2 });
+  assert.ok(doubles.length >= 1 && doubles.every(x => x.seances.length === 2));
+  // idées variées : deux idées ne reprennent jamais la même séance
+  const vues = doubles.flatMap(x => x.seances.map(y => `${y.film}@${y.cinema}@${y.heure}`));
+  assert.equal(new Set(vues).size, vues.length);
+  assert.equal(doubles[0].attenteTotale, 5);
+  // une arrivée pendant les pubs compte comme de l'attente : 5 min de retard = 5 min d'attente
+  const pubs = programmesDuJour([s("a", HALLES, "14:00", 100), s("b", HALLES, "15:50", 100)], { trajets });
+  assert.deepEqual([pubs[0].liens[0].attente, pubs[0].attenteTotale], [-5, 5]);
+  // longueur maximale à 2 : seulement des doubles programmes
+  assert.ok(programmesDuJour(seances, { trajets, longueurMax: 2 }).every(x => x.seances.length === 2));
+  // disponibilités : libre à partir de 16 h le mercredi → a disparaît
+  assert.ok(programmesDuJour(seances, { trajets, dispos: { mercredi: { debut: "16:00", fin: "23:00" } } })
+    .every(x => !x.seances.some(y => y.film === "a")));
+  assert.deepEqual(programmesDuJour([s("a", HALLES, "14:00")], { trajets }), []);
 });

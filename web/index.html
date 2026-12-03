@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ciné Prog</title>
-  <meta name="description" content="Organiser ses journées de cinéma à Paris : choisir ses salles, dire quand on est libre et voir les séances qui tiennent dans ses créneaux.">
+  <meta name="description" content="Organiser ses journées de cinéma à Paris : choisir ses salles, dire quand on est libre, voir les séances qui tiennent dans ses créneaux et les enchaîner.">
   <link rel="icon" href="icone.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -13,8 +13,9 @@
     <a class="marque" href="#seances"><img src="icone.svg" alt="" width="32" height="32"><span>Ciné Prog</span></a>
     <nav class="onglets" aria-label="Sections">
       <a href="#seances" data-onglet="seances">Séances</a>
-      <a href="#salles" data-onglet="salles">Mes salles <span class="compteur" id="nb-salles"></span></a>
-      <a href="#dispos" data-onglet="dispos">Mes dispos</a>
+      <a href="#enchainer" data-onglet="enchainer">Enchaîner</a>
+      <a href="#salles" data-onglet="salles"><span class="long">Mes </span>salles <span class="compteur" id="nb-salles"></span></a>
+      <a href="#dispos" data-onglet="dispos"><span class="long">Mes </span>dispos</a>
     </nav>
   </header>
 
@@ -34,6 +35,33 @@
       <p class="resume" id="resume" aria-live="polite"></p>
       <p class="filtre-creneaux" id="filtre-creneaux" hidden></p>
       <div id="programme"></div>
+    </section>
+
+    <!-- Enchaînements de séances (étape 6) -->
+    <section id="vue-enchainer" hidden>
+      <div class="jours" id="jours-ench" role="tablist" aria-label="Jour"></div>
+      <details class="reglages-ench" id="reglages-ench">
+        <summary>Mes règles : <span id="resume-reglages"></span></summary>
+        <p class="aide petit">L'attente se compte entre ton arrivée (fin du film précédent, plus le trajet) et l'heure de la séance suivante.
+          Une séance commence par environ 15 min de pubs et de bandes-annonces.</p>
+        <label class="reglage">Attente minimale <output id="val-min"></output>
+          <input type="range" id="attente-min" min="0" max="30" step="5"></label>
+        <label class="bascule"><input type="checkbox" id="pendant-pubs"> J'accepte d'arriver pendant les pubs (jusqu'à 10 min après l'heure)</label>
+        <label class="reglage">Attente maximale <output id="val-max"></output>
+          <input type="range" id="attente-max" min="20" max="90" step="5"></label>
+      </details>
+      <div class="outils">
+        <label class="bascule"><input type="checkbox" id="vo-ench"> VO seulement</label>
+        <div class="segment" role="group" aria-label="Nombre de films" id="nb-films">
+          <button type="button" data-nb="0">Le plus possible</button>
+          <button type="button" data-nb="2">2 films</button>
+          <button type="button" data-nb="3">3 films</button>
+        </div>
+      </div>
+      <p class="resume" id="resume-ench" aria-live="polite"></p>
+      <p class="filtre-creneaux" id="creneaux-ench" hidden></p>
+      <div id="idees"></div>
+      <div id="soiree"></div>
     </section>
 
     <!-- Choix des salles -->

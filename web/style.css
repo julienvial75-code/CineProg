@@ -176,3 +176,46 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .trajets li { padding: 7px 0; border-top: 1px solid var(--bord); display: flex; flex-direction: column; gap: 2px; }
 .trajets li span { color: var(--discret); font-size: 0.92rem; }
 .trajets li strong { color: var(--texte); font-weight: 600; white-space: nowrap; }
+
+/* --- enchaînements (étape 6) --- */
+.reglages-ench { margin: 4px 0 10px; padding: 10px 14px; background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; }
+.reglages-ench summary { cursor: pointer; font-weight: 600; }
+.reglages-ench summary span { font-weight: 400; color: var(--discret); }
+.reglages-ench .aide { margin: 8px 0; }
+.reglages-ench .bascule { white-space: normal; margin: 2px 0 8px; }
+.reglages-ench .bascule.inactive { opacity: 0.5; }
+.reglage { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px; margin: 8px 0 4px; font-weight: 600; }
+.reglage output { color: var(--accent); font-variant-numeric: tabular-nums; }
+.reglage input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+.titre-ench { margin: 22px 0 6px; }
+h3.titre-ench { font-size: 1.05rem; }
+.programme { padding: 14px 16px; margin: 0 0 12px; }
+.programme header { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.programme header span { color: var(--discret); font-variant-numeric: tabular-nums; }
+.programme .secondaire { margin-top: 8px; }
+.etapes { list-style: none; margin: 0; padding: 0; }
+.etapes .etape { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; padding: 6px 0; }
+.etapes .etape b { font-variant-numeric: tabular-nums; }
+.etapes .etape i, .candidat i { font-style: normal; font-size: 0.74rem; font-weight: 600; color: var(--discret); }
+.etapes .etape small { display: block; color: var(--discret); font-size: 0.86rem; }
+.etapes .lien { color: var(--discret); font-size: 0.84rem; padding: 0 0 0 14px; border-left: 2px dotted var(--bord); margin-left: 6px; }
+.actions-etape { display: inline-flex; gap: 6px; }
+.secondaire.petit { padding: 4px 10px; font-size: 0.86rem; }
+.journee { padding: 16px 18px; }
+.journee h2 { margin-bottom: 4px; }
+button.horaire.choix { color: inherit; }
+button.horaire.choix:hover { border-color: var(--accent); }
+.candidats { display: flex; flex-direction: column; gap: 6px; }
+.salle-ench { margin: 10px 0 2px; font-size: 0.9rem; color: var(--accent); }
+.candidat {
+  text-align: left; color: inherit; background: var(--carte); border: 1px solid var(--bord); border-radius: 10px; padding: 8px 12px;
+  display: grid; grid-template-columns: auto 1fr; gap: 0 10px; align-items: baseline;
+}
+.candidat:hover { border-color: var(--accent); }
+.candidat b { font-variant-numeric: tabular-nums; }
+.candidat small { grid-column: 2; color: var(--discret); font-size: 0.84rem; }
+.avant-ench { margin: 16px 0 0; }
+.avant-ench summary { cursor: pointer; color: var(--discret); font-weight: 600; }
+.avant-ench .candidats { margin-top: 8px; }
+@media (max-width: 480px) { .onglets .long { display: none; } .onglets { gap: 0; } .onglets a { padding: 7px 8px; } .onglets a .compteur { margin-left: 0; } }
+.onglets a:first-letter { text-transform: uppercase; }
