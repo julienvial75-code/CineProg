@@ -37,6 +37,8 @@ body[data-genre=thriller] {
 [data-genre=thriller] .horaire.epinglee { box-shadow:0 0 12px #ff3d3d66; }
 [data-genre=thriller] .jours button { border-radius:3px; font-family:"Oswald",sans-serif; text-transform:uppercase; letter-spacing:.05em; background:transparent; }
 [data-genre=thriller] .jours button[aria-selected=true] { background:#ff3d3d; color:#0c0e13; box-shadow:0 0 14px #ff3d3d77; }
+[data-genre=thriller] .raccourcis-rubriques button { border-radius:3px; font-family:"Oswald",sans-serif; text-transform:uppercase; letter-spacing:.05em; background:transparent; }
+[data-genre=thriller] .etiquette-rubrique { border-radius:2px; font-family:"Oswald",sans-serif; text-transform:uppercase; letter-spacing:.05em; font-weight:500; }
 [data-genre=thriller] .journee, [data-genre=thriller] .carte { border-radius:4px; border-top:2px solid #ff3d3d; }
 [data-genre=thriller] .affiche { border-radius:2px; filter:saturate(.75) contrast(1.05); }
 [data-genre=thriller] .bouton { border-radius:3px; text-transform:uppercase; letter-spacing:.05em; font-family:"Oswald",sans-serif; }

@@ -98,6 +98,14 @@ a.horaire:hover { border-color: var(--accent); }
 .cinema { margin-bottom: 28px; }
 .cinema h2 { position: sticky; top: 49px; background: var(--fond); padding: 8px 0; margin: 0; z-index: 1; }
 .cinema h2 small { color: var(--discret); font-weight: 400; font-size: 0.85rem; }
+/* rubriques de la vue par film (Nouveautés, Avant-premières, Reprises, En salles) */
+.rubrique { scroll-margin-top: 49px; }
+.aide-rubrique { margin: 4px 0 2px; }
+.raccourcis-rubriques { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 16px; }
+.raccourcis-rubriques button { border: 1px solid var(--bord); background: var(--carte); color: inherit; border-radius: 999px; padding: 5px 12px; font-weight: 600; cursor: pointer; }
+.raccourcis-rubriques button:hover { border-color: var(--accent); color: var(--accent); }
+.raccourcis-rubriques small { color: var(--discret); font-weight: 400; margin-left: 2px; }
+.etiquette-rubrique { font-size: 0.74rem; font-weight: 700; color: var(--accent); background: var(--accent-doux); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
 
 /* --- choix des salles --- */
 .aide { color: var(--discret); margin: 0 0 12px; }

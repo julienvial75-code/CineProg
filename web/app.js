@@ -15,6 +15,7 @@ import {
   rechercherCinemas, parArrondissement, joursProposes, libelleJour, seancesAPlat, filtrerSeances, parFilm, parCinema,
   lireSalles, libelleArrondissement, raisonHorsCreneau,
 } from "./logique/programme.js";
+import { parRubrique, rubriqueFilm } from "./logique/rubriques.js";
 
 const $ = (id) => document.getElementById(id);
 const echapper = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -445,8 +446,9 @@ async function afficherSeances({ sansCharger = false } = {}) {
   $("programme").innerHTML = etat.vue === "film" ? vueParFilm(gardees, salles, chaine) : vueParSalle(gardees, salles, chaine);
 }
 
-function vueParFilm(seances, salles, chaine) {
-  return parFilm(seances, salles).map(f => `
+// Vue par film, rangée en rubriques comme l'onglet Cinéma de Séquence-Plan (web/logique/rubriques.js) : Nouveautés de la
+// semaine, Avant-premières et festivals, Reprises, En salles en ce moment. Des pastilles en tête mènent à chaque rubrique.
+const carteFilm = (f, chaine) => `
     <article class="film">
       ${affiche(f)}
       <div class="corps">
@@ -454,8 +456,21 @@ function vueParFilm(seances, salles, chaine) {
         <p class="meta">${metaFilm(f)}</p>
         ${f.cinemas.map(c => `<div class="ligne"><span class="lieu">${echapper(nomCinema(c.cinema))}</span>${horaires(c.seances, chaine)}</div>`).join("")}
       </div>
-    </article>`).join("");
+    </article>`;
+function vueParFilm(seances, salles, chaine) {
+  const rubriques = parRubrique(parFilm(seances, salles), etat.jour);
+  const pastilles = rubriques.length > 1 ? `<nav class="raccourcis-rubriques" aria-label="Aller à une rubrique">${rubriques.map(r =>
+    `<button type="button" data-aller="rubrique-${r.id}">${echapper(r.court)} <small>${r.films.length}</small></button>`).join("")}</nav>` : "";
+  return pastilles + rubriques.map(r => `
+    <section class="cinema rubrique" id="rubrique-${r.id}">
+      <h2>${echapper(r.titre)} <small>${r.films.length} film${r.films.length > 1 ? "s" : ""}</small></h2>
+      <p class="aide petit aide-rubrique">${echapper(r.aide)}</p>
+      ${r.films.map(f => carteFilm(f, chaine)).join("")}
+    </section>`).join("");
 }
+// étiquette de la rubrique d'un film, dans la vue par salle (« En salles en ce moment » n'en a pas)
+const ETIQUETTES = { nouveautes: "Nouveauté", "avant-premieres": "Avant-première", reprises: "Reprise" };
+const etiquetteRubrique = (f) => { const e = ETIQUETTES[rubriqueFilm(f, etat.jour)]; return e ? `<span class="etiquette-rubrique">${e}</span> ` : ""; };
 function vueParSalle(seances, salles, chaine) {
   return parCinema(seances, salles).map(c => {
     const cine = etat.parId.get(c.cinema);
@@ -467,7 +482,7 @@ function vueParSalle(seances, salles, chaine) {
           ${affiche(f)}
           <div class="corps">
             <div class="titre-film"><h3>${titreFilm(f)}</h3>${boutonVu(f)}</div>
-            <p class="meta">${metaFilm(f)}</p>
+            <p class="meta">${etiquetteRubrique(f)}${metaFilm(f)}</p>
             ${horaires(f.seances, chaine)}
           </div>
         </article>`).join("") : `<p class="vide petit">Pas de séance ce jour-là${etat.vo || etat.texteFilm ? " avec ces filtres" : ""}.</p>`}
@@ -504,6 +519,8 @@ function montrerSuite() {
 
 // toucher un horaire : ajouter la séance à la journée, ou l'en retirer ; « Déjà vu » : masquer le film
 $("programme").addEventListener("click", (ev) => {
+  const aller = ev.target.closest("[data-aller]");
+  if (aller) { $(aller.dataset.aller)?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
   const remettre = ev.target.closest("[data-remettre]");
   if (remettre) { remettreVu(remettre.dataset.remettre); return; }
   const vu = ev.target.closest("[data-vu]");
