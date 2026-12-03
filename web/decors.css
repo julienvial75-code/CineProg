@@ -444,4 +444,18 @@ body[data-genre=western], body[data-genre=fantasy] { color-scheme: light; }
 @media (prefers-reduced-motion: reduce) {
   .scene-decor *, .scene-decor *::before { animation: none !important; }
   .sd-goutte-2, .sd-eclat, .sd-goutte-chute, .sd-fumee circle { opacity: 0; }
+/* Bouton du compte : l'avatar prend l'accent du décor */
+[data-genre=thriller] .bouton-compte { --marque-accent:#ff3d3d; }
+[data-genre=western] .bouton-compte { --marque-accent:#e0663f; }
+[data-genre=sf] .bouton-compte { --marque-accent:#3fe0ff; }
+[data-genre=fantasy] .bouton-compte { --marque-accent:#e7c766; }
+[data-genre=western] .bouton-compte.connecte { color:#f6e7c9; border-color:#7a5f42; }
+[data-genre=fantasy] .bouton-compte.connecte { color:#f3e6c4; border-color:#a98326; }
+[data-genre=thriller] .bouton-compte.connecte, [data-genre=sf] .bouton-compte.connecte { color:#eee; border-color:#ffffff33; }
+/* Téléphone étroit : les quatre onglets, « Décor » et le compte tiennent sur une ligne */
+@media (max-width: 400px) {
+  body[data-genre] .entete .onglets a { padding:7px 4px; }
+  .bouton-compte { padding:4px; }
+  .bouton-compte.connecte { padding:1px; }
+  [data-genre=sf] .onglets a { letter-spacing:.01em; }
 }
