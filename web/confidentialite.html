@@ -8,7 +8,9 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="decors.css">
 </head>
-<body data-genre="generique">
+<body data-genre="thriller">
+  <script>/* décor choisi par l'utilisateur (decor.js), posé dès le premier affichage ; Thriller par défaut */
+    try { const d = localStorage.getItem("cineprog.decor"); if (["thriller", "sf", "western", "fantasy"].includes(d)) document.body.dataset.genre = d; } catch {}</script>
   <header class="entete">
     <a class="marque" aria-label="MatchCut, accueil" href="./"><svg class="logo" viewBox="0 0 64 64" width="32" height="32" aria-hidden="true"><path d="M29 10a22 22 0 0 0 0 44z" fill="currentColor"/><path fill="currentColor" fill-rule="evenodd" d="M35 10a22 22 0 0 1 0 44z M43.5 19.5a4.2 4.2 0 1 0 .01 0z M48 32a4.2 4.2 0 1 0 .01 0z M43.5 44.5a4.2 4.2 0 1 0 .01 0z"/><path class="coupe" d="M32 4v56" stroke-width="2.5" stroke-linecap="round"/></svg><span>Match<span class="cut">Cut</span></span></a>
   </header>
@@ -19,7 +21,7 @@
       Si tu te connectes avec Google, le site garde une copie de tes réglages, en Europe, jusqu'à ce que tu la supprimes.</p>
 
     <h2>Sans compte</h2>
-    <p>Tes salles, tes disponibilités, tes règles d'enchaînement, les séances épinglées et tes films déjà vus sont rangées uniquement dans ton navigateur
+    <p>Tes salles, tes disponibilités, tes règles d'enchaînement, les séances épinglées, tes films déjà vus et le décor choisi sont rangés uniquement dans ton navigateur
       (stockage local), sur ton appareil. Elles ne sont envoyées nulle part. Tu peux les effacer en vidant les données du site dans ton navigateur.</p>
     <p>Pour afficher les séances, ton navigateur lit la base de MatchCut, hébergée par Google (Firebase). Comme tout hébergeur,
       Google enregistre des journaux techniques (adresse IP, date, page demandée) pour faire fonctionner et protéger le service ;
@@ -54,5 +56,6 @@
 
     <p class="centre"><a class="bouton" href="./">Retour au site</a></p>
   </main>
+  <script type="module">import { installerChoixDecor } from "./decor.js"; installerChoixDecor();</script>
 </body>
 </html>

@@ -16,6 +16,7 @@ import {
   lireSalles, libelleArrondissement, raisonHorsCreneau,
 } from "./logique/programme.js";
 import { parRubrique, rubriqueFilm } from "./logique/rubriques.js";
+import { installerChoixDecor, appliquerDecor } from "./decor.js";
 
 const $ = (id) => document.getElementById(id);
 const echapper = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -81,6 +82,7 @@ function rechargerEtat() {
   etat.soirees = lireEpingles(memoire.lire("soirees"), auj);
   etat.vus = lireVus(memoire.lire("vus"));
   etat.trajets = null;
+  appliquerDecor(memoire.lire("decor"));
 }
 const enregistrerSalles = () => { memoire.ecrire("salles", JSON.stringify(etat.salles)); majCompteur(); };
 const majCompteur = () => {
@@ -93,8 +95,8 @@ const nomCinema = (id) => etat.parId.get(id)?.nom || id;
 const sallesTriees = () => [...etat.salles].sort((a, b) => nomCinema(a).localeCompare(nomCinema(b), "fr"));
 
 // ============================== navigation ==============================
-// Chaque page a son décor de cinéma (decors.css).
-const GENRES = { seances: "thriller", salles: "western", calendrier: "sf", dispos: "fantasy", compte: "generique" };
+// Décor du site choisi par l'utilisateur (decor.js), le même sur toutes les pages ; il suit le compte comme les autres réglages.
+installerChoixDecor({ lire: () => memoire.lire("decor"), ecrire: (v) => memoire.ecrire("decor", v) });
 function afficherOnglet() {
   let onglet = location.hash.slice(1);
   if (onglet === "enchainer") { history.replaceState(null, "", "#seances"); onglet = "seances"; }   // ancienne page, réunie à Séances
@@ -103,7 +105,6 @@ function afficherOnglet() {
   for (const o of onglets) $(`vue-${o}`).hidden = onglet !== o;
   if (onglet !== "seances") fermerPanneau();
   document.body.classList.toggle("large", onglet === "calendrier");
-  document.body.dataset.genre = GENRES[onglet];   // décor de cinéma de la page (decors.css)
   document.querySelectorAll("[data-onglet]").forEach(a => a.setAttribute("aria-current", a.dataset.onglet === onglet ? "page" : "false"));
   if (onglet === "salles") afficherSalles(); else if (onglet === "dispos") afficherDispos();
   else if (onglet === "calendrier") afficherCalendrier();
@@ -861,7 +862,7 @@ function afficherCompte() {
       <p>${echapper(u.nom || "")}${u.nom ? " · " : ""}<b>${echapper(u.email || "")}</b></p>
       <p class="aide petit" aria-live="polite">${echapper(compte.etat)}</p>
       <p class="aide petit">Sur ton autre appareil, ouvre cine-prog.web.app, va sur cette page et connecte-toi avec le même compte Google :
-        tes salles, tes dispos, tes règles d'enchaînement, tes films déjà vus et ton calendrier s'y retrouvent.</p>
+        tes salles, tes dispos, tes règles d'enchaînement, tes films déjà vus, ton calendrier et ton décor s'y retrouvent.</p>
       <div class="actions">
         <button type="button" class="secondaire" data-compte="exporter">Télécharger mes données</button>
         <button type="button" class="secondaire" data-compte="deconnecter">Me déconnecter</button>

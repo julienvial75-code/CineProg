@@ -1,6 +1,7 @@
-/* Décors de cinéma : chaque page prend l'ambiance d'un genre (attribut data-genre du body, posé par app.js selon l'onglet).
-   Séances = thriller, Mes salles = western, Calendrier = science-fiction, Mes dispos = fantasy,
-   Mes appareils et pages légales = générique de fin. La mise en page reste celle de style.css ; les cinémas restent en rouge.
+/* Décors de cinéma : l'utilisateur choisit un genre (Thriller par défaut, Science-fiction, Western ou Fantasy) et tout le site le prend
+   (attribut data-genre du body, posé par decor.js et le petit script en tête de chaque page). Chaque genre est d'abord décrit
+   sur la page qu'il habillait à l'origine, puis complété plus bas pour les autres pages.
+   La mise en page reste celle de style.css ; les cinémas restent en rouge.
    Polices hébergées sur le site (dossier polices/, licence SIL Open Font License), sans appel à un service extérieur. */
 @font-face { font-family: "Bebas Neue"; font-style: normal; font-weight: 400; font-display: swap; src: url("polices/BebasNeue-400.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "Oswald"; font-style: normal; font-weight: 500; font-display: swap; src: url("polices/Oswald-500.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
@@ -16,7 +17,7 @@
 @font-face { font-family: "EB Garamond"; font-style: normal; font-weight: 400; font-display: swap; src: url("polices/EBGaramond-400.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "EB Garamond"; font-style: italic; font-weight: 400; font-display: swap; src: url("polices/EBGaramond-400i.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
-/* ================= THRILLER (Séances) ================= */
+/* ================= THRILLER ================= */
 body[data-genre=thriller] {
   --fond:#0c0e13; --texte:#ece8e2; --discret:#959ba6; --carte:#151921; --bord:#2a303b;
   --accent:#ff3d3d; --accent-doux:rgba(255,61,61,.14); --sur-accent:#0c0e13; --nuit:#8ea6ff;
@@ -43,7 +44,7 @@ body[data-genre=thriller] {
 [data-genre=thriller] .affiche { border-radius:2px; filter:saturate(.75) contrast(1.05); }
 [data-genre=thriller] .bouton { border-radius:3px; text-transform:uppercase; letter-spacing:.05em; font-family:"Oswald",sans-serif; }
 
-/* ================= WESTERN (Mes salles) ================= */
+/* ================= WESTERN ================= */
 body[data-genre=western] {
   --fond:#f2e3c6; --texte:#3a2817; --discret:#7a5f42; --carte:#fbf1dc; --bord:#d6bd92;
   --accent:#a92f1c; --accent-doux:#f1d5bf; --sur-accent:#fff7ea; --nuit:#2f4a6b;
@@ -71,7 +72,7 @@ body[data-genre=western] {
 [data-genre=western] .barre-bas .secondaire { color:#d8c09a; border-color:#7a5f42; }
 [data-genre=western] .bouton { border-radius:3px; font-family:"Bitter",serif; }
 
-/* ================= SCIENCE-FICTION (Calendrier) ================= */
+/* ================= SCIENCE-FICTION ================= */
 body[data-genre=sf] {
   --fond:#060a15; --texte:#dce8ff; --discret:#7f95b8; --carte:rgba(13,22,42,.88); --bord:#1d3557;
   --accent:#ff5468; --accent-doux:rgba(255,84,104,.14); --sur-accent:#060a15; --nuit:#9fb4ff; --cyan:#3fe0ff;
@@ -100,7 +101,7 @@ body[data-genre=sf] {
 [data-genre=sf] .bouton, [data-genre=sf] .secondaire { border-radius:2px; font-family:"Orbitron",sans-serif; font-size:.78rem; letter-spacing:.08em; text-transform:uppercase; }
 [data-genre=sf] .secondaire { color:#3fe0ff; border-color:#3fe0ff88; }
 
-/* ================= FANTASY (Mes dispos) ================= */
+/* ================= FANTASY ================= */
 body[data-genre=fantasy] {
   --fond:#eee2c3; --texte:#2d2115; --discret:#6e583b; --carte:#f8efd8; --bord:#cbb282;
   --accent:#7d1f2c; --accent-doux:#ecd2cc; --sur-accent:#fbf3e0; --nuit:#3c3a78; --or:#a98326;
@@ -140,11 +141,11 @@ body[data-genre=fantasy] {
 }
 
 /* --- couleurs d'alerte lisibles sur les décors sombres, contrôles natifs accordés au décor --- */
-body[data-genre=thriller], body[data-genre=sf], body[data-genre=generique] { color-scheme: dark; }
+body[data-genre=thriller], body[data-genre=sf] { color-scheme: dark; }
 body[data-genre=western], body[data-genre=fantasy] { color-scheme: light; }
-:is([data-genre=thriller],[data-genre=sf],[data-genre=generique]) :is(.horaire .raison, .alerte.douce) { color:#f0a54a; }
-:is([data-genre=thriller],[data-genre=sf],[data-genre=generique]) .seance-cal.serre { border-left-color:#f0a54a; }
-:is([data-genre=thriller],[data-genre=sf],[data-genre=generique]) .etat-form.ok { color:#81c784; }
+:is([data-genre=thriller],[data-genre=sf]) :is(.horaire .raison, .alerte.douce) { color:#f0a54a; }
+:is([data-genre=thriller],[data-genre=sf]) .seance-cal.serre { border-left-color:#f0a54a; }
+:is([data-genre=thriller],[data-genre=sf]) .etat-form.ok { color:#81c784; }
 :is([data-genre=western],[data-genre=fantasy]) :is(.horaire .raison, .alerte.douce) { color:#9a5800; }
 :is([data-genre=western],[data-genre=fantasy]) .seance-cal.serre { border-left-color:#9a5800; }
 :is([data-genre=western],[data-genre=fantasy]) .etat-form.ok { color:#2e7d32; }
@@ -152,48 +153,11 @@ body[data-genre=western], body[data-genre=fantasy] { color-scheme: light; }
 @media (max-width: 480px) { [data-genre=western] .salle:has(input:checked) > span { padding-right:0; } [data-genre=western] .salle:has(input:checked) small { padding-right:0; } [data-genre=western] .salle:has(input:checked) b { display:block; padding-right:76px; } }
 @media (prefers-reduced-motion: no-preference) { body[data-genre] { transition: background-color .25s; } }
 
-/* ================= GÉNÉRIQUE DE FIN (Mes appareils, mentions légales, confidentialité) ================= */
-body[data-genre=generique] {
-  --fond:#000; --texte:#f1ede6; --discret:#9c968d; --carte:#0b0b0b; --bord:#2a2826;
-  --accent:#e8564b; --accent-doux:rgba(232,86,75,.14); --sur-accent:#000; --nuit:#b7b3f0;
-  background:#000;
-}
-[data-genre=generique] .entete { background:#000; border-bottom-color:#1d1c1a; }
-[data-genre=generique] .onglets a, [data-genre=generique] .marque span { font-family:"EB Garamond",Georgia,serif; font-weight:400; letter-spacing:.08em; text-transform:uppercase; font-size:.9rem; }
-[data-genre=generique] .onglets a[aria-current=page] { background:transparent; }
-[data-genre=generique] main { text-align:center; max-width:640px; }
-[data-genre=generique] h1 { font-family:"EB Garamond",Georgia,serif; font-weight:400; text-transform:uppercase; letter-spacing:.32em; font-size:1.7rem; margin:40px 0 8px; text-indent:.32em; }
-[data-genre=generique] h1::after { content:""; display:block; width:48px; height:1px; background:var(--discret); margin:18px auto 0; }
-[data-genre=generique] h2 { font-family:"EB Garamond",Georgia,serif; font-weight:400; font-variant:small-caps; text-transform:lowercase; letter-spacing:.2em; font-size:1.2rem; color:var(--discret); margin:44px 0 10px; }
-[data-genre=generique] p, [data-genre=generique] li { font-family:"EB Garamond",Georgia,serif; font-size:1.12rem; line-height:1.6; }
-[data-genre=generique] p b, [data-genre=generique] li b { font-weight:400; text-transform:uppercase; letter-spacing:.12em; font-size:1rem; }
-[data-genre=generique] .legal ul { list-style:none; padding:0; }
-[data-genre=generique] .legal li + li { margin-top:8px; }
-[data-genre=generique] .legal .maj { color:var(--discret); font-style:italic; }
-[data-genre=generique] .aide { color:#c9c3ba; }
-[data-genre=generique] .carte { background:transparent; border:0; border-top:1px solid var(--bord); border-radius:0; padding:8px 0 24px; }
-[data-genre=generique] .carte h2 { margin-top:24px; letter-spacing:.12em; }
-[data-genre=generique] .actions { justify-content:center; }
-[data-genre=generique] .bouton, [data-genre=generique] .secondaire { border-radius:0; font-family:"EB Garamond",Georgia,serif; font-weight:400; text-transform:uppercase; letter-spacing:.14em; font-size:.92rem; }
-[data-genre=generique] .bouton { background:var(--texte); color:#000; border-color:var(--texte); }
-[data-genre=generique] .secondaire { color:var(--texte); border-color:#4a4743; }
-[data-genre=generique] .secondaire.danger { color:var(--accent); border-color:var(--accent); }
-[data-genre=generique] main > section:not([hidden])::after, [data-genre=generique] main.legal::after {
-  content:"Fin"; display:block; margin:56px 0 8px; font-family:"EB Garamond",Georgia,serif; font-style:italic; font-size:2.2rem; letter-spacing:.06em; color:var(--texte);
-}
-[data-genre=generique] .pied { font-family:"EB Garamond",Georgia,serif; font-size:.95rem; }
-@media (max-width: 480px) {
-  [data-genre=generique] .onglets a { letter-spacing:.02em; font-size:.85rem; padding:7px 6px; }
-  [data-genre=generique] h1 { letter-spacing:.18em; text-indent:.18em; font-size:1.45rem; }
-  [data-genre=generique] h2 { letter-spacing:.12em; }
-}
-
 /* Accent du logo MatchCut dans l'en-tête de chaque décor (l'en-tête est sombre partout). */
 [data-genre=thriller] .marque { --marque-accent:#ff3d3d; }
 [data-genre=western] .marque { --marque-accent:#e0663f; }
 [data-genre=sf] .marque { --marque-accent:#3fe0ff; }
 [data-genre=fantasy] .marque { --marque-accent:#e7c766; }
-[data-genre=generique] .marque { --marque-accent:#e8564b; }
 
 /* Séances : panneau « Ma journée » en thriller */
 [data-genre=thriller] .panneau { border-radius: 4px; border-top: 2px solid #ff3d3d; background: #0c0e13; }
@@ -204,3 +168,193 @@ body[data-genre=generique] {
 [data-genre=thriller] .candidat { border-radius: 4px; }
 [data-genre=thriller] .candidat b { font-family: "Share Tech Mono", ui-monospace, monospace; font-size: 1.05rem; }
 [data-genre=thriller] .fermer { border-radius: 4px; }
+
+/* =====================================================================================================
+   Chaque décor habille tout le site : ci-dessous, ce que chaque genre ajoute aux pages qu'il n'avait pas
+   avant le choix du décor (Séances, Mes salles, Calendrier, Mes dispos, Mes appareils, pages légales).
+   ===================================================================================================== */
+
+/* ---------- THRILLER sur les autres pages ---------- */
+[data-genre=thriller] .groupe legend { font-family:"Oswald",sans-serif; font-weight:500; text-transform:uppercase; letter-spacing:.08em; color:#ff3d3d; text-shadow:0 0 10px #ff3d3d55; width:100%; border-bottom:1px solid #ff3d3d44; margin-bottom:6px; }
+[data-genre=thriller] .salle { border-radius:4px; background:#10131a; }
+[data-genre=thriller] .salle b { font-family:"Oswald",sans-serif; font-weight:500; font-size:1.05rem; letter-spacing:.01em; }
+[data-genre=thriller] .salle:has(input:checked) { background:rgba(255,61,61,.10); box-shadow:0 0 12px #ff3d3d44; }
+[data-genre=thriller] input[type=search], [data-genre=thriller] input[type=text], [data-genre=thriller] .trajets { border-radius:3px; background:#10131a; }
+[data-genre=thriller] .barre-bas { background:rgba(12,14,19,.95); border-top:1px solid #ff3d3d66; box-shadow:0 -6px 20px rgba(0,0,0,.5); }
+[data-genre=thriller] .jour-cal { border-radius:4px; border-top:2px solid #ff3d3d; }
+[data-genre=thriller] .jour-cal h3 { font-family:"Oswald",sans-serif; font-weight:500; text-transform:uppercase; letter-spacing:.06em; font-size:.9rem; }
+[data-genre=thriller] .jour-cal.auj { box-shadow:0 0 16px #ff3d3d44; }
+[data-genre=thriller] .seance-cal { border-radius:2px; background:#0c0e13; }
+[data-genre=thriller] .seance-cal .heure { font-family:"Share Tech Mono",ui-monospace,monospace; font-size:1rem; font-weight:400; }
+[data-genre=thriller] .seance-cal .lieu-cal { color:#ff3d3d; }
+[data-genre=thriller] .ligne-dispo .jour { font-family:"Oswald",sans-serif; font-weight:500; text-transform:uppercase; letter-spacing:.05em; }
+[data-genre=thriller] .ligne-dispo input[type=time], [data-genre=thriller] .form-empechement input, [data-genre=thriller] .form-empechement select { font-family:"Share Tech Mono",ui-monospace,monospace; border-radius:3px; }
+[data-genre=thriller] .empechement { border-radius:3px; border-left:3px solid #ff3d3d; }
+[data-genre=thriller] .segment { border-radius:3px; }
+[data-genre=thriller] .segment button { font-family:"Oswald",sans-serif; text-transform:uppercase; letter-spacing:.05em; }
+[data-genre=thriller] .secondaire { border-radius:3px; text-transform:uppercase; letter-spacing:.05em; font-family:"Oswald",sans-serif; }
+[data-genre=thriller] .legal h2 { color:#ff3d3d; text-shadow:0 0 12px #ff3d3d55; }
+
+/* ---------- WESTERN sur les autres pages ---------- */
+[data-genre=western] .titre-page { justify-content:center; }
+[data-genre=western] .titre-page h1 { margin-top:6px; }
+[data-genre=western] .segment { border-radius:3px; border-color:#c9a978; }
+[data-genre=western] .segment button { font-family:"Bitter",serif; background:#fbf1dc; }
+[data-genre=western] .segment button[aria-pressed=true] { background:#a92f1c; color:#fff7ea; }
+[data-genre=western] .jours button { border-radius:3px; font-family:"Bitter",serif; background:#fbf1dc; border-color:#c9a978; }
+[data-genre=western] .jours button[aria-selected=true] { background:#3a2817; border-color:#3a2817; color:#f6e7c9; box-shadow: inset 0 -3px #a92f1c; }
+[data-genre=western] .raccourcis-rubriques button { border-radius:3px; font-family:"Bitter",serif; }
+[data-genre=western] .etiquette-rubrique { border-radius:2px; font-family:"Bitter",serif; }
+[data-genre=western] .cinema h2 { font-family:"Rye",serif; font-weight:400; color:#a92f1c; border-bottom:3px double #a92f1c; background:var(--fond); }
+[data-genre=western] .lieu, [data-genre=western] .etapes .etape .cine, [data-genre=western] .salle-ench { font-family:"Bitter",serif; }
+[data-genre=western] .corps h3 { font-family:"Bitter",serif; font-weight:700; font-size:1.1rem; }
+[data-genre=western] .horaire { font-family:"Bitter",serif; border-radius:3px; background:#fbf1dc; border-color:#c9a978; }
+[data-genre=western] .horaire:hover { border-color:#a92f1c; }
+[data-genre=western] .affiche { border-radius:2px; filter:sepia(.25); box-shadow:0 0 0 3px #fbf1dc, 0 0 0 4px #c9a978; }
+[data-genre=western] .carte, [data-genre=western] .journee, [data-genre=western] .jour-cal { border-radius:3px; border-color:#c9a978; box-shadow: inset 0 0 0 3px var(--carte), inset 0 0 0 4px #d6bd92; }
+[data-genre=western] .carte h2, [data-genre=western] .legal h2 { font-family:"Rye",serif; font-weight:400; color:#a92f1c; letter-spacing:.02em; }
+[data-genre=western] .panneau { border-radius:3px; background:var(--fond); }
+[data-genre=western] .panneau-tete, [data-genre=western] .panneau-pied { background:#3a2817; color:#f6e7c9; border-color:#a92f1c; }
+[data-genre=western] .panneau-tete { border-bottom:4px double #a92f1c; }
+[data-genre=western] .panneau-tete h2 { font-family:"Rye",serif; font-weight:400; }
+[data-genre=western] .panneau-tete .sur-titre { color:#d8c09a; }
+[data-genre=western] .panneau-pied { border-top:4px double #a92f1c; }
+[data-genre=western] .panneau-pied .secondaire, [data-genre=western] .panneau-tete .fermer { color:#f6e7c9; border-color:#7a5f42; background:transparent; }
+[data-genre=western] .bloc-journee { border-radius:3px; border-color:#a92f1c; background:#fbf1dc; }
+[data-genre=western] .bloc-suite h3 { font-family:"Rye",serif; font-weight:400; }
+[data-genre=western] .candidat { border-radius:3px; background:#fbf1dc; }
+[data-genre=western] .candidat b { font-family:"Bitter",serif; }
+[data-genre=western] .barre-journee button { border-radius:3px; background:#3a2817; color:#f6e7c9; border:2px solid #a92f1c; font-family:"Bitter",serif; }
+[data-genre=western] .jour-cal h3 { font-family:"Rye",serif; font-weight:400; font-size:1rem; }
+[data-genre=western] .seance-cal { background:#f6e7c9; border-radius:2px; }
+[data-genre=western] .seance-cal .heure { font-family:"Bitter",serif; }
+[data-genre=western] .seance-cal .lieu-cal { color:#a92f1c; }
+[data-genre=western] .ligne-dispo { border-top:1px dashed #c9a978; }
+[data-genre=western] .ligne-dispo .jour { font-family:"Bitter",serif; }
+[data-genre=western] .empechement { border-radius:3px; background:#f6e7c9; }
+[data-genre=western] input, [data-genre=western] select { border-radius:3px; }
+[data-genre=western] .secondaire { border-radius:3px; font-family:"Bitter",serif; }
+
+/* ---------- SCIENCE-FICTION sur les autres pages ---------- */
+[data-genre=sf] .segment { border-radius:2px; border-color:#3fe0ff55; }
+[data-genre=sf] .segment button { font-family:"Orbitron",sans-serif; font-size:.72rem; letter-spacing:.08em; text-transform:uppercase; background:transparent; }
+[data-genre=sf] .segment button[aria-pressed=true] { background:rgba(63,224,255,.12); color:#3fe0ff; }
+[data-genre=sf] .jours button { border-radius:2px; font-family:"Orbitron",sans-serif; font-size:.72rem; letter-spacing:.06em; text-transform:uppercase; background:rgba(13,22,42,.6); border-color:#1d3557; }
+[data-genre=sf] .jours button[aria-selected=true] { background:transparent; color:#3fe0ff; border-color:#3fe0ff; box-shadow:0 0 12px #3fe0ff55, inset 0 0 10px #3fe0ff33; }
+[data-genre=sf] .raccourcis-rubriques button { border-radius:2px; font-family:"Orbitron",sans-serif; font-size:.7rem; letter-spacing:.06em; text-transform:uppercase; background:transparent; }
+[data-genre=sf] .etiquette-rubrique { border-radius:1px; font-family:"Orbitron",sans-serif; font-size:.62rem; letter-spacing:.08em; text-transform:uppercase; }
+[data-genre=sf] .titre-page h1 { font-size:1.25rem; }
+[data-genre=sf] .cinema h2 { font-family:"Orbitron",sans-serif; font-weight:600; letter-spacing:.08em; text-transform:uppercase; font-size:.95rem; color:#ff5468; border-bottom:1px solid #ff546866; background:#060a15; text-shadow:0 0 12px #ff546855; }
+[data-genre=sf] .lieu, [data-genre=sf] .etapes .etape .cine, [data-genre=sf] .salle-ench { color:#ff5468; letter-spacing:.02em; }
+[data-genre=sf] .corps h3 { letter-spacing:.02em; }
+[data-genre=sf] .horaire { font-family:"Share Tech Mono",ui-monospace,monospace; font-size:1.02rem; border-radius:2px; background:rgba(6,10,21,.8); border-color:#3fe0ff44; }
+[data-genre=sf] .horaire b { color:#3fe0ff; font-weight:400; }
+[data-genre=sf] .horaire:hover { border-color:#3fe0ff; box-shadow:0 0 10px #3fe0ff55; }
+[data-genre=sf] .horaire.epinglee { box-shadow:0 0 12px #ff546866; }
+[data-genre=sf] .horaire.epinglee b { color:#ff5468; }
+[data-genre=sf] .affiche { border-radius:1px; box-shadow:0 0 0 1px #3fe0ff55; }
+[data-genre=sf] .carte, [data-genre=sf] .journee, [data-genre=sf] .salle { border-radius:2px; backdrop-filter: blur(2px);
+  background: linear-gradient(#3fe0ff,#3fe0ff) top left/10px 1px no-repeat, linear-gradient(#3fe0ff,#3fe0ff) top left/1px 10px no-repeat,
+              linear-gradient(#3fe0ff,#3fe0ff) bottom right/10px 1px no-repeat, linear-gradient(#3fe0ff,#3fe0ff) bottom right/1px 10px no-repeat, rgba(13,22,42,.88); }
+[data-genre=sf] .salle:has(input:checked) { border-color:#3fe0ff; box-shadow:0 0 14px #3fe0ff33; background-color:rgba(63,224,255,.08); }
+[data-genre=sf] .salle b { letter-spacing:.02em; }
+[data-genre=sf] .groupe legend { font-family:"Orbitron",sans-serif; font-weight:600; letter-spacing:.1em; text-transform:uppercase; font-size:.8rem; color:#3fe0ff; width:100%; display:flex; align-items:center; gap:10px; }
+[data-genre=sf] .groupe legend::after { content:""; flex:1; border-top:1px solid #3fe0ff44; }
+[data-genre=sf] input[type=search], [data-genre=sf] input[type=text], [data-genre=sf] input[type=time], [data-genre=sf] input[type=date], [data-genre=sf] select, [data-genre=sf] .trajets { border-radius:2px; background:rgba(6,10,21,.8); }
+[data-genre=sf] .barre-bas { background:rgba(6,10,21,.94); border-top:1px solid #3fe0ff66; box-shadow:0 -1px 18px #3fe0ff22; }
+[data-genre=sf] .panneau { border-radius:2px; background:#060a15; border:1px solid #3fe0ff55; box-shadow:0 0 30px #3fe0ff22; }
+[data-genre=sf] .panneau-tete, [data-genre=sf] .panneau-pied { background:rgba(13,22,42,.95); border-color:#3fe0ff44; }
+[data-genre=sf] .panneau-tete h2 { color:#3fe0ff; }
+[data-genre=sf] .sur-titre { font-family:"Orbitron",sans-serif; font-size:.7rem; letter-spacing:.1em; text-transform:uppercase; }
+[data-genre=sf] .bloc-journee { border-radius:2px; border-color:#3fe0ff; background:rgba(13,22,42,.9); box-shadow:0 0 18px #3fe0ff33; }
+[data-genre=sf] .bloc-suite h3 { font-family:"Orbitron",sans-serif; font-weight:600; letter-spacing:.08em; text-transform:uppercase; font-size:.85rem; color:#9fd8ff; }
+[data-genre=sf] .candidat { border-radius:2px; background:rgba(6,10,21,.7); }
+[data-genre=sf] .candidat b { font-family:"Share Tech Mono",ui-monospace,monospace; color:#3fe0ff; font-weight:400; font-size:1.05rem; }
+[data-genre=sf] .barre-journee button { border-radius:2px; background:#060a15; color:#3fe0ff; border:1px solid #3fe0ff; box-shadow:0 0 18px #3fe0ff55; font-family:"Orbitron",sans-serif; font-size:.78rem; letter-spacing:.06em; }
+[data-genre=sf] .fermer { border-radius:2px; }
+[data-genre=sf] .ligne-dispo { border-top-color:#1d3557; }
+[data-genre=sf] .ligne-dispo .jour { font-family:"Orbitron",sans-serif; font-weight:600; font-size:.78rem; letter-spacing:.08em; text-transform:uppercase; }
+[data-genre=sf] .ligne-dispo input[type=time], [data-genre=sf] .form-empechement input { font-family:"Share Tech Mono",ui-monospace,monospace; }
+[data-genre=sf] .empechement { border-radius:2px; background:rgba(6,10,21,.7); border-left:2px solid #ff5468; }
+[data-genre=sf] .legal h2, [data-genre=sf] .carte h2 { color:#3fe0ff; }
+
+/* ---------- FANTASY sur les autres pages ---------- */
+[data-genre=fantasy] .titre-page { justify-content:center; flex-direction:column; }
+[data-genre=fantasy] .titre-page h1 { margin-top:10px; }
+[data-genre=fantasy] .segment { border-radius:2px; border-color:#a98326; }
+[data-genre=fantasy] .segment button { font-family:"Cinzel",serif; background:#f8efd8; }
+[data-genre=fantasy] .segment button[aria-pressed=true] { background:#7d1f2c; color:#fbf3e0; }
+[data-genre=fantasy] .jours button { border-radius:2px; font-family:"Cinzel",serif; background:#f8efd8; border-color:#cbb282; }
+[data-genre=fantasy] .jours button[aria-selected=true] { background:#7d1f2c; border-color:#a98326; color:#fbf3e0; box-shadow:0 0 0 2px #f8efd8, 0 0 0 3px #a98326; }
+[data-genre=fantasy] .raccourcis-rubriques button { border-radius:2px; font-family:"Cinzel",serif; }
+[data-genre=fantasy] .etiquette-rubrique { border-radius:2px; font-family:"Cinzel",serif; font-weight:600; }
+[data-genre=fantasy] .cinema h2 { color:#7d1f2c; background:var(--fond); border-bottom:1px solid #a98326; }
+[data-genre=fantasy] .corps h3 { font-family:"Cinzel",serif; font-weight:700; font-size:1.08rem; }
+[data-genre=fantasy] .corps p, [data-genre=fantasy] .aide-liste { font-family:"EB Garamond",serif; font-size:1.04rem; }
+[data-genre=fantasy] .lieu, [data-genre=fantasy] .etapes .etape .cine, [data-genre=fantasy] .salle-ench { font-family:"Cinzel",serif; font-weight:600; }
+[data-genre=fantasy] .horaire { border-radius:2px; background:#f8efd8; border-color:#cbb282; font-family:"EB Garamond",serif; font-size:1.06rem; }
+[data-genre=fantasy] .horaire:hover { border-color:#a98326; }
+[data-genre=fantasy] .affiche { border-radius:2px; box-shadow:0 0 0 2px #f8efd8, 0 0 0 3px #a98326; }
+[data-genre=fantasy] .journee { border:1px solid #a98326; border-radius:2px; box-shadow: inset 0 0 0 4px #f8efd8, inset 0 0 0 5px #cbb282; }
+[data-genre=fantasy] .panneau { border-radius:2px; background:var(--fond); border:1px solid #a98326; }
+[data-genre=fantasy] .panneau-tete, [data-genre=fantasy] .panneau-pied { background:#2a2a4a; color:#f3e6c4; border-color:#a98326; }
+[data-genre=fantasy] .panneau-tete h2 { font-family:"Cinzel",serif; color:#e7c766; }
+[data-genre=fantasy] .panneau-tete h2::before { color:#a98326; }
+[data-genre=fantasy] .panneau-tete .sur-titre { color:#c9c2e6; font-family:"Cinzel",serif; }
+[data-genre=fantasy] .panneau-pied .secondaire, [data-genre=fantasy] .panneau-tete .fermer { color:#f3e6c4; border-color:#6b678f; background:transparent; }
+[data-genre=fantasy] .bloc-journee { border-radius:2px; border-color:#7d1f2c; background:#f8efd8; box-shadow: inset 0 0 0 3px #f8efd8, inset 0 0 0 4px #cbb282; }
+[data-genre=fantasy] .bloc-suite h3 { font-family:"Cinzel",serif; font-weight:700; color:#7d1f2c; }
+[data-genre=fantasy] .candidat { border-radius:2px; background:#f8efd8; }
+[data-genre=fantasy] .candidat b { font-family:"EB Garamond",serif; font-size:1.1rem; }
+[data-genre=fantasy] .barre-journee button { border-radius:2px; background:#2a2a4a; color:#f3e6c4; border:1px solid #a98326; font-family:"Cinzel",serif; }
+[data-genre=fantasy] .groupe legend { font-family:"Cinzel",serif; font-weight:700; color:#7d1f2c; font-size:1.05rem; width:100%; display:flex; align-items:center; gap:10px; }
+[data-genre=fantasy] .groupe legend::before { content:"❧"; color:#a98326; }
+[data-genre=fantasy] .groupe legend::after { content:""; flex:1; border-top:1px solid #a9832666; }
+[data-genre=fantasy] .salle { border-radius:2px; background:#f8efd8; border-color:#cbb282; }
+[data-genre=fantasy] .salle b { font-family:"Cinzel",serif; font-weight:700; }
+[data-genre=fantasy] .salle small { font-family:"EB Garamond",serif; font-size:.95rem; }
+[data-genre=fantasy] .salle:has(input:checked) { background:#ecd2cc; border-color:#7d1f2c; box-shadow: inset 0 0 0 3px #ecd2cc, inset 0 0 0 4px #a98326; }
+[data-genre=fantasy] input[type=search], [data-genre=fantasy] .trajets { background:#f8efd8; }
+[data-genre=fantasy] .barre-bas { background:#2a2a4a; color:#f3e6c4; border-top:2px solid #a98326; }
+[data-genre=fantasy] .barre-bas .secondaire { color:#f3e6c4; border-color:#6b678f; }
+[data-genre=fantasy] .jour-cal { border-radius:2px; border-color:#cbb282; box-shadow: inset 0 0 0 3px var(--carte), inset 0 0 0 4px #e0cfa6; }
+[data-genre=fantasy] .jour-cal.auj { border-color:#7d1f2c; }
+[data-genre=fantasy] .jour-cal h3 { font-family:"Cinzel",serif; font-weight:700; }
+[data-genre=fantasy] .seance-cal { background:#f3e7c9; border-radius:2px; }
+[data-genre=fantasy] .seance-cal .heure { font-family:"EB Garamond",serif; font-size:1.02rem; }
+[data-genre=fantasy] .seance-cal .titre { font-family:"Cinzel",serif; }
+[data-genre=fantasy] .seance-cal .lieu-cal { color:#7d1f2c; }
+[data-genre=fantasy] .legal p, [data-genre=fantasy] .legal li { font-family:"EB Garamond",serif; font-size:1.08rem; }
+
+/* En-tête du téléphone : les quatre onglets et le bouton « Décor » tiennent sur une ligne dans chaque décor */
+[data-genre=fantasy] .bouton-decor { color:#f3e6c4; border-color:#a98326; }
+[data-genre=western] .bouton-decor { color:#f6e7c9; border-color:#7a5f42; }
+@media (max-width: 480px) {
+  body[data-genre] .entete .onglets a { padding:7px 5px; }
+  [data-genre=thriller] .onglets a { font-size:.8rem; letter-spacing:.01em; }
+  [data-genre=sf] .onglets a { font-size:.58rem; letter-spacing:.02em; }
+  [data-genre=western] .onglets a { font-size:.86rem; }
+  [data-genre=fantasy] .onglets a { font-size:.8rem; }
+}
+@media (max-width: 400px) {
+  body[data-genre] .entete { gap:4px; padding-left:8px; padding-right:8px; }
+  .entete .marque .logo { width:26px; height:26px; }
+  .bouton-decor { padding:4px; }
+  [data-genre=fantasy] .onglets a { font-size:.77rem; }
+}
+@media (max-width: 480px) {
+  [data-genre=western] .titre-page h1 { font-size:1.55rem; }
+  [data-genre=fantasy] .titre-page h1 { font-size:1.5rem; }
+}
+
+/* Fantasy : la lettrine reste dans son paragraphe, même court ; les titres longs passent à la ligne proprement */
+[data-genre=fantasy] main > section > .aide:first-of-type { display:flow-root; }
+[data-genre=fantasy] h2 { flex-wrap:wrap; row-gap:0; }
+/* Pied du panneau « Ma journée » : les deux boutons tiennent sur un téléphone dans les décors aux lettres larges */
+@media (max-width: 640px) {
+  [data-genre=fantasy] .panneau-pied .bouton, [data-genre=fantasy] .panneau-pied .secondaire { font-size:.78rem; padding-left:10px; padding-right:10px; }
+  [data-genre=sf] .panneau-pied .bouton, [data-genre=sf] .panneau-pied .secondaire { font-size:.64rem; letter-spacing:.04em; padding-left:10px; padding-right:10px; }
+}
+@media (max-width: 640px) {
+  :is([data-genre=sf],[data-genre=fantasy]) .panneau-pied > button { flex:1 1 0; min-width:0; white-space:normal; text-align:center; line-height:1.25; margin-left:0; }
+}
