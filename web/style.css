@@ -5,6 +5,9 @@
   --carte: #ffffff;
   --bord: #e7e0d6;
   --accent: #b3261e;
+  --accent-doux: #f6e3e1;
+  --sur-accent: #ffffff;
+  --nuit: #3d3a6b;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -14,22 +17,118 @@
     --carte: #211e1b;
     --bord: #34302b;
     --accent: #ef6b5f;
+    --accent-doux: #3a2422;
+    --sur-accent: #1d1b19;
+    --nuit: #b7b3f0;
   }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
   background: var(--fond);
   color: var(--texte);
-  font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-main { max-width: 620px; margin: 0 auto; padding: 48px 16px 64px; }
-header { text-align: center; margin-bottom: 32px; }
-h1 { font-size: 2.2rem; margin: 12px 0 4px; letter-spacing: -0.02em; }
-h2 { font-size: 1.15rem; margin: 0 0 12px; }
-.accroche { color: var(--discret); margin: 0; }
+a { color: inherit; }
+main { max-width: 760px; margin: 0 auto; padding: 16px 16px 96px; }
+h1 { font-size: 1.6rem; margin: 8px 0 4px; letter-spacing: -0.01em; }
+h2 { font-size: 1.15rem; margin: 0 0 10px; }
+h3 { font-size: 1.02rem; margin: 0; line-height: 1.3; }
+input[type=search] {
+  font: inherit; color: inherit; background: var(--carte); border: 1px solid var(--bord); border-radius: 10px;
+  padding: 9px 12px; min-width: 0; flex: 1 1 220px;
+}
+input[type=search]:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button { font: inherit; cursor: pointer; }
+
+/* --- en-tête et onglets --- */
+.entete {
+  position: sticky; top: 0; z-index: 5; background: var(--fond); border-bottom: 1px solid var(--bord);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px;
+}
+.marque { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1.1rem; text-decoration: none; }
+.onglets { display: flex; gap: 4px; }
+.onglets a { text-decoration: none; padding: 7px 12px; border-radius: 999px; color: var(--discret); font-weight: 600; white-space: nowrap; }
+.onglets a[aria-current=page] { background: var(--accent-doux); color: var(--accent); }
+.compteur:not(:empty) { display: inline-block; min-width: 1.4em; padding: 0 5px; margin-left: 2px; border-radius: 999px; background: var(--accent); color: var(--sur-accent); font-size: 0.78rem; text-align: center; }
+
+/* --- jours --- */
+.jours { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 10px; scrollbar-width: thin; }
+.jours button {
+  flex: 0 0 auto; border: 1px solid var(--bord); background: var(--carte); color: var(--texte);
+  border-radius: 999px; padding: 6px 14px; font-weight: 600;
+}
+.jours button[aria-selected=true] { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); }
+
+/* --- barre d'outils --- */
+.outils { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0 10px; }
+.bascule { display: inline-flex; align-items: center; gap: 6px; color: var(--discret); white-space: nowrap; cursor: pointer; }
+.bascule input { accent-color: var(--accent); width: 18px; height: 18px; }
+.segment { display: inline-flex; border: 1px solid var(--bord); border-radius: 10px; overflow: hidden; }
+.segment button { border: 0; background: var(--carte); color: var(--discret); padding: 7px 12px; font-weight: 600; }
+.segment button[aria-pressed=true] { background: var(--accent-doux); color: var(--accent); }
+.resume { color: var(--discret); font-size: 0.92rem; margin: 0 0 12px; min-height: 1.4em; }
+
+/* --- films et horaires --- */
+.film { display: flex; gap: 14px; padding: 14px 0; border-top: 1px solid var(--bord); }
+.film.compact { padding: 10px 0; }
+.affiche { flex: 0 0 60px; width: 60px; height: 80px; border-radius: 6px; object-fit: cover; background: var(--bord); }
+.corps { flex: 1; min-width: 0; }
+.corps h3 a { text-decoration: none; }
+.corps h3 a:hover { text-decoration: underline; }
+.original { color: var(--discret); font-weight: 400; }
+.meta { color: var(--discret); font-size: 0.88rem; margin: 2px 0 6px; }
+.ligne { margin-top: 6px; }
+.lieu { display: block; font-size: 0.86rem; font-weight: 600; color: var(--discret); margin-bottom: 3px; }
+.horaires { display: flex; flex-wrap: wrap; gap: 6px; }
+.horaire {
+  display: inline-flex; align-items: baseline; gap: 5px; padding: 4px 9px; border-radius: 8px;
+  border: 1px solid var(--bord); background: var(--carte); text-decoration: none; font-variant-numeric: tabular-nums;
+}
+a.horaire:hover { border-color: var(--accent); }
+.horaire i { font-style: normal; font-size: 0.74rem; font-weight: 600; color: var(--discret); }
+.horaire i.ap { color: var(--accent); }
+.horaire.nuit b { color: var(--nuit); }
+.cinema { margin-bottom: 28px; }
+.cinema h2 { position: sticky; top: 49px; background: var(--fond); padding: 8px 0; margin: 0; z-index: 1; }
+.cinema h2 small { color: var(--discret); font-weight: 400; font-size: 0.85rem; }
+
+/* --- choix des salles --- */
+.aide { color: var(--discret); margin: 0 0 12px; }
+.groupe { border: 0; margin: 0 0 14px; padding: 0; }
+.groupe legend { font-weight: 700; color: var(--accent); padding: 6px 0; font-size: 0.95rem; }
+.salle {
+  display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; margin: 0 0 6px; cursor: pointer;
+  background: var(--carte); border: 1px solid var(--bord); border-radius: 10px;
+}
+.salle:has(input:checked) { border-color: var(--accent); background: var(--accent-doux); }
+.salle input { accent-color: var(--accent); width: 20px; height: 20px; margin: 2px 0 0; flex: 0 0 auto; }
+.salle small { display: block; color: var(--discret); font-size: 0.84rem; }
+.salle.inactive b { color: var(--discret); }
+.barre-bas {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--carte); border-top: 1px solid var(--bord);
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 16px;
+}
+.barre-bas span { font-weight: 600; margin-right: auto; }
+@media (min-width: 760px) { .barre-bas span { margin-right: 0; } }
+
+/* --- boutons, messages --- */
+.bouton, .secondaire {
+  display: inline-block; text-decoration: none; font-weight: 600; border-radius: 10px; padding: 9px 16px;
+}
+.bouton { background: var(--accent); color: var(--sur-accent); border: 1px solid var(--accent); }
+.secondaire { background: transparent; color: var(--discret); border: 1px solid var(--bord); }
 .carte { background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; padding: 20px 22px; }
-.carte ol { margin: 0; padding-left: 1.3em; }
-.carte li { margin: 8px 0; }
-.carte li::marker { color: var(--accent); font-weight: 600; }
+.invitation { text-align: center; margin-top: 24px; }
+.invitation p { color: var(--discret); }
+.vide { color: var(--discret); text-align: center; padding: 28px 8px; }
+.vide.petit { text-align: left; padding: 8px 0; }
 .discret { color: var(--discret); text-align: center; font-size: 0.92rem; margin: 20px 0 0; }
+.discret:empty { display: none; }
+.pied { max-width: 760px; margin: 0 auto; padding: 0 16px 80px; color: var(--discret); font-size: 0.82rem; text-align: center; }
+.pied p { margin: 4px 0; }
+@media (max-width: 480px) {
+  .marque span { display: none; }
+  .film { gap: 10px; }
+}

@@ -4,31 +4,58 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ciné Prog</title>
-  <meta name="description" content="Organiser ses journées de cinéma à Paris : ses salles, ses disponibilités, des enchaînements de séances réalistes.">
+  <meta name="description" content="Organiser ses journées de cinéma à Paris : choisir ses salles et voir toutes leurs séances.">
   <link rel="icon" href="icone.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main>
-    <header>
-      <img src="icone.svg" alt="" width="56" height="56">
-      <h1>Ciné Prog</h1>
-      <p class="accroche">Remplir ses journées de cinéma à Paris, sans calculs.</p>
-    </header>
+  <header class="entete">
+    <a class="marque" href="#seances"><img src="icone.svg" alt="" width="32" height="32"><span>Ciné Prog</span></a>
+    <nav class="onglets" aria-label="Sections">
+      <a href="#seances" data-onglet="seances">Séances</a>
+      <a href="#salles" data-onglet="salles">Mes salles <span class="compteur" id="nb-salles"></span></a>
+    </nav>
+  </header>
 
-    <section class="carte">
-      <h2>Bientôt ici</h2>
-      <ol>
-        <li><b>Choisis tes salles</b> parmi les cinémas de Paris.</li>
-        <li><b>Dis quand tu es libre</b>, et ajoute tes empêchements («&nbsp;Match du PSG&nbsp;»).</li>
-        <li><b>Le site propose des enchaînements</b> de séances qui tiennent, trajet et attente compris.</li>
-        <li><b>Épingle-les</b> sur ton calendrier de la semaine et réserve en un clic sur le site de la salle.</li>
-      </ol>
+  <main>
+    <!-- Séances des salles choisies -->
+    <section id="vue-seances" hidden>
+      <div class="jours" id="jours" role="tablist" aria-label="Jour"></div>
+      <div class="outils">
+        <input type="search" id="cherche-film" placeholder="Chercher un film" autocomplete="off" aria-label="Chercher un film">
+        <label class="bascule"><input type="checkbox" id="vo"> VO seulement</label>
+        <div class="segment" role="group" aria-label="Affichage">
+          <button type="button" data-vue="film">Par film</button>
+          <button type="button" data-vue="salle">Par salle</button>
+        </div>
+      </div>
+      <p class="resume" id="resume" aria-live="polite"></p>
+      <div id="programme"></div>
     </section>
 
-    <p class="discret">Gratuit, sans compte, sans publicité. Site en construction.</p>
-    <p class="discret" id="etat" aria-live="polite"></p>
+    <!-- Choix des salles -->
+    <section id="vue-salles" hidden>
+      <h1>Mes salles</h1>
+      <p class="aide">Coche les cinémas où tu vas. Ton choix reste sur cet appareil, sans compte.</p>
+      <div class="outils">
+        <input type="search" id="cherche-salle" placeholder="Nom, rue ou arrondissement (« 5e »)" autocomplete="off" aria-label="Chercher une salle">
+        <label class="bascule"><input type="checkbox" id="inactifs"> Lieux sans séance cette semaine</label>
+      </div>
+      <div id="liste-salles"></div>
+      <div class="barre-bas" id="barre-salles" hidden>
+        <span id="choix-salles"></span>
+        <button type="button" class="secondaire" id="effacer-salles">Tout décocher</button>
+        <a class="bouton" href="#seances">Voir les séances</a>
+      </div>
+    </section>
+
+    <p class="discret" id="etat" aria-live="polite">Chargement…</p>
   </main>
+
+  <footer class="pied">
+    <p>Gratuit, sans compte, sans publicité. Horaires relevés sur AlloCiné : vérifie toujours sur le site de la salle avant de partir.</p>
+    <p id="maj"></p>
+  </footer>
   <script type="module" src="app.js"></script>
 </body>
 </html>
