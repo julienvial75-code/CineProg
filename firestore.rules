@@ -1,11 +1,13 @@
 rules_version = '2';
 
 // Ciné Prog : les horaires et la liste des cinémas sont publics en lecture.
-// Personne ne peut écrire depuis le site : seuls le relevé des horaires et le calcul des trajets écrivent, par le SDK Admin (non soumis à ces règles).
+// Personne ne peut y écrire depuis le site : seuls le relevé des horaires et le calcul des trajets écrivent, par le SDK Admin (non soumis à ces règles).
+// Seule exception, la connexion Google facultative (étape 8) : chacun lit, écrit et supprime son propre document, et rien d'autre.
 //   cinemas/{idCinema}                 fiche d'un cinéma
 //   seances/{idCinema}_{AAAA-MM-JJ}    séances d'un cinéma pour un jour (un document par cinéma et par jour, limite 1 Mo)
 //   etat/releve                        date et bilan des derniers relevés (« horaires mis à jour le… »)
 //   trajets/paris                      temps de trajet entre cinémas (calcul mensuel, releve/trajets.js)
+//   utilisateurs/{uid}                 copie des réglages d'un compte : { donnees: { cle: { v, t } }, majLe } (web/logique/synchro.js)
 //   systeme/…                          interne au relevé, illisible depuis le site
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -13,6 +15,14 @@ service cloud.firestore {
     match /seances/{id} { allow read: if true; allow write: if false; }
     match /etat/{id} { allow read: if true; allow write: if false; }
     match /trajets/{id} { allow read: if true; allow write: if false; }
+    match /utilisateurs/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      // mêmes clés que CLES dans web/logique/synchro.js
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(["donnees", "majLe"])
+        && request.resource.data.donnees is map
+        && request.resource.data.donnees.keys().hasOnly(["salles", "dispos", "empechements", "soirees", "reglages", "vo", "vue", "nbFilms"]);
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }
