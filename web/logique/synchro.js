@@ -76,5 +76,5 @@ export function fusionner(local = {}, distant = {}, { premiere = false, maintena
 export function exportDonnees({ email, uid, donnees, maintenant = new Date() }) {
   const reglages = {};
   for (const cle of CLES) if (donnees?.[cle]) reglages[cle] = { valeur: lireJson(donnees[cle].v, donnees[cle].v), modifie: new Date(date(donnees[cle])).toISOString() };
-  return JSON.stringify({ site: "Ciné Prog — https://cine-prog.web.app", exporte: maintenant.toISOString(), compte: { email, uid }, reglages }, null, 2);
+  return JSON.stringify({ site: "MatchCut — https://cine-prog.web.app", exporte: maintenant.toISOString(), compte: { email, uid }, reglages }, null, 2);
 }

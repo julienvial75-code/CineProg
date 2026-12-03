@@ -136,14 +136,14 @@ const FUSEAU_PARIS = [
 export function fichierIcs(epingles, { cinemas = new Map(), lien = () => null, depuis = null, maintenant = new Date(), reglages = REGLAGES_DEFAUT } = {}) {
   const horodatage = maintenant.toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
   const lignes = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Cine Prog//Calendrier//FR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
-    "X-WR-CALNAME:Ciné Prog", ...FUSEAU_PARIS];
+    "X-WR-CALNAME:MatchCut", ...FUSEAU_PARIS];
   for (const jour of Object.keys(epingles).sort()) {
     if (depuis && jour < depuis) continue;
     for (const s of trier(epingles[jour])) {
       const p = plageSeance(s, reglages), c = cinemas.get(s.cinema), url = lien({ ...s, jour });
       const titre = `${s.titre || "Séance de cinéma"}${s.v ? ` (${s.v})` : ""}`;
       const description = [c?.nom, p.dureeConnue ? null : "Durée du film inconnue : fin estimée.", url ? `Réserver : ${url}` : null,
-        "Horaire relevé par Ciné Prog : vérifie sur le site de la salle."].filter(Boolean).join("\n");
+        "Horaire relevé par MatchCut : vérifie sur le site de la salle."].filter(Boolean).join("\n");
       lignes.push("BEGIN:VEVENT",
         `UID:${cleEpingle(s).replace(/[^A-Za-z0-9]+/g, "-")}-${jour}@cine-prog.web.app`,
         `DTSTAMP:${horodatage}`,

@@ -1,4 +1,4 @@
-// Calcul des temps de trajet entre tous les cinémas de Paris (étape 5 de Ciné Prog), lancé par GitHub Actions une fois par
+// Calcul des temps de trajet entre tous les cinémas de Paris (étape 5 de MatchCut), lancé par GitHub Actions une fois par
 // mois (.github/workflows/trajets.yml). Gratuit et sans clé :
 //   - position de chaque cinéma : Géoplateforme de l'IGN (géocodage de la Base Adresse Nationale) ;
 //   - horaires des transports : données ouvertes d'Île-de-France Mobilités (GTFS, tous les métros, RER, trams et bus) ;

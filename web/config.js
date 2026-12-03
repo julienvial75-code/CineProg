@@ -1,4 +1,4 @@
-// Configuration de Ciné Prog. Rien ici n'est secret : le site est public, et la base n'accepte en écriture
+// Configuration de MatchCut. Rien ici n'est secret : le site est public, et la base n'accepte en écriture
 // que le relevé des horaires (firestore.rules). La clé du compte de service reste dans les secrets GitHub du dépôt.
 export const CONFIG = {
   // configuration Firebase de l'application web (Firebase › Paramètres du projet › Vos applications).

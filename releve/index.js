@@ -1,4 +1,4 @@
-// Relevé des horaires des cinémas de Paris (étape 2 de Ciné Prog). Lancé par GitHub Actions (.github/workflows/releve.yml).
+// Relevé des horaires des cinémas de Paris (étape 2 de MatchCut). Lancé par GitHub Actions (.github/workflows/releve.yml).
 //
 //   MODE=complet    le mardi : tous les cinémas, 8 jours (≈ 1 000 pages, une toutes les 10 s)
 //   MODE=quotidien  chaque matin : aujourd'hui et demain, plus les jours restés à relire
