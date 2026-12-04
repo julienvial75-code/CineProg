@@ -842,16 +842,16 @@ function majBoutonCompte() {
 }
 majBoutonCompte();
 // Connexion Google, depuis l'en-tête ou depuis la page « Mes appareils ». Rend vrai si la connexion a abouti.
+const explicationEchec = (e) =>
+  e?.code === "auth/popup-closed-by-user" || e?.code === "auth/cancelled-popup-request" || e?.code === "auth/redirect-cancelled-by-user" ? ""
+  : e?.code === "auth/popup-blocked" ? "Ton navigateur a bloqué la fenêtre de connexion : autorise-la puis réessaie."
+  : e?.code === "auth/network-request-failed" ? "Impossible de joindre Google. Vérifie ta connexion et réessaie."
+  : `La connexion n'a pas abouti${e?.code ? ` (${e.code.replace("auth/", "")})` : ""}. Réessaie dans un instant.`;
 async function lancerConnexion() {
   const m = await moduleCompte();
-  messageCompte("Connexion…");
+  messageCompte(m.parRedirection() ? "Connexion… la page va s'ouvrir chez Google, puis revenir ici." : "Connexion…");
   try { await m.connecter(); return true; }
-  catch (e) {
-    messageCompte(e?.code === "auth/popup-closed-by-user" || e?.code === "auth/cancelled-popup-request" ? ""
-      : e?.code === "auth/popup-blocked" ? "Ton navigateur a bloqué la fenêtre de connexion : autorise-la puis réessaie."
-      : "La connexion n'a pas abouti. Réessaie dans un instant.");
-    return false;
-  }
+  catch (e) { messageCompte(explicationEchec(e)); return false; }
 }
 boutonCompte.addEventListener("click", async () => {
   if (boutonCompte.classList.contains("connecte")) { location.hash = "#compte"; return; }
@@ -864,6 +864,17 @@ boutonCompte.addEventListener("click", async () => {
   } finally { boutonCompte.disabled = false; }
 });
 
+async function finirConnexionRedirigee() {
+  try {
+    const m = await moduleCompte();
+    if (!m.redirectionEnCours()) { await m.finirRedirection().catch(() => {}); return; }
+    messageCompte("Connexion…");
+    if (!(await m.finirRedirection())) messageCompte("");
+  } catch (e) {
+    messageCompte(explicationEchec(e));
+    if (compte.etat) location.hash = "#compte";        // l'explication de l'échec est sur la page
+  }
+}
 async function moduleCompte() {
   if (!compte.module) {
     compte.module = await import("./compte.js");
@@ -872,12 +883,13 @@ async function moduleCompte() {
   return compte.module;
 }
 async function quandConnexion(u) {
+  const avant = compte.utilisateur;
   compte.utilisateur = u;
   compte.pret = false;
   majBoutonCompte();
   if (!u) {
     try { localStorage.removeItem(DEJA_CONNECTE); } catch {}
-    if (!compte.etat.startsWith("Ton compte")) messageCompte(compte.etat ? "Déconnecté. Tes réglages restent sur cet appareil." : "");
+    if (avant && !compte.etat.startsWith("Ton compte")) messageCompte("Déconnecté. Tes réglages restent sur cet appareil.");
     return;
   }
   let premiere = true;
@@ -987,7 +999,11 @@ async function demarrer() {
   // déjà connecté sur cet appareil : on recharge le compte pour récupérer les modifications faites ailleurs
   let connu = false;
   try { connu = !!localStorage.getItem(DEJA_CONNECTE); } catch {}
-  if (connu) moduleCompte().catch(() => { compte.echec = true; majBoutonCompte(); messageCompte("Impossible de joindre ton compte pour le moment."); });
+  // retour de Google après une connexion par redirection (site lancé depuis l'écran d'accueil d'un téléphone, compte.js)
+  let redirige = false;
+  try { redirige = !!localStorage.getItem("cineprog._redirection"); } catch {}
+  if (redirige) finirConnexionRedirigee();
+  else if (connu) moduleCompte().catch(() => { compte.echec = true; majBoutonCompte(); messageCompte("Impossible de joindre ton compte pour le moment."); });
   const maj = await dernierReleve();
   if (maj) $("maj").textContent = `Horaires mis à jour le ${new Date(maj).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" })}.`;
 }

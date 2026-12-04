@@ -10,12 +10,25 @@ const SDK = `https://www.gstatic.com/firebasejs/${VERSION}`;
 const { projectId, apiKey } = CONFIG.firebase;
 const DOC = (uid) => `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/utilisateurs/${uid}`;
 
+// Site lancé depuis l'écran d'accueil (iPhone : « Sur l'écran d'accueil » dans Safari) : la fenêtre surgissante de Google
+// s'y ouvre à part et ne peut jamais rendre la main au site, le bouton semblait alors ne rien faire. Dans ce cas on passe
+// par une redirection (la page part chez Google puis revient), servie par le site lui-même (/__/auth/handler, fourni par
+// Firebase Hosting sur toutes ses adresses) pour que Safari ne bloque pas le retour : cf.
+// https://firebase.google.com/docs/auth/web/redirect-best-practices (option 1). Il faut pour cela que
+// https://cine-prog.web.app/__/auth/handler figure dans les « URI de redirection autorisés » du client OAuth Web
+// (console Google Cloud › API et services › Identifiants). Ailleurs (ordinateur, Safari normal) rien ne change.
+const ADRESSES_DU_SITE = ["cine-prog.web.app", "cine-prog.firebaseapp.com"];
+export const parRedirection = () =>
+  (navigator.standalone === true || matchMedia("(display-mode: standalone)").matches) && ADRESSES_DU_SITE.includes(location.hostname);
+const REDIRECTION = "cineprog._redirection";   // une connexion par redirection est partie de cet appareil
+
 let sdk = null, auth = null;
 async function charger() {
   if (auth) return auth;
   const [app, a] = await Promise.all([import(`${SDK}/firebase-app.js`), import(`${SDK}/firebase-auth.js`)]);
   sdk = a;
-  auth = a.getAuth(app.initializeApp(CONFIG.firebase));
+  const config = parRedirection() ? { ...CONFIG.firebase, authDomain: location.hostname } : CONFIG.firebase;
+  auth = a.getAuth(app.initializeApp(config));
   auth.languageCode = "fr";
   return auth;
 }
@@ -30,7 +43,24 @@ export async function connecter() {
   const a = await charger();
   const fournisseur = new sdk.GoogleAuthProvider();
   fournisseur.setCustomParameters({ prompt: "select_account" });
+  if (parRedirection()) {
+    try { localStorage.setItem(REDIRECTION, String(Date.now())); } catch {}
+    await sdk.signInWithRedirect(a, fournisseur);    // la page part chez Google ; la suite se joue au retour
+    return;
+  }
   await sdk.signInWithPopup(a, fournisseur);
+}
+
+// Vrai si une connexion par redirection vient d'être lancée depuis cet appareil (moins de 15 minutes).
+export function redirectionEnCours() {
+  try { const t = Number(localStorage.getItem(REDIRECTION)); return t > 0 && Date.now() - t < 15 * 60000; } catch { return false; }
+}
+// Au retour de Google : termine la connexion. Rend vrai si elle a abouti, faux si la personne est revenue sans se connecter ;
+// lance l'erreur de Firebase si Google ou Firebase l'a refusée.
+export async function finirRedirection() {
+  const a = await charger();
+  try { return !!(await sdk.getRedirectResult(a)); }
+  finally { try { localStorage.removeItem(REDIRECTION); } catch {} }
 }
 export async function deconnecter() { if (auth) await sdk.signOut(auth); }
 
