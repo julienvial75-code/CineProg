@@ -64,6 +64,8 @@ jobs:
           esac
       - if: steps.mode.outputs.mode != 'essai'
         run: npm ci --no-audit --no-fund
+      - if: steps.mode.outputs.mode == 'essai'
+        run: node sonde.js
       - run: node index.js
         env:
           MODE: ${{ steps.mode.outputs.mode }}
