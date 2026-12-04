@@ -14,6 +14,7 @@ const NS = "http://www.w3.org/2000/svg";
 // Axe de coupe du logo : de (36,6) à (28,58), centré en (32,32), penché de 8,75° sur la verticale
 const ANGLE = (Math.atan2(8, 52) * 180) / Math.PI;
 const DUREE = 3000, FONDU = 400;
+const L = 20;   // demi-longueur de l'entaille, à peine plus que la hauteur de la pellicule (36)
 
 // les dessins de scene.js, sans leur balise <svg> et avec des identifiants à eux (pas de collision avec la scène du décor)
 const interieur = (svg) => svg.replace(/^\s*<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "").replace(/(id="|url\(#)sd-/g, "$1ov-");
@@ -51,8 +52,8 @@ export function jouerOuverture() {
         <g class="ov-logo">${LOGO}</g>
         <g transform="translate(32 32) rotate(${ANGLE.toFixed(3)})">
           <g class="ov-effets"></g>
-          <line class="ov-halo" x1="0" y1="-30" x2="0" y2="30" pathLength="60"/>
-          <line class="ov-entaille" x1="0" y1="-30" x2="0" y2="30" pathLength="60"/>
+          <line class="ov-halo" x1="0" y1="-${L}" x2="0" y2="${L}" pathLength="60"/>
+          <line class="ov-entaille" x1="0" y1="-${L}" x2="0" y2="${L}" pathLength="60"/>
           <g class="ov-arme"></g>
         </g>
       </svg>
@@ -106,20 +107,20 @@ export function jouerOuverture() {
   function trancher(g) {
     const arme = $(".ov-arme"), entaille = $(".ov-entaille"), halo = $(".ov-halo");
     arme.innerHTML = { thriller: COUTEAU, sf: LAME, fantasy: EPEE }[g];
-    const depart = 520, duree = 620, haut = -260, bas = 330;
+    const depart = 420, duree = 1350, haut = -175, bas = 265;   // assez lent pour bien voir passer la lame
     const part = (y) => (y - haut) / (bas - haut);           // fraction du trajet où la pointe passe à la hauteur y
     anime(arme, [{ transform: `translateY(${haut}px)` }, { transform: `translateY(${bas}px)` }], { duration: duree, delay: depart, easing: "linear" });
     // l'entaille suit la pointe, puis s'éteint (la lame d'énergie laisse des bords incandescents plus longtemps)
-    const trace = [{ strokeDashoffset: 60, offset: 0 }, { strokeDashoffset: 60, offset: part(-30) }, { strokeDashoffset: 0, offset: part(30) }, { strokeDashoffset: 0, offset: 1 }];
+    const trace = [{ strokeDashoffset: 60, offset: 0 }, { strokeDashoffset: 60, offset: part(-L) }, { strokeDashoffset: 0, offset: part(L) }, { strokeDashoffset: 0, offset: 1 }];
     anime(entaille, trace, { duration: duree, delay: depart });
     anime(halo, trace, { duration: duree, delay: depart });
-    const coupe = depart + duree * part(30);
+    const coupe = depart + duree * part(L);
     const tenue = g === "sf" ? 900 : 380;
     [entaille, halo].forEach(e => anime(e, [{ opacity: 1 }, { opacity: 1, offset: .4 }, { opacity: 0 }], { duration: tenue, delay: coupe + 60, composite: "replace" }));
     if (g === "thriller") sang(coupe);
-    if (g === "sf") etincelles(coupe, depart + duree * part(-30), { couleurs: ["#e9fdff", "#3fe0ff", "#ffb347"], n: 16, forme: "trait" });
+    if (g === "sf") etincelles(coupe, depart + duree * part(-L), { couleurs: ["#e9fdff", "#3fe0ff", "#ffb347"], n: 16, forme: "trait" });
     if (g === "fantasy") {
-      etincelles(coupe, depart + duree * part(-30), { couleurs: ["#fff3c2", "#f0d07a", "#e7c766"], n: 12, forme: "etoile" });
+      etincelles(coupe, depart + duree * part(-L), { couleurs: ["#fff3c2", "#f0d07a", "#e7c766"], n: 12, forme: "etoile" });
       const runes = arme.querySelector(".ov-runes");
       if (runes) anime(runes, [{ opacity: .4 }, { opacity: 1 }, { opacity: .4 }], { duration: 400, delay: depart + 150 });
     }
@@ -146,12 +147,12 @@ export function jouerOuverture() {
     effets.appendChild(balle);
     const vol = 150, debut = BOUCHE + 2, fin = 320, part = (y) => (y - debut) / (fin - debut);
     effet(balle, [{ transform: `translateY(${debut}px)`, opacity: 1 }, { transform: `translateY(${fin}px)`, opacity: 0 }], { duration: vol, delay: visee, easing: "linear" });
-    const trace = [{ strokeDashoffset: 60, offset: 0 }, { strokeDashoffset: 60, offset: part(-30) }, { strokeDashoffset: 0, offset: part(30) }, { strokeDashoffset: 0, offset: 1 }];
+    const trace = [{ strokeDashoffset: 60, offset: 0 }, { strokeDashoffset: 60, offset: part(-L) }, { strokeDashoffset: 0, offset: part(L) }, { strokeDashoffset: 0, offset: 1 }];
     anime(entaille, trace, { duration: vol, delay: visee });
     anime(halo, trace, { duration: vol, delay: visee });
-    const coupe = visee + vol * part(30);
+    const coupe = visee + vol * part(L);
     [entaille, halo].forEach(e => anime(e, [{ opacity: 1 }, { opacity: 1, offset: .3 }, { opacity: 0 }], { duration: 650, delay: coupe + 40, composite: "replace" }));
-    etincelles(coupe, visee + vol * part(-30), { couleurs: ["#ffe08a", "#ff9a3c", "#fff"], n: 10, forme: "trait" });
+    etincelles(coupe, visee + vol * part(-L), { couleurs: ["#ffe08a", "#ff9a3c", "#fff"], n: 10, forme: "trait" });
     // fumée qui monte du canon
     const fumee = el("g", { fill: "url(#ov-fumee)" });
     fumee.innerHTML = `<defs><radialGradient id="ov-fumee"><stop offset="0" stop-color="#d8c7ad" stop-opacity=".7"/><stop offset=".6" stop-color="#bba98e" stop-opacity=".3"/><stop offset="1" stop-color="#bba98e" stop-opacity="0"/></radialGradient></defs>`;
@@ -173,20 +174,20 @@ export function jouerOuverture() {
     const effets = $(".ov-effets");
     // gouttes projetées de part et d'autre de l'entaille
     for (let i = 0; i < 9; i++) {
-      const y = hasard(-24, 24), cote = i % 2 ? 1 : -1;
+      const y = hasard(-L + 2, L - 2), cote = i % 2 ? 1 : -1;
       const goutte = el("circle", { class: "ov-sang", r: hasard(.7, 1.6), cx: 0, cy: 0 });
       effets.appendChild(goutte);
       const dx = cote * hasard(5, 16), dy = y + hasard(-6, 2);
       effet(goutte, [{ transform: `translate(0px, ${y}px)`, opacity: 1 }, { transform: `translate(${dx}px, ${dy}px)`, opacity: 1, offset: .35 },
-        { transform: `translate(${dx * 1.2}px, ${dy + 40}px)`, opacity: 0 }], { duration: hasard(800, 1200), delay: coupe - 60 + (y + 30) * 1.5, easing: "cubic-bezier(.3,0,.8,.6)" });
+        { transform: `translate(${dx * 1.2}px, ${dy + 40}px)`, opacity: 0 }], { duration: hasard(800, 1200), delay: coupe - 60 + (y + L) * 1.5, easing: "cubic-bezier(.3,0,.8,.6)" });
     }
     // le sang perle au bas de l'entaille puis tombe, goutte à goutte
     [0, 380, 700].forEach((retard, i) => {
       const goutte = el("path", { class: "ov-sang", d: "M0 -4C-2 0 -3 2 -3 3.5A3 3 0 0 0 3 3.5C3 2 2 0 0 -4Z" });
       effets.appendChild(goutte);
       const x = [-.5, 1.5, -1.5][i];
-      effet(goutte, [{ transform: `translate(${x}px, 24px) scale(0)`, opacity: 1 }, { transform: `translate(${x}px, 27px) scale(.9, 1.1)`, offset: .45 },
-        { transform: `translate(${x}px, 29px) scale(.85, 1.25)`, offset: .55 }, { transform: `translate(${x}px, 120px) scale(.8, 1.3)`, opacity: 1, offset: .99 },
+      effet(goutte, [{ transform: `translate(${x}px, ${L - 2}px) scale(0)`, opacity: 1 }, { transform: `translate(${x}px, ${L + 1}px) scale(.9, 1.1)`, offset: .45 },
+        { transform: `translate(${x}px, ${L + 3}px) scale(.85, 1.25)`, offset: .55 }, { transform: `translate(${x}px, 120px) scale(.8, 1.3)`, opacity: 1, offset: .99 },
         { transform: `translate(${x}px, 120px) scale(.8, 1.3)`, opacity: 0 }], { duration: 1100, delay: coupe + 150 + retard, easing: "cubic-bezier(.6,0,.9,.5)" });
     });
   }
@@ -194,8 +195,8 @@ export function jouerOuverture() {
   function etincelles(enBas, enHaut, { couleurs, n, forme }) {
     const effets = $(".ov-effets");
     for (let i = 0; i < n; i++) {
-      const y = hasard(-26, 26), cote = i % 2 ? 1 : -1, couleur = couleurs[i % couleurs.length];
-      const quand = enHaut + (enBas - enHaut) * (y + 30) / 60;   // naît quand la trace passe à sa hauteur (instants en haut et en bas de l'entaille)
+      const y = hasard(-L, L), cote = i % 2 ? 1 : -1, couleur = couleurs[i % couleurs.length];
+      const quand = enHaut + (enBas - enHaut) * (y + L) / (2 * L);   // naît quand la trace passe à sa hauteur (instants en haut et en bas de l'entaille)
       const dx = cote * hasard(8, 22), dy = hasard(-10, 10);
       let point;
       if (forme === "etoile") point = el("path", { d: "M0 -3L.8 -.8 3 0 .8 .8 0 3-.8 .8-3 0-.8-.8Z", fill: couleur });
