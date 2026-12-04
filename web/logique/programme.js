@@ -33,16 +33,28 @@ export function rechercherCinemas(cinemas, texte) {
   });
 }
 
-// Cinémas rangés par arrondissement (1er … 20e, puis « Autres »), par nom dans chaque arrondissement.
+// Commune d'un cinéma hors de Paris, lue dans son adresse (« 12 place Jean-Jaurès 93100 Montreuil » → « Montreuil ») ;
+// null pour une salle de Paris.
+export function communeDe(c) {
+  if (c?.arrondissement) return null;
+  const m = String(c?.adresse || "").match(/\b(\d{5})\s+([^,\d][^,]*)$/);
+  return m && !m[1].startsWith("75") ? m[2].trim() : null;
+}
+// Où est le cinéma, en bref : « 11e », « Montreuil », ou rien.
+export const lieuCinema = (c) => c?.arrondissement ? libelleArrondissement(c.arrondissement) : communeDe(c) || "";
+
+// Cinémas rangés par arrondissement (1er … 20e), puis par commune proche (Boulogne-Billancourt, Ivry-sur-Seine…), puis
+// « Autres » ; par nom dans chaque groupe. Chaque groupe : { arrondissement, commune, libelle, cinemas }.
 export function parArrondissement(cinemas) {
   const groupes = new Map();
   for (const c of cinemas) {
-    const k = c.arrondissement || 99;
-    if (!groupes.has(k)) groupes.set(k, []);
-    groupes.get(k).push(c);
+    const commune = communeDe(c);
+    const k = c.arrondissement ? `a${String(c.arrondissement).padStart(2, "0")}` : commune ? `b${simplifier(commune)}` : "z";
+    if (!groupes.has(k)) groupes.set(k, { arrondissement: c.arrondissement || null, commune, libelle: c.arrondissement ? libelleArrondissement(c.arrondissement) : commune || libelleArrondissement(null), cinemas: [] });
+    groupes.get(k).cinemas.push(c);
   }
-  return [...groupes.entries()].sort((a, b) => a[0] - b[0])
-    .map(([k, l]) => ({ arrondissement: k === 99 ? null : k, libelle: libelleArrondissement(k === 99 ? null : k), cinemas: l.sort((a, b) => a.nom.localeCompare(b.nom, "fr")) }));
+  return [...groupes.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .map(([, g]) => ({ ...g, cinemas: g.cinemas.sort((a, b) => a.nom.localeCompare(b.nom, "fr")) }));
 }
 
 // Les jours proposés : aujourd'hui et les 7 suivants. court : « Aujourd'hui », « Demain », « sam. 5 » ; long : « samedi 5 décembre ».

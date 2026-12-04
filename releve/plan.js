@@ -129,3 +129,13 @@ export function refusRienDePublie(resultats) {
   }
   return rien;
 }
+
+/**
+ * Cinémas de cinemas.js absents de la liste lue par le site (etat/cinemas) : ajoutés depuis le dernier passage complet.
+ * @param ids identifiants de cinemas.js ; liste : la liste enregistrée [{ id }], ou null si elle n'existe pas encore
+ */
+export function nouveauxCinemas(ids, liste) {
+  if (!Array.isArray(liste)) return [];
+  const connus = new Set(liste.map(c => c.id));
+  return ids.filter(id => !connus.has(id));
+}

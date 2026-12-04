@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { codeReservation, version, dureeMinutes, formatSeance, convertirFilm, lireJour } from "../releve/allocine.js";
-import { semaineVisee, joursComplet, bilanComplet, aLireQuotidien, bilanQuotidien, refusRienDePublie } from "../releve/plan.js";
+import { semaineVisee, joursComplet, bilanComplet, aLireQuotidien, bilanQuotidien, refusRienDePublie, nouveauxCinemas } from "../releve/plan.js";
 import { CINEMAS } from "../releve/cinemas.js";
 import { urlReservation } from "../web/logique/reservation.js";
 
@@ -15,7 +15,18 @@ test("liste des cinémas : identifiants uniques et arrondissements lus", () => {
   for (const c of CINEMAS) assert.match(c.id, /^[A-Z][A-Z0-9]{4}$/);
   assert.equal(CINEMAS.find(c => c.id === "C0089").arrondissement, 9);
   assert.equal(CINEMAS.find(c => c.id === "W7616").arrondissement, 16);     // code postal 75116
-  assert.ok(CINEMAS.every(c => c.arrondissement >= 1 && c.arrondissement <= 20));
+  // Paris : un arrondissement ; hors de Paris (Ivry, Montreuil, Boulogne…) : un code postal de la petite couronne
+  for (const c of CINEMAS) {
+    if (/\b75\d{3}\b/.test(c.adresse)) assert.ok(c.arrondissement >= 1 && c.arrondissement <= 20, c.nom);
+    else { assert.equal(c.arrondissement, null, c.nom); assert.match(c.adresse, /\b9[234]\d{3} [A-Z]/, c.nom); }
+  }
+  for (const id of ["B0258", "B0116", "G0GJC"]) assert.ok(CINEMAS.some(c => c.id === id), id);
+});
+
+test("cinémas ajoutés depuis le dernier passage complet", () => {
+  assert.deepEqual(nouveauxCinemas(["A", "B", "C"], [{ id: "A" }, { id: "C" }]), ["B"]);
+  assert.deepEqual(nouveauxCinemas(["A"], [{ id: "A" }]), []);
+  assert.deepEqual(nouveauxCinemas(["A"], null), []);       // liste pas encore créée : rien de « nouveau »
 });
 
 test("code de réservation : UGC, MK2, Max Linder, autre site, relais", () => {

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   simplifier, libelleArrondissement, rechercherCinemas, parArrondissement, joursProposes, seancesAPlat, filtrerSeances,
-  parFilm, parCinema, lireSalles, minutesSeance,
+  parFilm, parCinema, lireSalles, minutesSeance, lieuCinema, communeDe,
 } from "../web/logique/programme.js";
 import { filmsDoubles } from "../web/logique/versions.js";
 import { depuisFirestore, champs } from "../web/donnees.js";
@@ -13,6 +13,8 @@ const CINEMAS = [
   { id: "C0073", nom: "Le Champo", adresse: "51, rue des Écoles 75005 Paris", arrondissement: 5, actif: true },
   { id: "C0020", nom: "Écoles Cinéma Club", adresse: "23, rue des Écoles 75005 Paris", arrondissement: 5, actif: true },
   { id: "C9999", nom: "Lieu sans arrondissement", adresse: "Paris", arrondissement: null, actif: false },
+  { id: "B0116", nom: "Le Méliès", adresse: "12 place Jean-Jaurès 93100 Montreuil", arrondissement: null, actif: true },
+  { id: "B0258", nom: "Pathé Quai d'Ivry - IMAX", adresse: "2 quai Marcel-Boyer 94200 Ivry-sur-Seine", arrondissement: null, actif: true },
 ];
 
 test("recherche sans accents ni majuscules, et par arrondissement", () => {
@@ -21,12 +23,17 @@ test("recherche sans accents ni majuscules, et par arrondissement", () => {
   assert.deepEqual(rechercherCinemas(CINEMAS, "5e").map(c => c.id), ["C0073", "C0020"]);
   assert.deepEqual(rechercherCinemas(CINEMAS, "champo 5").map(c => c.id), ["C0073"]);
   assert.deepEqual(rechercherCinemas(CINEMAS, "1er").map(c => c.id), ["C0159"]);
-  assert.equal(rechercherCinemas(CINEMAS, "").length, 4);
+  assert.equal(rechercherCinemas(CINEMAS, "").length, 6);
+  assert.deepEqual(rechercherCinemas(CINEMAS, "montreuil").map(c => c.id), ["B0116"]);
 });
 
 test("salles rangées par arrondissement, puis par nom", () => {
   const g = parArrondissement(CINEMAS);
-  assert.deepEqual(g.map(x => x.libelle), ["1er", "5e", "Autres"]);
+  assert.deepEqual(g.map(x => x.libelle), ["1er", "5e", "Ivry-sur-Seine", "Montreuil", "Autres"]);
+  assert.equal(g[2].commune, "Ivry-sur-Seine");
+  assert.equal(lieuCinema(CINEMAS[4]), "Montreuil");
+  assert.equal(lieuCinema(CINEMAS[1]), "5e");
+  assert.equal(communeDe(CINEMAS[3]), null);
   assert.deepEqual(g[1].cinemas.map(c => c.nom), ["Écoles Cinéma Club", "Le Champo"]);
   assert.equal(libelleArrondissement(20), "20e");
 });
