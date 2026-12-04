@@ -281,7 +281,9 @@ function idsMasques() {
   return ids;
 }
 const filmsMasquesDuJour = () => { const ids = idsMasques(); return new Set(toutes.filter(s => ids.has(String(s.film))).map(s => s.film)); };
-const optionsEnch = () => ({ trajets: etat.trajets || creerTableTrajets(), reglages: etat.reglages, dispos: etat.dispos, empechements: etat.empechements, exclure: filmsMasquesDuJour() });
+// les créneaux qui limitent les propositions : aucun quand « Quand je ne suis pas libre » est coché, comme pour la liste
+const creneauxProposes = () => etat.horsCreneaux ? { dispos: null, empechements: [] } : { dispos: etat.dispos, empechements: etat.empechements };
+const optionsEnch = () => ({ trajets: etat.trajets || creerTableTrajets(), reglages: etat.reglages, ...creneauxProposes(), exclure: filmsMasquesDuJour() });
 
 function afficherJours() {
   const auj = aujourdhui();
@@ -618,7 +620,7 @@ function dessinerJournee(chaine) {
   $("titre-panneau").textContent = chaine.length ? `Ma journée · ${chaine.length} film${chaine.length > 1 ? "s" : ""}` : "Des idées pour ta journée";
   $("journee-complete").hidden = !chaine.length;
   if (chaine.length) return dessinerChaine(chaine);
-  const possibles = seancesCompatibles(seancesEnch, { dispos: etat.dispos, empechements: etat.empechements, reglages: etat.reglages });
+  const possibles = seancesCompatibles(seancesEnch, { ...creneauxProposes(), reglages: etat.reglages });
   if (!possibles.length) { $("soiree").innerHTML = ""; return; }
   dessinerIdees();
 }
