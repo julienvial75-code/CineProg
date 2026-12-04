@@ -9,10 +9,11 @@
 export const CLE_CACHE = "cineprog.cache-base";
 const VERSION = 1;
 
-// Tampon du relevé (champs de etat/releve) : change quand un passage complet commence ou finit, et à chaque vérification quotidienne.
+// Tampon du relevé (champs de etat/releve) : change quand un passage complet commence ou finit, à chaque vérification quotidienne
+// et à chaque passage lointain (séances annoncées jusqu'à 4 semaines).
 export function tamponReleve(e) {
   if (!e) return null;
-  return [e.complet?.debut, e.complet?.fin, e.quotidien?.fin].map(x => x || "").join("|");
+  return [e.complet?.debut, e.complet?.fin, e.quotidien?.fin, e.lointain?.fin].map(x => x || "").join("|");
 }
 
 export const cacheVide = (tampon) => ({ v: VERSION, tampon, seances: {} });

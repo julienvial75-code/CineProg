@@ -67,6 +67,11 @@ button { font: inherit; cursor: pointer; }
   border-radius: 999px; padding: 6px 14px; font-weight: 600;
 }
 .jours button[aria-selected=true] { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); }
+/* jours d'après le programme complet : séances déjà annoncées seulement */
+.jours button.annonce { border-style: dashed; color: var(--discret); font-weight: 500; }
+.jours button.annonce[aria-selected=true] { border-style: solid; color: var(--sur-accent); }
+.repere-semaine { flex: 0 0 auto; align-self: center; padding: 0 2px 0 8px; border-left: 1px solid var(--bord); color: var(--discret); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }
+.note-annonce { margin: -4px 0 10px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accent-doux); border-radius: 6px; font-size: 0.9rem; }
 
 /* --- barre d'outils --- */
 .outils { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0 10px; }
