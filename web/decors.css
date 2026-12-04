@@ -509,7 +509,7 @@ html.ouverture body::after { content:""; position:fixed; inset:0; z-index:1000; 
   display:inline-flex; align-items:center; gap:.5em; padding:.55em 1.1em; border-radius:999px; cursor:pointer;
   font:600 .85rem/1 system-ui, sans-serif; letter-spacing:.04em; color:var(--ov-texte);
   background:color-mix(in srgb, var(--ov-texte) 10%, transparent); border:1px solid color-mix(in srgb, var(--ov-texte) 35%, transparent);
-  -webkit-tap-highlight-color:transparent; animation:ov-son-entree .5s .3s both; }
+  white-space:nowrap; -webkit-tap-highlight-color:transparent; animation:ov-son-entree .5s .3s both; }
 .ov-son[hidden] { display:none; }
 .ov-son svg { width:1.15em; height:1.15em; }
 .ov-son:hover { background:color-mix(in srgb, var(--ov-texte) 18%, transparent); }
