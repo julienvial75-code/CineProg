@@ -125,6 +125,9 @@ export function convertirFilm(x, jour) {
 export const rienDePublie = (r) => !!(r?.error && /next\.showtime/i.test(r.message || ""));
 // Refus « no.showtime.error » : AlloCiné le renvoie parfois à tort pour un jour qui a des séances (vu par Séquence-Plan,
 // 29 novembre 2026), et aussi pour les jours trop lointains. Traité comme un échec à retenter.
+// Sonde du 4 décembre 2026 : « rien de publié » donne aussi le prochain jour avec séances (nextDate), fiable ; un refus
+// donne toujours nextDate null, même quand des séances sont annoncées plus loin (UGC Les Halles : refus les 30 et
+// 31 décembre, séances le 1er janvier). On peut donc sauter jusqu'au nextDate d'un « rien de publié », jamais s'arrêter sur un refus.
 export const refusSansSeance = (r) => !!(r?.error && /no\.showtime/i.test(r.message || ""));
 
 /**
@@ -139,7 +142,8 @@ export async function lireJour(idCinema, jour, lire, { attendre = () => Promise.
   for (let page = 1; page <= 8; page++) {
     const r = await lire(urlJour(idCinema, jour, page));
     pages++;
-    if (rienDePublie(r)) return { films, pages, vide: true };
+    // « suivant » : prochain jour où AlloCiné annonce des séances dans ce cinéma (« nextDate »), s'il le donne
+    if (rienDePublie(r)) return { films, pages, vide: true, suivant: /^\d{4}-\d{2}-\d{2}/.test(r.nextDate || "") ? String(r.nextDate).slice(0, 10) : null };
     if (!r || r.error) {
       const e = new Error(r?.message || "réponse inattendue");
       e.refusSansSeance = refusSansSeance(r);

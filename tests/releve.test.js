@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { codeReservation, version, dureeMinutes, formatSeance, convertirFilm, lireJour } from "../releve/allocine.js";
-import { semaineVisee, joursComplet, bilanComplet, aLireQuotidien, bilanQuotidien, refusRienDePublie, nouveauxCinemas } from "../releve/plan.js";
+import { semaineVisee, joursComplet, bilanComplet, aLireQuotidien, bilanQuotidien, refusRienDePublie, nouveauxCinemas, joursLointain, bilanLointain } from "../releve/plan.js";
 import { CINEMAS } from "../releve/cinemas.js";
 import { urlReservation } from "../web/logique/reservation.js";
 
@@ -83,7 +83,9 @@ test("lireJour : toutes les pages, rien de publié, erreur", async () => {
   assert.deepEqual(r.films.map(f => f.t), ["A", "B"]);
   assert.equal(lus[0], "https://www.allocine.fr/_/showtimes/theater-C0089/d-2026-12-09/p-1/");
   const vide = await lireJour("C0089", "2026-12-20", async () => ({ error: true, message: "next.showtime.on" }));
-  assert.deepEqual(vide, { films: [], pages: 1, vide: true });
+  assert.deepEqual(vide, { films: [], pages: 1, vide: true, suivant: null });
+  const saut = await lireJour("C0089", "2026-12-20", async () => ({ error: true, message: "next.showtime.on", nextDate: "2026-12-26" }));
+  assert.equal(saut.suivant, "2026-12-26");
   await assert.rejects(lireJour("C0089", "2026-12-20", async () => ({ error: true, message: "no.showtime.error" })), e => e.refusSansSeance === true);
   await assert.rejects(lireJour("C0089", "2026-12-20", async () => null));
 });
@@ -139,4 +141,26 @@ test("refus « no.showtime.error » : rien de publié après le dernier jour ave
     ["M|2026-12-03", { echec: true, refus: true }], ["M|2026-12-04", { echec: true, refus: true }],
   ]);
   assert.deepEqual([...refusRienDePublie(res)].sort(), ["A|2026-12-06", "M|2026-12-03", "M|2026-12-04"]);
+});
+
+test("passage lointain : de la fin de la semaine publiée jusqu'à 4 semaines", () => {
+  const mardi = joursLointain("2026-12-08");          // le jour du passage complet (mardi → mardi 15)
+  assert.equal(mardi[0], "2026-12-16");
+  assert.equal(mardi[mardi.length - 1], "2027-01-05");
+  assert.equal(joursLointain("2026-12-12")[0], "2026-12-16");   // samedi
+  assert.equal(joursLointain("2026-12-12").pop(), "2027-01-09");
+  assert.equal(joursLointain("2026-12-07")[0], "2026-12-09");   // lundi : le passage complet du 1er couvrait jusqu'au 8
+});
+
+test("bilan du passage lointain : écrire, effacer, ne pas toucher", () => {
+  const res = new Map([
+    ["A|2026-12-20", { films: 2 }], ["A|2026-12-21", { saute: true }], ["A|2026-12-22", { echec: true, refus: true }],
+    ["A|2026-12-23", { films: 1 }], ["A|2026-12-24", { echec: true, refus: true }], ["A|2026-12-25", { echec: true }],
+    ["A|2026-12-26", { films: 0 }],
+  ]);
+  const existants = new Set(["A|2026-12-21", "A|2026-12-22", "A|2026-12-24", "A|2026-12-25", "A|2026-12-26"]);
+  const { aEcrire, aEffacer } = bilanLointain(res, existants);
+  assert.deepEqual([...aEcrire].sort(), ["A|2026-12-20", "A|2026-12-23"]);
+  // sauté, vide, refus après le dernier jour avec séances : effacés ; refus douteux (avant le 23) et panne : gardés
+  assert.deepEqual([...aEffacer].sort(), ["A|2026-12-21", "A|2026-12-24", "A|2026-12-26"]);
 });

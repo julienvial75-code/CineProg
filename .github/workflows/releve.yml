@@ -1,6 +1,8 @@
 # Relevé des horaires des cinémas de Paris (releve/index.js), vers la base Firestore lue par le site.
 #  - Passage complet le mardi à 9 h 07 (heure de Paris en hiver ; 10 h 07 en été) : tous les cinémas, 8 jours, ≈ 1 000 pages
 #    espacées de 10 s (2 à 3 h). Les programmes de la semaine (mercredi → mardi) sortent le mardi.
+#  - Jours lointains le mercredi et le samedi à 11 h 37 : tous les cinémas, de la fin de la semaine publiée jusqu'à 4 semaines
+#    (avant-premières, reprises, ciné-clubs déjà annoncés). Les jours « rien jusqu'au … » d'AlloCiné sont sautés.
 #  - Vérification chaque matin à 5 h 17 : aujourd'hui et demain (séances ajoutées ou annulées), plus les jours à relire.
 #  - Le planificateur de GitHub retarde ou saute parfois des passages (vu sur Séquence-Plan) : chaque passage a des
 #    rattrapages plus tard, qui s'arrêtent aussitôt si le travail est déjà fait (SAUTER_SI_FAIT).
@@ -15,14 +17,15 @@ on:
     - cron: "7 8 * * 2"      # passage complet du mardi
     - cron: "7 13 * * 2"     # rattrapage du passage complet
     - cron: "7 5 * * 3"      # second rattrapage, mercredi matin
+    - cron: "37 10 * * 3,6"  # jours lointains (jusqu'à 4 semaines), mercredi et samedi
   pull_request:
     paths: ["releve/**", ".github/workflows/releve.yml"]
   workflow_dispatch:
     inputs:
       mode:
-        description: "complet : tous les cinémas sur 8 jours (2 à 3 h) · quotidien : aujourd'hui et demain · essai : 3 cinémas, rien d'écrit"
+        description: "complet : tous les cinémas sur 8 jours (2 à 3 h) · quotidien : aujourd'hui et demain · lointain : séances annoncées jusqu'à 4 semaines (2 à 3 h) · essai : 3 cinémas, rien d'écrit"
         type: choice
-        options: [quotidien, complet, essai]
+        options: [quotidien, complet, lointain, essai]
         default: quotidien
       a_blanc:
         description: "Essai à blanc (tout lire, ne rien écrire dans la base)"
@@ -57,6 +60,7 @@ jobs:
           case "$EVENEMENT|$CRON" in
             "schedule|17 4 * * *") echo "mode=quotidien" >> "$GITHUB_OUTPUT"; echo "sauter=0" >> "$GITHUB_OUTPUT" ;;
             "schedule|17 9 * * *") echo "mode=quotidien" >> "$GITHUB_OUTPUT"; echo "sauter=1" >> "$GITHUB_OUTPUT" ;;
+            "schedule|37 10 * * 3,6") echo "mode=lointain" >> "$GITHUB_OUTPUT"; echo "sauter=1" >> "$GITHUB_OUTPUT" ;;
             "schedule|7 8 * * 2")  echo "mode=complet"   >> "$GITHUB_OUTPUT"; echo "sauter=1" >> "$GITHUB_OUTPUT" ;;
             "schedule|"*)          echo "mode=complet"   >> "$GITHUB_OUTPUT"; echo "sauter=1" >> "$GITHUB_OUTPUT" ;;
             "pull_request|"*)      echo "mode=essai"     >> "$GITHUB_OUTPUT"; echo "sauter=0" >> "$GITHUB_OUTPUT" ;;
@@ -65,10 +69,11 @@ jobs:
       - if: steps.mode.outputs.mode != 'essai'
         run: npm ci --no-audit --no-fund
       - if: steps.mode.outputs.mode == 'essai'
-        run: node sonde.js
+        run: node index.js
         env:
-          SONDE_DEBUT: 8
-          SONDE_CINEMAS: C0159,C2954,C0179,C0073,C0004
+          MODE: lointain
+          DRY_RUN: "1"
+          LOINTAIN_CINEMAS: C0159,C2954,C0179,C0073,C0004,C1559
       - run: node index.js
         env:
           MODE: ${{ steps.mode.outputs.mode }}

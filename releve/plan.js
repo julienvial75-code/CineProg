@@ -5,6 +5,10 @@
 //    (mercredi → mardi) sortent le mardi. Environ 1 000 pages, une toutes les 10 secondes : 2 à 3 heures.
 //  - « quotidien », chaque matin : tous les cinémas pour aujourd'hui et demain (séances ajoutées ou annulées), plus les
 //    jours restés « à relire » par le passage complet (programme publié en retard, page qui n'a pas répondu).
+//  - « lointain », le mercredi et le samedi (demande de Julien, 4 décembre 2026 : voir 4 semaines à l'avance pour réserver à
+//    temps les reprises et avant-premières) : tous les cinémas, des jours qui suivent la semaine du passage complet jusqu'à
+//    4 semaines. Sonde du 4 décembre : au-delà de la semaine publiée le mardi, AlloCiné a déjà des séances éparses
+//    (avant-premières, ciné-clubs, reprises, grosses sorties, la Cinémathèque presque complète sur 5 semaines).
 
 export const isoParis = (d) => d.toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
 export const plusJours = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -13,6 +17,18 @@ export const JOURS_COMPLET = 8;
 
 export const joursComplet = (aujourdhui) => Array.from({ length: JOURS_COMPLET }, (_, k) => plusJours(aujourdhui, k));
 export const joursQuotidien = (aujourdhui) => [aujourdhui, plusJours(aujourdhui, 1)];
+
+// Jusqu'où le site montre les séances : aujourd'hui et les 28 jours suivants (4 semaines).
+export const HORIZON = 28;
+// Jours du passage lointain : du lendemain de la semaine couverte par le dernier passage complet (mardi → mardi suivant),
+// et au plus tôt après-demain (aujourd'hui et demain : passage quotidien), jusqu'à aujourd'hui + HORIZON.
+export function joursLointain(aujourdhui) {
+  const mardi = plusJours(aujourdhui, -((jourSemaine(aujourdhui) - 2 + 7) % 7));
+  const a = [plusJours(mardi, JOURS_COMPLET), plusJours(aujourdhui, 2)].sort()[1];
+  const fin = plusJours(aujourdhui, HORIZON), res = [];
+  for (let j = a; j <= fin; j = plusJours(j, 1)) res.push(j);
+  return res;
+}
 
 // Semaine de cinéma visée par le passage complet, désignée par son mercredi : le mardi, celle qui commence demain ;
 // les autres jours (rattrapage d'un passage du mardi manqué), celle qui a commencé le mercredi précédent.
@@ -138,4 +154,22 @@ export function nouveauxCinemas(ids, liste) {
   if (!Array.isArray(liste)) return [];
   const connus = new Set(liste.map(c => c.id));
   return ids.filter(id => !connus.has(id));
+}
+
+/**
+ * Bilan d'un passage lointain.
+ * @param resultats Map « cinema|jour » → { films: n } (lu), { saute: true } (sauté : « rien de publié » d'AlloCiné jusqu'à
+ *                  son prochain jour annoncé), { echec: true, refus?: true }
+ * @param existants Set « cinema|jour » des documents déjà en base sur ces jours
+ * @returns { aEcrire: Set des jours avec séances, aEffacer: Set des documents en base dont le jour est désormais sans séance }
+ * Un jour sans réponse, ou refusé AVANT le dernier jour où le cinéma a des séances (refus douteux), ne change rien en base.
+ */
+export function bilanLointain(resultats, existants = new Set()) {
+  const aEcrire = new Set(), aEffacer = new Set();
+  const refusSurs = refusRienDePublie(resultats);
+  for (const [k, r] of resultats) {
+    if (r?.films > 0) aEcrire.add(k);
+    else if ((r && !r.echec) || refusSurs.has(k)) { if (existants.has(k)) aEffacer.add(k); }
+  }
+  return { aEcrire, aEffacer };
 }
