@@ -181,7 +181,7 @@ const duree = () => `${Math.round((Date.now() - debut) / 60000)} min`;
 
 // ============================== essai ==============================
 if (ESSAI) {
-  const choisis = (process.env.ESSAI_CINEMAS || "C0159,C0073,C1559").split(",").map(s => s.trim()).filter(Boolean);
+  const choisis = (process.env.ESSAI_CINEMAS || "C0159,B0258,B0116,G0GJC").split(",").map(s => s.trim()).filter(Boolean);
   const liste = choisis.flatMap(c => joursComplet(aujourdhui).slice(0, 2).map(j => ({ c, j })));
   const r = await toutLire(liste);
   for (const [k, x] of r.lus) {
