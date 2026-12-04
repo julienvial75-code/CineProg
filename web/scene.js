@@ -5,7 +5,7 @@
 // Les quatre scènes sont dans la page ; decors.css n'affiche que celle du décor en cours (body[data-genre]).
 // Animations coupées pour les personnes qui ont demandé moins d'animations (prefers-reduced-motion).
 
-const THRILLER_COUTEAU = `
+export const THRILLER_COUTEAU = `
 <svg viewBox="0 0 120 460" aria-hidden="true">
   <defs>
     <linearGradient id="sd-lame" x1="0" x2="1"><stop offset="0" stop-color="#5d636e"/><stop offset=".45" stop-color="#d9dde3"/><stop offset=".55" stop-color="#aeb4bd"/><stop offset="1" stop-color="#6d737d"/></linearGradient>
@@ -38,7 +38,7 @@ const THRILLER_COULURES = `
   <circle class="sd-goutte-chute" cx="47.5" cy="74" r="3.6" fill="#b5080f"/>
 </svg>`;
 
-const lameEnergie = (cls, couleur) => `
+export const lameEnergie = (cls, couleur) => `
 <svg viewBox="0 0 120 460" aria-hidden="true" class="${cls}">
   <defs>
     <linearGradient id="sd-halo-${cls}" x1="0" x2="1"><stop offset="0" stop-color="${couleur}" stop-opacity="0"/><stop offset=".5" stop-color="${couleur}" stop-opacity=".9"/><stop offset="1" stop-color="${couleur}" stop-opacity="0"/></linearGradient>
@@ -59,7 +59,7 @@ const lameEnergie = (cls, couleur) => `
   </g>
 </svg>`;
 
-const REVOLVER = `
+export const REVOLVER = `
   <g class="sd-revolver">
     <rect x="96" y="31" width="96" height="11" rx="2" fill="#3c3d43"/>
     <rect x="186" y="25" width="4" height="7" fill="#3c3d43"/>
@@ -90,7 +90,7 @@ const WESTERN_TOURNE = `
   <g transform="translate(160 330) scale(-1 1) rotate(-62) translate(76 68)"><g class="sd-pirouette"><g transform="translate(-76 -68)">${REVOLVER}</g></g></g>
 </svg>`;
 
-const EPEE_VIKING = `
+export const EPEE_VIKING = `
 <svg viewBox="0 0 120 460" aria-hidden="true">
   <defs>
     <linearGradient id="sd-acier" x1="0" x2="1"><stop offset="0" stop-color="#7b8189"/><stop offset=".5" stop-color="#e6e9ec"/><stop offset="1" stop-color="#8a9098"/></linearGradient>

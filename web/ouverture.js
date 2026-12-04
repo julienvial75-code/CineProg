@@ -1,0 +1,211 @@
+// Écran d'ouverture : à l'arrivée sur le site, le logo s'affiche au milieu de l'écran pendant environ 3 secondes
+// et l'arme du décor choisi le coupe le long du trait pointillé (l'axe de coupe de la pellicule) :
+// Thriller : le couteau ensanglanté tranche, le sang perle ; Science-fiction : la lame d'énergie, bords incandescents ;
+// Western : le revolver tire le long du trait ; Fantasy : l'épée viking, étincelles dorées.
+//
+// Une seule fois par onglet (sessionStorage « cineprog.ouverture ») : le petit script en tête d'index.html décide et pose
+// la classe « ouverture » sur <html>, ce qui couvre la page dès le premier affichage (decors.css). Ce module joue
+// l'animation puis retire le tout. Ajouter « ?ouverture » à l'adresse la rejoue à chaque chargement.
+// Un clic, une touche ou un toucher la passe. Moins d'animations demandé : le logo seul, immobile, un peu plus d'une seconde.
+// Pur ornement : aucune lecture de la base, ignoré des lecteurs d'écran. Les armes sont celles des décors (scene.js).
+import { THRILLER_COUTEAU, lameEnergie, REVOLVER, EPEE_VIKING } from "./scene.js";
+
+const NS = "http://www.w3.org/2000/svg";
+// Axe de coupe du logo : de (36,6) à (28,58), centré en (32,32), penché de 8,75° sur la verticale
+const ANGLE = (Math.atan2(8, 52) * 180) / Math.PI;
+const DUREE = 3000, FONDU = 400;
+
+// les dessins de scene.js, sans leur balise <svg> et avec des identifiants à eux (pas de collision avec la scène du décor)
+const interieur = (svg) => svg.replace(/^\s*<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "").replace(/(id="|url\(#)sd-/g, "$1ov-");
+const sansClasses = (svg) => svg.replace(/ class="sd-[^"]*"/g, "");
+// Chaque arme est placée pointe à l'origine, le corps vers le haut (y négatif) : elle descend pointe en avant le long de l'axe.
+const COUTEAU = `<g transform="scale(.29) translate(-51 -318)">${sansClasses(interieur(THRILLER_COUTEAU)
+  .replace(/<ellipse class="sd-(flaque|eclat)"[^>]*\/>/g, "").replace(/<path class="sd-goutte[^"]*"[^>]*\/>/g, ""))}</g>`;
+const LAME = `<g transform="rotate(180) scale(.27) translate(-60 -16)">${interieur(lameEnergie("ov-cyan", "#3fe0ff")).replace(/ class="sd-(balance|voyant)"/g, "")}</g>`;
+const EPEE = `<g transform="scale(.215) translate(-60 -446)">${sansClasses(interieur(EPEE_VIKING)).replace("<g fill=\"none\" stroke=\"#f3d27a\"", "<g class=\"ov-runes\" fill=\"none\" stroke=\"#f3d27a\"")}</g>`;
+// le revolver au-dessus du logo, canon pointé vers le bas le long de l'axe, bouche du canon en (0, -34)
+const BOUCHE = -34;
+const PISTOLET = `<g transform="translate(0 ${BOUCHE}) scale(.33) rotate(90) translate(-192 -36.5)">${REVOLVER.replace(/ class="sd-[^"]*"/g, "")}</g>`;
+
+const LOGO = `
+  <g class="ov-moitie ov-gauche"><path fill="currentColor" fill-rule="evenodd" d="M6 14h22l-6 36H6z M10 18h3v3h-3z M10 26h3v3h-3z M10 34h3v3h-3z M10 42h3v3h-3z"/><circle class="plein" cx="20" cy="32" r="5"/></g>
+  <g class="ov-moitie ov-droite"><path fill="currentColor" fill-rule="evenodd" d="M42 14h16v36H36z M51 18h3v3h-3z M51 26h3v3h-3z M51 34h3v3h-3z M51 42h3v3h-3z"/><circle class="coupe" cx="44" cy="32" r="5" fill="none" stroke-width="2.5"/></g>
+  <path class="coupe ov-pointilles" d="M36 6 28 58" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 3"/>`;
+
+// les effets (gouttes, étincelles, fumée…) restent invisibles avant leur tour et après leur passage
+const el = (nom, attrs = {}) => { const e = document.createElementNS(NS, nom); e.setAttribute("opacity", 0); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+const hasard = (a, b) => a + Math.random() * (b - a);
+
+export function jouerOuverture() {
+  const racine = document.documentElement;
+  if (!racine.classList.contains("ouverture")) return;
+  const genre = document.body.dataset.genre || "thriller";
+  const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const ecran = document.createElement("div");
+  ecran.className = "ouverture-ecran";
+  ecran.setAttribute("aria-hidden", "true");
+  ecran.innerHTML = `
+    <div class="ov-centre">
+      <svg class="ov-svg" viewBox="-8 -8 80 80" overflow="visible">
+        <g class="ov-logo">${LOGO}</g>
+        <g transform="translate(32 32) rotate(${ANGLE.toFixed(3)})">
+          <g class="ov-effets"></g>
+          <line class="ov-halo" x1="0" y1="-30" x2="0" y2="30" pathLength="60"/>
+          <line class="ov-entaille" x1="0" y1="-30" x2="0" y2="30" pathLength="60"/>
+          <g class="ov-arme"></g>
+        </g>
+      </svg>
+      <p class="ov-nom"><span>Match</span><span class="cut">Cut</span></p>
+    </div>`;
+  document.body.appendChild(ecran);
+
+  const $ = (s) => ecran.querySelector(s);
+  const anime = (cible, images, options) => cible.animate(images, { fill: "both", ...options });
+  const effet = (cible, images, options) => cible.animate(images, { fill: "forwards", ...options });
+  let fini = false, minuteur;
+  const fermer = (fondu = FONDU) => {
+    if (fini) return;
+    fini = true;
+    clearTimeout(minuteur);
+    const fin = () => { ecran.remove(); racine.classList.remove("ouverture"); };
+    anime(ecran, [{ opacity: 1 }, { opacity: 0 }], { duration: fondu, easing: "ease-in" }).finished.then(fin, fin);
+  };
+  ["pointerdown", "keydown", "wheel"].forEach(t => addEventListener(t, () => fermer(200), { once: true, passive: true }));
+
+  // le logo apparaît, entier (les deux moitiés de pellicule jointes) ; le nom apparaît une fois la coupe faite
+  const nom = $(".ov-nom"), pointilles = $(".ov-pointilles");
+  if (calme) {
+    minuteur = setTimeout(() => fermer(), 1300);
+    return;
+  }
+  anime($(".ov-logo"), [{ opacity: 0, transform: "scale(.82)" }, { opacity: 1, transform: "scale(1)" }], { duration: 450, easing: "cubic-bezier(.2,.8,.3,1)" });
+  pointilles.style.opacity = 0;
+  nom.style.opacity = 0;
+  const jointes = (cote) => `translate(${cote * 7}px, 0)`;
+  const gauche = $(".ov-gauche"), droite = $(".ov-droite");
+  gauche.style.transform = jointes(1);
+  droite.style.transform = jointes(-1);
+
+  const PLAN = { thriller: trancher, sf: trancher, fantasy: trancher, western: tirer }[genre] || trancher;
+  const coupe = PLAN(genre, ecran);                       // instant (ms) où la coupe est faite
+
+  // les deux moitiés s'écartent d'un coup, avec un petit rebond ; le trait pointillé et le nom apparaissent
+  const ecart = (cote) => [
+    { transform: jointes(cote) },
+    { transform: `translate(${-cote * 2.5}px, ${cote * 1.5}px) rotate(${-cote * 4}deg)`, offset: .4 },
+    { transform: "translate(0, 0) rotate(0deg)" }];
+  anime(gauche, ecart(1), { duration: 520, delay: coupe, easing: "cubic-bezier(.2,.9,.3,1)" });
+  anime(droite, ecart(-1), { duration: 520, delay: coupe, easing: "cubic-bezier(.2,.9,.3,1)" });
+  anime(pointilles, [{ opacity: 0 }, { opacity: 1 }], { duration: 350, delay: coupe + 350 });
+  anime(nom, [{ opacity: 0, transform: "translateY(10px)", letterSpacing: ".3em" }, { opacity: 1, transform: "translateY(0)", letterSpacing: "" }],
+    { duration: 600, delay: coupe + 300, easing: "cubic-bezier(.2,.8,.3,1)" });
+  minuteur = setTimeout(() => fermer(), DUREE - FONDU);
+
+  // ---------- Thriller, Science-fiction, Fantasy : la lame descend, pointe en avant, le long de l'axe ----------
+  function trancher(g) {
+    const arme = $(".ov-arme"), entaille = $(".ov-entaille"), halo = $(".ov-halo");
+    arme.innerHTML = { thriller: COUTEAU, sf: LAME, fantasy: EPEE }[g];
+    const depart = 520, duree = 620, haut = -260, bas = 330;
+    const part = (y) => (y - haut) / (bas - haut);           // fraction du trajet où la pointe passe à la hauteur y
+    anime(arme, [{ transform: `translateY(${haut}px)` }, { transform: `translateY(${bas}px)` }], { duration: duree, delay: depart, easing: "linear" });
+    // l'entaille suit la pointe, puis s'éteint (la lame d'énergie laisse des bords incandescents plus longtemps)
+    const trace = [{ strokeDashoffset: 60, offset: 0 }, { strokeDashoffset: 60, offset: part(-30) }, { strokeDashoffset: 0, offset: part(30) }, { strokeDashoffset: 0, offset: 1 }];
+    anime(entaille, trace, { duration: duree, delay: depart });
+    anime(halo, trace, { duration: duree, delay: depart });
+    const coupe = depart + duree * part(30);
+    const tenue = g === "sf" ? 900 : 380;
+    [entaille, halo].forEach(e => anime(e, [{ opacity: 1 }, { opacity: 1, offset: .4 }, { opacity: 0 }], { duration: tenue, delay: coupe + 60, composite: "replace" }));
+    if (g === "thriller") sang(coupe);
+    if (g === "sf") etincelles(coupe, depart + duree * part(-30), { couleurs: ["#e9fdff", "#3fe0ff", "#ffb347"], n: 16, forme: "trait" });
+    if (g === "fantasy") {
+      etincelles(coupe, depart + duree * part(-30), { couleurs: ["#fff3c2", "#f0d07a", "#e7c766"], n: 12, forme: "etoile" });
+      const runes = arme.querySelector(".ov-runes");
+      if (runes) anime(runes, [{ opacity: .4 }, { opacity: 1 }, { opacity: .4 }], { duration: 400, delay: depart + 150 });
+    }
+    return coupe;
+  }
+
+  // ---------- Western : le revolver, au-dessus du logo, tire le long de l'axe ----------
+  function tirer() {
+    const arme = $(".ov-arme"), entaille = $(".ov-entaille"), halo = $(".ov-halo");
+    arme.innerHTML = `<g class="ov-revolver">${PISTOLET}</g>`;
+    const revolver = arme.firstElementChild;
+    const visee = 820;
+    anime(revolver, [{ transform: "translateY(-190px)", opacity: 0 }, { transform: "translateY(0)", opacity: 1 }], { duration: 520, delay: 200, easing: "cubic-bezier(.2,.8,.3,1)" });
+    anime(arme, [{ transform: "translateY(0)" }, { transform: "translateY(-9px) rotate(6deg)", offset: .25 }, { transform: "translateY(0) rotate(0)" }],
+      { duration: 380, delay: visee, easing: "ease-out" });
+    // éclair à la bouche du canon
+    const effets = $(".ov-effets");
+    const eclair = el("path", { class: "ov-eclair", d: "M0 -14 L3 -5 L11 -8 L5 -1 L9 6 L1 3 L-3 10 L-3 2 L-11 4 L-5 -2 L-10 -9 L-2 -5Z", transform: `translate(0 ${BOUCHE + 3})` });
+    effets.appendChild(eclair);
+    effet(eclair, [{ opacity: 0, transform: `translate(0px, ${BOUCHE + 3}px) scale(.2)` }, { opacity: 1, transform: `translate(0px, ${BOUCHE + 5}px) scale(1.25)`, offset: .3 },
+      { opacity: 0, transform: `translate(0px, ${BOUCHE + 6}px) scale(.6)` }], { duration: 170, delay: visee, easing: "ease-out" });
+    // la balle file le long de l'axe et trace l'entaille
+    const balle = el("line", { class: "ov-balle", x1: 0, y1: 0, x2: 0, y2: 16 });
+    effets.appendChild(balle);
+    const vol = 150, debut = BOUCHE + 2, fin = 320, part = (y) => (y - debut) / (fin - debut);
+    effet(balle, [{ transform: `translateY(${debut}px)`, opacity: 1 }, { transform: `translateY(${fin}px)`, opacity: 0 }], { duration: vol, delay: visee, easing: "linear" });
+    const trace = [{ strokeDashoffset: 60, offset: 0 }, { strokeDashoffset: 60, offset: part(-30) }, { strokeDashoffset: 0, offset: part(30) }, { strokeDashoffset: 0, offset: 1 }];
+    anime(entaille, trace, { duration: vol, delay: visee });
+    anime(halo, trace, { duration: vol, delay: visee });
+    const coupe = visee + vol * part(30);
+    [entaille, halo].forEach(e => anime(e, [{ opacity: 1 }, { opacity: 1, offset: .3 }, { opacity: 0 }], { duration: 650, delay: coupe + 40, composite: "replace" }));
+    etincelles(coupe, visee + vol * part(-30), { couleurs: ["#ffe08a", "#ff9a3c", "#fff"], n: 10, forme: "trait" });
+    // fumée qui monte du canon
+    const fumee = el("g", { fill: "url(#ov-fumee)" });
+    fumee.innerHTML = `<defs><radialGradient id="ov-fumee"><stop offset="0" stop-color="#d8c7ad" stop-opacity=".7"/><stop offset=".6" stop-color="#bba98e" stop-opacity=".3"/><stop offset="1" stop-color="#bba98e" stop-opacity="0"/></radialGradient></defs>`;
+    fumee.setAttribute("opacity", 1);
+    effets.appendChild(fumee);
+    for (let i = 0; i < 7; i++) {
+      const bouffee = el("circle", { r: hasard(3, 5), cx: 0, cy: 0 });
+      fumee.appendChild(bouffee);
+      const x = hasard(-7, 7);
+      effet(bouffee, [{ transform: `translate(0px, ${BOUCHE - 2}px) scale(.4)`, opacity: 0 }, { opacity: 1, offset: .15 },
+        { transform: `translate(${x}px, ${BOUCHE - 40 - i * 4}px) scale(${hasard(2.4, 3.4)})`, opacity: 0 }],
+        { duration: hasard(1200, 1600), delay: visee + 60 + i * 110, easing: "ease-out" });
+    }
+    return coupe;
+  }
+
+  // ---------- Effets : sang, étincelles ----------
+  function sang(coupe) {
+    const effets = $(".ov-effets");
+    // gouttes projetées de part et d'autre de l'entaille
+    for (let i = 0; i < 9; i++) {
+      const y = hasard(-24, 24), cote = i % 2 ? 1 : -1;
+      const goutte = el("circle", { class: "ov-sang", r: hasard(.7, 1.6), cx: 0, cy: 0 });
+      effets.appendChild(goutte);
+      const dx = cote * hasard(5, 16), dy = y + hasard(-6, 2);
+      effet(goutte, [{ transform: `translate(0px, ${y}px)`, opacity: 1 }, { transform: `translate(${dx}px, ${dy}px)`, opacity: 1, offset: .35 },
+        { transform: `translate(${dx * 1.2}px, ${dy + 40}px)`, opacity: 0 }], { duration: hasard(800, 1200), delay: coupe - 60 + (y + 30) * 1.5, easing: "cubic-bezier(.3,0,.8,.6)" });
+    }
+    // le sang perle au bas de l'entaille puis tombe, goutte à goutte
+    [0, 380, 700].forEach((retard, i) => {
+      const goutte = el("path", { class: "ov-sang", d: "M0 -4C-2 0 -3 2 -3 3.5A3 3 0 0 0 3 3.5C3 2 2 0 0 -4Z" });
+      effets.appendChild(goutte);
+      const x = [-.5, 1.5, -1.5][i];
+      effet(goutte, [{ transform: `translate(${x}px, 24px) scale(0)`, opacity: 1 }, { transform: `translate(${x}px, 27px) scale(.9, 1.1)`, offset: .45 },
+        { transform: `translate(${x}px, 29px) scale(.85, 1.25)`, offset: .55 }, { transform: `translate(${x}px, 120px) scale(.8, 1.3)`, opacity: 1, offset: .99 },
+        { transform: `translate(${x}px, 120px) scale(.8, 1.3)`, opacity: 0 }], { duration: 1100, delay: coupe + 150 + retard, easing: "cubic-bezier(.6,0,.9,.5)" });
+    });
+  }
+
+  function etincelles(enBas, enHaut, { couleurs, n, forme }) {
+    const effets = $(".ov-effets");
+    for (let i = 0; i < n; i++) {
+      const y = hasard(-26, 26), cote = i % 2 ? 1 : -1, couleur = couleurs[i % couleurs.length];
+      const quand = enHaut + (enBas - enHaut) * (y + 30) / 60;   // naît quand la trace passe à sa hauteur (instants en haut et en bas de l'entaille)
+      const dx = cote * hasard(8, 22), dy = hasard(-10, 10);
+      let point;
+      if (forme === "etoile") point = el("path", { d: "M0 -3L.8 -.8 3 0 .8 .8 0 3-.8 .8-3 0-.8-.8Z", fill: couleur });
+      else point = el("line", { x1: 0, y1: 0, x2: cote * 3, y2: dy / 4, stroke: couleur, "stroke-width": .9, "stroke-linecap": "round" });
+      effets.appendChild(point);
+      effet(point, [{ transform: `translate(0px, ${y}px) scale(1) rotate(0deg)`, opacity: 1 },
+        { transform: `translate(${dx}px, ${y + dy + (forme === "etoile" ? 0 : 6)}px) scale(${forme === "etoile" ? 1.4 : .4}) rotate(${forme === "etoile" ? 90 : 0}deg)`, opacity: 0 }],
+        { duration: hasard(450, 800), delay: quand, easing: "cubic-bezier(.1,.7,.3,1)" });
+    }
+  }
+}
+
+jouerOuverture();
