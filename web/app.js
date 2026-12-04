@@ -1,7 +1,7 @@
 // Point d'entrée du site : choisir ses salles (#salles), dire quand on est libre (#dispos, étape 4), voir les séances et
 // composer sa journée en les enchaînant (#seances, étapes 3 et 6), la retrouver sur un calendrier (#calendrier, étape 7).
 // Les salles choisies, les disponibilités et les préférences d'affichage restent dans le navigateur (aucun compte).
-import { chargerCinemas, chargerSeances, dernierReleve, chargerTrajets, chargerDoubles } from "./donnees.js";
+import { chargerCinemas, chargerSeances, dernierReleve, chargerTrajets, chargerDoubles, semaineComplete } from "./donnees.js";
 import { decoderTable, trajetsEntre, creerTableTrajets } from "./logique/trajets.js";
 import { isoJour, JOURS, plusJours } from "./logique/jours.js";
 import { lireDispos, erreurDisponibilites } from "./logique/disponibilites.js";
@@ -12,7 +12,7 @@ import { lienReservation } from "./logique/reservation.js";
 import { CLES, fusionner, exportDonnees } from "./logique/synchro.js";
 import { lireEpingles, versEpingle, cleEpingle, estEpinglee, basculerEpingle, filmsProgrammesAilleurs, nbAVenir, seancesDuJour, semainesCalendrier, fichierIcs, MAX_PAR_JOUR } from "./logique/calendrier.js";
 import {
-  rechercherCinemas, parArrondissement, joursProposes, libelleJour, seancesAPlat, filtrerSeances, parFilm, parCinema,
+  rechercherCinemas, parArrondissement, joursProposes, libelleJour, finProgrammeComplet, HORIZON_JOURS, seancesAPlat, filtrerSeances, parFilm, parCinema,
   lireSalles, lieuCinema, raisonHorsCreneau,
 } from "./logique/programme.js";
 import { parRubrique, rubriqueFilm } from "./logique/rubriques.js";
@@ -285,11 +285,33 @@ const filmsMasquesDuJour = () => { const ids = idsMasques(); return new Set(tout
 const creneauxProposes = () => etat.horsCreneaux ? { dispos: null, empechements: [] } : { dispos: etat.dispos, empechements: etat.empechements };
 const optionsEnch = () => ({ trajets: etat.trajets || creerTableTrajets(), reglages: etat.reglages, ...creneauxProposes(), exclure: filmsMasquesDuJour() });
 
+// Les jours : aujourd'hui et les 4 semaines suivantes. Un repère « semaine du … » ouvre chaque semaine de cinéma (mercredi) ;
+// les jours d'après le programme complet (publié le mardi) sont en pointillés : seules les séances déjà annoncées y figurent.
+let semaineCompletePubliee = null;      // mercredi de la semaine du dernier passage complet (etat/releve), lu au démarrage
+const finComplet = () => finProgrammeComplet(aujourdhui(), semaineCompletePubliee);
 function afficherJours() {
   const auj = aujourdhui();
   if (!etat.jour || etat.jour < auj) etat.jour = auj;
-  $("jours").innerHTML = joursProposes(auj).map(j => `<button type="button" role="tab" data-jour="${j.iso}" aria-selected="${j.iso === etat.jour}" title="${echapper(j.long)}">${echapper(j.court)}</button>`).join("");
+  if (etat.jour > plusJours(auj, HORIZON_JOURS)) etat.jour = auj;
+  const fin = finComplet(), bande = $("jours");
+  const defile = bande.scrollLeft, premiere = !bande.childElementCount;
+  bande.innerHTML = joursProposes(auj).map((j, i) => {
+    const d = new Date(j.iso + "T12:00:00");
+    const repere = i > 0 && d.getDay() === 3 ? `<span class="repere-semaine" aria-hidden="true">${d.getDate() === 1 ? "1er" : d.getDate()} ${MOIS_COURTS[d.getMonth()]}</span>` : "";
+    const annonce = j.iso > fin;
+    return `${repere}<button type="button" role="tab" data-jour="${j.iso}" aria-selected="${j.iso === etat.jour}"${annonce ? ` class="annonce"` : ""} title="${echapper(j.long)}${annonce ? " : séances déjà annoncées seulement" : ""}">${echapper(j.court)}</button>`;
+  }).join("");
+  bande.scrollLeft = defile;
+  const choisi = bande.querySelector("[aria-selected=true]");
+  if (premiere && choisi && choisi.offsetLeft + choisi.offsetWidth > bande.clientWidth) bande.scrollLeft = choisi.offsetLeft - 40;
+  const note = $("note-annonce");
+  note.hidden = etat.jour <= fin;
+  if (!note.hidden) {
+    const mercredi = plusJours(etat.jour, -((new Date(etat.jour + "T12:00:00").getDay() - 3 + 7) % 7));
+    note.textContent = `Le programme complet de ce jour sort le ${libelleJour(plusJours(mercredi, -1), auj).long}. D'ici là, tu vois seulement les séances déjà annoncées : avant-premières, reprises, ciné-clubs, grandes sorties.`;
+  }
 }
+const MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 $("jours").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-jour]");
   if (!b) return;
@@ -445,6 +467,7 @@ async function afficherSeances({ sansCharger = false } = {}) {
       : etat.vo && toutes.length ? "Aucune séance en VO ce jour-là dans tes salles."
       : passees ? "Les séances d'aujourd'hui sont terminées. Regarde demain !"
       : toutes.length ? "Tu as déjà vu ou programmé tous les films de ce jour-là. Coche « Revoir les films vus » pour les retrouver."
+      : etat.jour > finComplet() ? "Aucune séance annoncée pour l'instant ce jour-là dans tes salles. Reviens après le mardi qui précède : le programme complet sera là."
       : "Pas encore d'horaires pour ce jour-là dans tes salles. Les programmes de la semaine sortent le mardi.";
     $("programme").innerHTML = `<p class="vide">${pourquoi}</p>`;
     return;
@@ -756,7 +779,7 @@ async function afficherCalendrier() {
   if (!etat.trajets && etat.salles.length) { if (await tableTrajets()) afficherCalendrier(); }
 }
 function celluleJour(j, seances, auj) {
-  const enchainable = !j.passe && j.iso <= plusJours(auj, 7);
+  const enchainable = !j.passe && j.iso <= plusJours(auj, HORIZON_JOURS);
   return `<div class="jour-cal ${seances.length ? "" : "vide"} ${j.passe ? "passe" : ""} ${j.aujourdhui ? "auj" : ""}">
     <h3><span class="nom-jour">${j.nom.slice(0, 3)}<span class="long">${j.nom.slice(3)}</span></span> ${Number(j.iso.slice(8))}${j.aujourdhui ? ` <em>aujourd'hui</em>` : ""}</h3>
     ${seances.map(s => blocSeance(s, j)).join("")}
@@ -1006,6 +1029,7 @@ async function demarrer() {
   try { redirige = !!localStorage.getItem("cineprog._redirection"); } catch {}
   if (redirige) finirConnexionRedirigee();
   else if (connu) moduleCompte().catch(() => { compte.echec = true; majBoutonCompte(); messageCompte("Impossible de joindre ton compte pour le moment."); });
+  semaineComplete().then(s => { semaineCompletePubliee = s; afficherJours(); }).catch(() => {});
   const maj = await dernierReleve();
   if (maj) $("maj").textContent = `Horaires mis à jour le ${new Date(maj).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" })}.`;
 }

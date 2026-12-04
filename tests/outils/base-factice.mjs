@@ -6,7 +6,8 @@
 //   const base = await brancherBaseFactice(context);          // avant d'ouvrir la page
 //   … base.lectures : nombre de documents demandés à la base factice (pour vérifier la sobriété du site)
 //
-// Les cinémas sont les vrais (releve/cinemas.js) ; les films et les séances sont inventés, sur 8 jours à partir d'aujourd'hui.
+// Les cinémas sont les vrais (releve/cinemas.js) ; les films et les séances sont inventés : programme complet jusqu'au mardi
+// qui suit, puis quelques séances annoncées (avant-premières, reprises) jusqu'à 4 semaines, comme le relevé « lointain ».
 // Toute adresse de la vraie base qui n'est pas imitée ici est refusée (erreur 418), jamais transmise.
 import { CINEMAS } from "../../releve/cinemas.js";
 
@@ -28,6 +29,12 @@ const FILMS = [
   { id: "f5", t: "Avant l'aube", a: 2026, d: 97, g: ["Comédie"], so: ["2026-12-16"] },
   { id: "f6", t: "Le Château des brumes", a: 2026, d: 119, g: ["Fantastique"], so: ["2026-11-25"] },
 ];
+// séances annoncées loin à l'avance
+const ANNONCES = [
+  { id: "f7", t: "Les Heures claires", a: 2027, d: 108, g: ["Drame"], so: ["2027-02-03"], s: [{ h: "20:00", v: "VO", ap: 1 }] },
+  { id: "f8", t: "Le Voyage fantastique", a: 1966, d: 100, g: ["Science-fiction"], so: ["1966-08-24"], s: [{ h: "18:30", v: "VO" }] },
+  { id: "f9", t: "Rio Bravo", a: 1959, d: 141, g: ["Western"], so: ["1959-04-15"], s: [{ h: "21:00", v: "VO" }] },
+];
 const HEURES = ["11:00", "13:30", "14:15", "16:00", "17:45", "19:30", "20:10", "21:45"];
 
 const jourParis = (decalage = 0) => {
@@ -45,18 +52,31 @@ function seancesFactices(c, j, rang) {
   return { cinema: c, jour: j, films };
 }
 
+// Séances annoncées d'un cinéma pour un jour lointain : un cinéma sur trois, un jour sur trois environ
+function annoncesFactices(c, j, rang) {
+  const n = Number(j.slice(-2));
+  if (rang % 3 !== 0 || (n + rang) % 3) return null;
+  return { cinema: c, jour: j, films: [ANNONCES[(n + rang) % ANNONCES.length]] };
+}
+
 export async function brancherBaseFactice(context, { avecListeCinemas = true } = {}) {
-  const jours = Array.from({ length: 8 }, (_, i) => jourParis(i));
+  // fin du programme complet : le mardi qui suit (ou aujourd'hui si c'est mardi), comme après le passage complet du mardi
+  const auj = jourParis(0), jsem = new Date(auj + "T12:00:00Z").getUTCDay();
+  const nbComplet = jsem === 2 ? 8 : ((2 - jsem + 7) % 7) + 1;
+  const jours = Array.from({ length: nbComplet }, (_, i) => jourParis(i));
+  const lointains = Array.from({ length: 29 - nbComplet }, (_, i) => jourParis(nbComplet + i));
+  const mercredi = jourParis(nbComplet - 7);
   const actifs = CINEMAS.map((c, i) => ({ ...c, actif: i % 4 !== 3 }));
   const rang = new Map(CINEMAS.map((c, i) => [c.id, i]));
   const maintenant = new Date().toISOString();
   const docs = new Map([
-    ["etat/releve", { complet: { debut: maintenant, fin: maintenant, termine: true }, quotidien: { fin: maintenant, termine: true } }],
+    ["etat/releve", { complet: { debut: maintenant, fin: maintenant, termine: true, semaine: mercredi }, quotidien: { fin: maintenant, termine: true }, lointain: { fin: maintenant, termine: true } }],
     ["etat/versions", { doubles: ["f2", "f3"] }],
   ]);
   if (avecListeCinemas) docs.set("etat/cinemas", { liste: actifs.map(({ id, nom, adresse, arrondissement, actif }) => ({ id, nom, adresse, arrondissement, actif })) });
   for (const c of actifs) docs.set(`cinemas/${c.id}`, { nom: c.nom, adresse: c.adresse, arrondissement: c.arrondissement, actif: c.actif });
   for (const c of CINEMAS) for (const j of jours) { const s = seancesFactices(c.id, j, rang.get(c.id)); if (s) docs.set(`seances/${c.id}_${j}`, s); }
+  for (const c of CINEMAS) for (const j of lointains) { const s = annoncesFactices(c.id, j, rang.get(c.id)); if (s) docs.set(`seances/${c.id}_${j}`, s); }
 
   const etat = { lectures: 0, demandes: 0 };
   const json = (route, status, corps) => route.fulfill({ status, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(corps) });

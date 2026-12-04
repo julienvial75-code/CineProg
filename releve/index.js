@@ -2,6 +2,8 @@
 //
 //   MODE=complet    le mardi : tous les cinémas, 8 jours (≈ 1 000 pages, une toutes les 10 s)
 //   MODE=quotidien  chaque matin : aujourd'hui et demain, plus les jours restés à relire
+//   MODE=lointain   le mercredi et le samedi : tous les cinémas, de la fin de la semaine publiée jusqu'à 4 semaines (séances déjà
+//                   annoncées : avant-premières, reprises, ciné-clubs…), en sautant les jours où AlloCiné dit « rien jusqu'au … »
 //   MODE=essai      quelques cinémas, aujourd'hui et demain, rien n'est écrit (aucun secret nécessaire) : vérifie qu'AlloCiné répond
 //
 // Variables : FIREBASE_SERVICE_ACCOUNT (clé du compte de service, secret GitHub), DRY_RUN=1 (tout lire, ne rien écrire),
@@ -11,19 +13,19 @@
 // Base Firestore (lisible par le site, voir firestore.rules) :
 //   cinemas/{id}                 { nom, adresse, arrondissement, actif, majLe }
 //   seances/{id}_{AAAA-MM-JJ}    { cinema, jour, majLe, films: [{ id, t, to?, a?, d?, p?, g?, so?, rs?, s: [{ h, n?, v?, r?, f?, ap? }] }] }
-//   etat/releve                  { complet: {…}, quotidien: {…} } : date et bilan des derniers passages (affichables par le site)
+//   etat/releve                  { complet: {…}, quotidien: {…}, lointain: {…} } : date et bilan des derniers passages (affichables par le site)
 //   etat/versions                { doubles: [idFilm], majLe } : films proposés aussi en VO dans Paris, pour le filtre VO du site
 //   systeme/releve               { aRelire: [{ c, j, n }] } : jours à relire par les passages quotidiens (privé)
 import { appendFileSync } from "node:fs";
 import { CINEMAS } from "./cinemas.js";
 import { UA_ALLOCINE, lireJour } from "./allocine.js";
 import { filmsDoubles } from "../web/logique/versions.js";
-import { isoParis, joursComplet, semaineVisee, bilanComplet, aLireQuotidien, bilanQuotidien, refusRienDePublie, nouveauxCinemas } from "./plan.js";
+import { isoParis, joursComplet, semaineVisee, bilanComplet, aLireQuotidien, bilanQuotidien, refusRienDePublie, nouveauxCinemas, joursLointain, bilanLointain } from "./plan.js";
 
 const MODE = process.env.MODE || "quotidien";
 const ESSAI = MODE === "essai";
 const DRY_RUN = ESSAI || process.env.DRY_RUN === "1";
-const PAUSE_MS = Number(process.env.PAUSE_MS) || { complet: 10000, quotidien: 5000, essai: 2000 }[MODE] || 5000;
+const PAUSE_MS = Number(process.env.PAUSE_MS) || { complet: 10000, quotidien: 5000, lointain: 4000, essai: 2000 }[MODE] || 5000;
 const pause = (ms) => new Promise(r => setTimeout(r, ms));
 const maintenant = new Date();
 const aujourdhui = isoParis(maintenant);
@@ -34,7 +36,7 @@ const finir = (code = 0) => {
   process.exit(code);
 };
 
-if (!["complet", "quotidien", "essai"].includes(MODE)) { noter(`Mode inconnu : ${MODE}`); finir(1); }
+if (!["complet", "quotidien", "lointain", "essai"].includes(MODE)) { noter(`Mode inconnu : ${MODE}`); finir(1); }
 
 // --- réseau : une requête AlloCiné, avec nouvelles tentatives sur les pannes passagères ---
 let premiereReponse = null;     // mode essai : pour afficher la forme des données reçues
@@ -251,6 +253,84 @@ if (MODE === "complet") {
   noter(`${actifs.size} cinémas sur ${CINEMAS.length} ont des séances ; ${compterSeances(r.lus, aEcrire)} séances enregistrées sur ${aEcrire.size} jours de cinéma.`);
   noter(`${r.pages + rattrapes} pages lues en ${duree()} ; ${manques.length} jours sans réponse après rattrapage (${rattrapes} rattrapés, ${refusRien} refus « rien de publié » non retentés) ; ${aRelire.length} jours à relire demain matin ; ${efface} jours passés effacés ; ${nbDoubles} films proposés en VO et en VF.`);
   if (manques.length) noter(`Jours sans réponse : ${manques.slice(0, 15).join(", ")}${manques.length > 15 ? "…" : ""} (première erreur : ${r.premiereErreur})`);
+  if (DRY_RUN) noter("Essai à blanc : rien n'a été écrit dans la base.");
+  finir(0);
+}
+
+// ============================== lointain ==============================
+// Jours lointains : la plupart des cinémas n'y ont rien ou presque. Un jour « rien de publié » donne le prochain jour annoncé
+// (nextDate) : les jours d'entre les deux sont sautés sans être lus. Les jours avec séances sont enregistrés ; un document
+// déjà en base pour un jour désormais sans séance (séance annulée) est effacé.
+if (MODE === "lointain") {
+  if (process.env.SAUTER_SI_FAIT === "1" && etatRef) {
+    const etat = (await etatRef.get()).data() || {};
+    if (etat.lointain?.jour === aujourdhui && etat.lointain?.termine) { noter(`Jours lointains déjà relevés aujourd'hui (${etat.lointain.fin}). Rien à faire.`); finir(0); }
+  }
+  const jours = joursLointain(aujourdhui);
+  // essai à blanc sur quelques cinémas (pull request) : LOINTAIN_CINEMAS=C0159,C2954…
+  const ids = DRY_RUN && process.env.LOINTAIN_CINEMAS ? process.env.LOINTAIN_CINEMAS.split(",").map(x => x.trim()) : CINEMAS.map(c => c.id);
+  const du = jours[0], au = jours[jours.length - 1];
+  noter(`Passage lointain : ${ids.length} cinémas, du ${du} au ${au} (${jours.length} jours), une page toutes les ${PAUSE_MS / 1000} s au plus.`);
+  if (etatRef && !DRY_RUN) await etatRef.set({ lointain: { jour: aujourdhui, debut: maintenant.toISOString(), termine: false } }, { merge: true });
+  const lus = new Map();       // « c|j » → { films } | { saute } | { echec, message, refus? }
+  let pages = 0, reussis = 0, echecs = 0, sautes = 0, premiereErreur = null;
+  for (const c of ids) {
+    for (let i = 0; i < jours.length; i++) {
+      const j = jours[i];
+      try {
+        const r = await lireJour(c, j, lire, { attendre: pause });
+        pages += r.pages; reussis++;
+        lus.set(`${c}|${j}`, { films: r.films });
+        if (r.vide && r.suivant && r.suivant > j) {
+          while (i + 1 < jours.length && jours[i + 1] < r.suivant) { lus.set(`${c}|${jours[++i]}`, { saute: true }); sautes++; }
+        } else if (r.vide && r.suivant === null && !r.films.length) {
+          // « rien de publié » sans prochain jour : rien d'annoncé plus loin dans ce cinéma
+          while (i + 1 < jours.length) { lus.set(`${c}|${jours[++i]}`, { saute: true }); sautes++; }
+        }
+      } catch (e) {
+        echecs++; premiereErreur ||= e.message;
+        lus.set(`${c}|${j}`, { echec: true, message: e.message, ...(e.refusSansSeance ? { refus: true } : {}) });
+        if (reussis === 0 && echecs >= 10) {
+          noter(`⚠️ AlloCiné ne répond pas (${premiereErreur}). Rien n'a été modifié dans la base.`);
+          if (etatRef && !DRY_RUN) await etatRef.set({ lointain: { jour: aujourdhui, fin: new Date().toISOString(), termine: false, erreur: premiereErreur } }, { merge: true });
+          finir(1);
+        }
+      }
+      await pause(PAUSE_MS);
+    }
+    console.log(`… ${CINEMAS.find(x => x.id === c)?.nom} fini (${pages} pages, ${sautes} jours sautés, ${echecs} échecs)`);
+  }
+  // pannes passagères (pas les refus « no.showtime » : nombreux et presque toujours vrais sur les jours lointains) : un tour de rattrapage
+  let rattrapes = 0;
+  const pannes = [...lus].filter(([, r]) => r.echec && !r.refus).map(([k]) => k);
+  if (pannes.length) {
+    await pause(120000);
+    for (const k of pannes) {
+      const [c, j] = k.split("|");
+      try { const r = await lireJour(c, j, lire, { attendre: pause }); lus.set(k, { films: r.films }); rattrapes++; } catch {}
+      await pause(PAUSE_MS);
+    }
+  }
+  const resultats = new Map([...lus].map(([k, r]) => [k, r.saute ? { saute: true } : r.echec ? { echec: true, ...(r.refus ? { refus: true } : {}) } : { films: r.films.length }]));
+  let existants = new Set();
+  if (!DRY_RUN) {
+    const snap = await db.collection("seances").where("jour", ">=", du).where("jour", "<=", au).select().get();
+    existants = new Set(snap.docs.map(d => { const i = d.id.lastIndexOf("_"); return `${d.id.slice(0, i)}|${d.id.slice(i + 1)}`; }));
+  }
+  const { aEcrire, aEffacer } = bilanLointain(resultats, existants);
+  const n = await ecrire(aEcrire, lus);
+  if (!DRY_RUN && aEffacer.size) {
+    const lot = db.batch();
+    for (const k of aEffacer) { const [c, j] = k.split("|"); lot.delete(db.collection("seances").doc(`${c}_${j}`)); }
+    await lot.commit();
+  }
+  const nbSeances = compterSeances(lus, aEcrire);
+  const cinemasAvec = new Set([...aEcrire].map(k => k.split("|")[0])).size;
+  const manques = [...lus].filter(([, r]) => r.echec && !r.refus).length;
+  if (!DRY_RUN) await etatRef.set({ lointain: { jour: aujourdhui, debut: maintenant.toISOString(), fin: new Date().toISOString(), termine: true, du, au,
+    jours: n, seances: nbSeances, cinemas: cinemasAvec, efface: aEffacer.size, manques, erreur: null } }, { merge: true });
+  noter(`${nbSeances} séances annoncées enregistrées sur ${aEcrire.size} jours de cinéma (${cinemasAvec} cinémas) ; ${aEffacer.size} jours devenus vides effacés.`);
+  noter(`${pages + rattrapes} pages lues en ${duree()} ; ${sautes} jours sautés grâce à la date suivante d'AlloCiné ; ${manques} jours sans réponse (${rattrapes} rattrapés) ; ${[...lus.values()].filter(r => r.refus).length} refus « no.showtime ».`);
   if (DRY_RUN) noter("Essai à blanc : rien n'a été écrit dans la base.");
   finir(0);
 }

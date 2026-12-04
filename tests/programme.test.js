@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  simplifier, libelleArrondissement, rechercherCinemas, parArrondissement, joursProposes, seancesAPlat, filtrerSeances,
+  simplifier, libelleArrondissement, rechercherCinemas, parArrondissement, joursProposes, finProgrammeComplet, seancesAPlat, filtrerSeances,
   parFilm, parCinema, lireSalles, minutesSeance, lieuCinema, communeDe,
 } from "../web/logique/programme.js";
 import { filmsDoubles } from "../web/logique/versions.js";
@@ -38,13 +38,21 @@ test("salles rangées par arrondissement, puis par nom", () => {
   assert.equal(libelleArrondissement(20), "20e");
 });
 
-test("les 8 jours proposés", () => {
+test("les jours proposés : aujourd'hui et 4 semaines", () => {
   const j = joursProposes("2026-12-03");
-  assert.equal(j.length, 8);
+  assert.equal(j.length, 29);
+  assert.equal(j[28].iso, "2026-12-31");
   assert.deepEqual(j.slice(0, 3).map(x => x.court), ["Aujourd'hui", "Demain", "sam. 5"]);
   assert.equal(j[0].long, "jeudi 3 décembre");
   assert.equal(j[7].iso, "2026-12-10");
   assert.equal(joursProposes("2026-12-31")[1].long, "vendredi 1er janvier");
+});
+
+test("fin du programme complet : le mardi de la semaine relevée", () => {
+  assert.equal(finProgrammeComplet("2026-12-04", "2026-12-02"), "2026-12-08");
+  assert.equal(finProgrammeComplet("2026-12-04"), "2026-12-08");       // sans relevé connu : le mardi qui suit
+  assert.equal(finProgrammeComplet("2026-12-08"), "2026-12-15");       // le mardi même (après le passage complet)
+  assert.equal(finProgrammeComplet("2026-12-09"), "2026-12-15");
 });
 
 const DOCS = [

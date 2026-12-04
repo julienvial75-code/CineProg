@@ -67,7 +67,19 @@ export function libelleJour(iso, aujourdhui) {
   const court = iso === aujourdhui ? "Aujourd'hui" : iso === plusJours(aujourdhui, 1) ? "Demain" : `${JOURS_COURTS[d.getDay()]} ${d.getDate()}`;
   return { iso, court, long };
 }
-export const joursProposes = (aujourdhui, n = 8) => Array.from({ length: n }, (_, i) => libelleJour(plusJours(aujourdhui, i), aujourdhui));
+// Jours proposés sur la page Séances : aujourd'hui et les 4 semaines suivantes (demande de Julien, 4 décembre 2026 : réserver
+// à temps les reprises et avant-premières). Au-delà de la semaine publiée le mardi, seules les séances déjà annoncées
+// apparaissent (relevé « lointain », releve/plan.js, même horizon).
+export const HORIZON_JOURS = 28;
+export const joursProposes = (aujourdhui, n = HORIZON_JOURS + 1) => Array.from({ length: n }, (_, i) => libelleJour(plusJours(aujourdhui, i), aujourdhui));
+
+// Dernier jour du programme complet (le mardi qui clôt la semaine relevée par le passage complet) : d'après la semaine du
+// dernier passage complet (son mercredi, etat/releve), sinon d'après la date (le mardi suivant le dernier mardi passé).
+export function finProgrammeComplet(aujourdhui, semaineComplet = null) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(semaineComplet || "")) return plusJours(semaineComplet, 6);
+  const j = new Date(aujourdhui + "T12:00:00").getDay();      // 2 : mardi
+  return plusJours(aujourdhui, 7 - ((j - 2 + 7) % 7));
+}
 
 // minutes depuis minuit le jour de la séance (une séance de nuit, « n », compte après 24 h)
 export const minutesSeance = (s) => enMinutes(s.heure) + (s.n ? 1440 : 0);

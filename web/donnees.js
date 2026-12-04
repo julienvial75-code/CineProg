@@ -110,6 +110,12 @@ export async function dernierReleve() {
   return dates.pop() || null;
 }
 
+// Semaine du dernier passage complet (son mercredi, « AAAA-MM-JJ »), ou null : sert à savoir où s'arrête le programme complet.
+export async function semaineComplete() {
+  const e = await lireReleve();
+  return e?.complet?.termine ? e.complet.semaine || null : null;
+}
+
 // Tableau des temps de trajet entre cinémas (calcul mensuel, releve/trajets.js) : { cinemas, temps, marche, jour, majLe }, ou
 // null s'il n'est pas encore calculé ou si la base ne répond pas.
 export async function chargerTrajets() {
