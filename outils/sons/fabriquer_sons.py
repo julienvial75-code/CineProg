@@ -1,0 +1,222 @@
+"""Fabrique les quatre sons de l'écran d'ouverture (web/sons/ouverture-<décor>.mp3).
+
+Calés sur l'animation de web/ouverture.js (instants en secondes depuis le début de l'ouverture) :
+  - Thriller, Science-fiction, Fantasy : la lame descend de 0,42 s à 1,77 s, la coupe est faite vers 1,02 s ;
+  - Western : le revolver arrive vers 0,2-0,72 s, le coup part à 0,82 s.
+L'écran se ferme en fondu de 2,6 à 3 s : chaque son dure 3 s.
+
+D'où viennent les sons :
+  - Thriller : vrais violons, échantillons de la banque GeneralUser GS v1.471 de S. Christian Collins
+    (licence : utilisation libre, y compris commerciale, modification permise ; voir web/sons/LISEZMOI.txt).
+    Le script la télécharge depuis le registre npm (paquet « generaluser »).
+  - Science-fiction, Western, Fantasy : entièrement synthétisés ici (aucun enregistrement extérieur).
+
+Usage : python3 outils/sons/fabriquer_sons.py   (numpy, scipy et ffmpeg nécessaires)
+"""
+import io, os, subprocess, sys, tarfile, tempfile, urllib.request, wave
+import numpy as np
+from scipy.signal import butter, sosfilt, fftconvolve
+
+sys.path.insert(0, os.path.dirname(__file__))
+from sf2 import lire
+
+SR = 44100
+DUREE = 3.0
+RACINE = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+SORTIE = os.path.join(RACINE, "web", "sons")
+rng = np.random.default_rng(7)
+
+def silence(d=DUREE): return np.zeros((int(SR * d), 2))
+def t_(n): return np.arange(n) / SR
+def filtre(x, kind, f, ordre=2):
+    sos = butter(ordre, f, btype=kind, fs=SR, output="sos")
+    return sosfilt(sos, x, axis=0)
+def place(dest, son, debut, gain=1.0, pan=0.0):
+    """ajoute un son mono (ou stéréo) à l'instant debut (s), pan de -1 (gauche) à 1 (droite)"""
+    if son.ndim == 1:
+        g, d = np.cos((pan + 1) * np.pi / 4), np.sin((pan + 1) * np.pi / 4)
+        son = np.stack([son * g, son * d], axis=1) * np.sqrt(2)
+    i = int(debut * SR)
+    n = min(len(son), len(dest) - i)
+    if n > 0: dest[i:i + n] += son[:n] * gain
+def reverb(x, t60=1.6, melange=0.3, couleur=6000):
+    n = int(SR * t60)
+    ir = rng.standard_normal((n, 2)) * np.exp(-6.9 * t_(n) / t60)[:, None]
+    ir = filtre(ir, "lowpass", couleur)
+    ir[:int(.012 * SR)] = 0                       # petit retard avant les réflexions
+    ir /= np.sqrt((ir ** 2).sum(axis=0))
+    mouille = np.stack([fftconvolve(x[:, c], ir[:, c])[:len(x)] for c in range(2)], axis=1)
+    return x * (1 - melange) + mouille * melange
+def enveloppe(n, attaque, chute, tenue=None):
+    e = np.ones(n)
+    a = max(1, int(attaque * SR)); e[:a] = np.linspace(0, 1, a)
+    if tenue is not None:
+        k = int(tenue * SR)
+        if k < n: e[k:] *= np.exp(-(t_(n - k)) / chute)
+    else:
+        e *= np.exp(-t_(n) / chute)
+    return e
+def fondu_final(x, debut=2.55, fin=3.0):
+    a, b = int(debut * SR), int(fin * SR)
+    x[a:b] *= np.linspace(1, 0, b - a)[:, None] ** 1.5
+    x[b:] = 0
+    return x
+
+# ---------------- Thriller : violons grinçants (vrais échantillons) ----------------
+def banque():
+    cache = os.path.join(tempfile.gettempdir(), "GeneralUser.sf2")
+    if not os.path.exists(cache):
+        url = "https://registry.npmjs.org/generaluser/-/generaluser-1.47.1.tgz"
+        with urllib.request.urlopen(url) as r, tarfile.open(fileobj=io.BytesIO(r.read())) as tar:
+            open(cache, "wb").write(tar.extractfile("package/GeneralUser.sf2").read())
+    d, (o, _), echantillons = lire(cache)
+    def prendre(nom):
+        e = next(e for e in echantillons if e["nom"] == nom)
+        pcm = np.frombuffer(d, dtype="<i2", count=e["fin"] - e["debut"], offset=o + 2 * e["debut"]).astype(float) / 32768
+        return pcm, e["rate"], e["pitch"]
+    return prendre
+
+def jouer(echantillon, note, duree, glisse=0.0, vibrato=0.0):
+    """lit l'échantillon à la hauteur « note » (MIDI) pendant duree, avec une glissade finale de glisse demi-tons"""
+    pcm, sr, base = echantillon
+    n = int(duree * SR)
+    t = t_(n)
+    demi = note - base + glisse * np.clip((t - duree * .45) / (duree * .55), 0, 1) ** 2 + vibrato * np.sin(2 * np.pi * 7.5 * t)
+    pas = 2 ** (demi / 12) * sr / SR
+    pos = np.cumsum(pas)
+    pos = pos[pos < len(pcm) - 1]
+    return np.pad(np.interp(pos, np.arange(len(pcm)), pcm), (0, n - len(pos)))
+
+def thriller(prendre):
+    archet = prendre("VlnStrike-G6")           # attaque d'archet sèche
+    violon = prendre("Violin-D#6")
+    out = silence()
+    # coups d'archet stridents, en grappe dissonante (demi-tons serrés), comme un cri ; le plus fort sur la coupe
+    coups = [(0.46, 0.11, .5, -.6), (0.64, 0.11, .6, -.8), (0.82, 0.11, .7, -1.0), (0.98, 0.70, 1.0, -5.0), (1.50, 0.11, .45, -.8), (1.70, 0.40, .5, -3.0)]
+    for i, (quand, duree, gain, glisse) in enumerate(coups):
+        for j, (note, pan) in enumerate([(91, -.45), (92, .45), (90.6, 0)]):
+            corps = jouer(violon, note + (i % 2) * .3, duree, glisse, vibrato=.18)
+            corps *= enveloppe(len(corps), .003, .025 if duree < .3 else .15, tenue=duree * .6)
+            frappe = jouer(archet, note, .16) * enveloppe(int(.16 * SR), .001, .05)
+            frappe = np.pad(frappe, (0, max(0, len(corps) - len(frappe))))[:len(corps)]
+            son = np.tanh(2.2 * (corps * 1.4 + frappe * .9)) * .5   # un peu saturé : ça grince
+            place(out, son, quand + j * .006, gain * .55, pan)
+        # frottement d'archet (souffle aigu)
+        n = int(duree * SR)
+        souffle = filtre(rng.standard_normal(n), "bandpass", [3000, 9000]) * enveloppe(n, .003, .06, tenue=duree * .4) * .05
+        place(out, souffle, quand, gain)
+    out = filtre(out, "highpass", 180)
+    return fondu_final(reverb(out, 1.3, .22, 7000))
+
+# ---------------- Science-fiction : lame d'énergie (synthèse) ----------------
+def scie(f, t):
+    phase = np.cumsum(f) / SR
+    return 2 * (phase % 1) - 1
+
+def sf():
+    n = int(DUREE * SR); t = t_(n)
+    # passage de la lame : la plus proche au moment de la coupe (1,0 s), effet Doppler et souffle
+    proche = np.exp(-((t - 1.0) / .28) ** 2)
+    doppler = 1 + .10 * np.tanh((1.0 - t) / .18) * np.exp(-((t - 1.0) / .6) ** 2)
+    allumage = np.clip((t - .28) / .22, 0, 1)                       # la lame s'allume juste avant d'entrer
+    extinction = np.clip((2.35 - t) / .5, 0, 1) ** 2
+    f0 = 86 * doppler * (0.75 + .25 * allumage)
+    bourdon = .55 * scie(f0, t) + .45 * scie(f0 * 1.007 + .8, t) + .25 * np.sin(2 * np.pi * np.cumsum(f0 * 2) / SR)
+    bourdon = np.tanh(1.8 * bourdon)
+    bourdon = filtre(bourdon, "lowpass", 1400) * .35 + filtre(bourdon, "bandpass", [1500, 4500]) * .12 * (.3 + proche)
+    niveau = allumage * extinction * (.35 + .9 * proche)
+    souffle = filtre(rng.standard_normal(n), "bandpass", [500, 2500]) * proche ** 1.5 * .35
+    grain = filtre(rng.standard_normal(n), "highpass", 5000) * (rng.random(n) < .015) * .3 * (proche > .2)
+    mono = bourdon * niveau + souffle + grain
+    out = np.zeros((n, 2))
+    pan = np.clip((t - 1.0) * 1.2, -.6, .6)                            # passe de gauche à droite
+    out[:, 0] = mono * np.cos((pan + 1) * np.pi / 4) * 1.4
+    out[:, 1] = mono * np.sin((pan + 1) * np.pi / 4) * 1.4
+    # la coupe : grésillement électrique
+    m = int(.55 * SR); tt = t_(m)
+    gres = filtre(rng.standard_normal(m), "highpass", 2500) * (rng.random(m) < .25) * np.exp(-tt / .12)
+    gres += np.sin(2 * np.pi * 2300 * tt + 3 * np.sin(2 * np.pi * 37 * tt)) * np.exp(-tt / .06) * .4
+    place(out, gres, 1.0, .55)
+    # allumage : montée « vrmm »
+    m = int(.4 * SR); tt = t_(m)
+    monte = scie(np.linspace(40, 90, m), tt) * np.sin(np.pi * tt / .4) * .25
+    place(out, filtre(monte, "lowpass", 900), .26, .9, -.5)
+    return fondu_final(reverb(out, 1.2, .2, 5000))
+
+# ---------------- Western : coup de revolver et ricochet (synthèse) ----------------
+def western():
+    out = silence()
+    # chien qu'on arme : deux petits clics métalliques
+    for quand, f in [(.52, 3200), (.60, 2400)]:
+        m = int(.03 * SR)
+        clic = filtre(rng.standard_normal(m), "bandpass", [f, f * 2.2]) * np.exp(-t_(m) / .004)
+        place(out, clic, quand, .5, .2)
+    # le coup : claquement, souffle et grave
+    tir = .82
+    m = int(.6 * SR); tt = t_(m)
+    claque = rng.standard_normal(m) * np.exp(-tt / .012)
+    corps = filtre(rng.standard_normal(m), "lowpass", 2500) * np.exp(-tt / .07)
+    grave = np.sin(2 * np.pi * (55 + 90 * np.exp(-tt / .03)) * tt) * np.exp(-tt / .16)
+    coup = np.tanh(2.5 * (claque * .8 + corps * .9 + grave * 1.3)) * .9
+    place(out, coup, tir, 1.0, 0)
+    # écho dans le canyon
+    for retard, g, pan in [(.32, .28, -.6), (.61, .15, .6), (.95, .07, -.3)]:
+        place(out, filtre(coup, "lowpass", 1800 - retard * 900), tir + retard, g, pan)
+    # le ricochet : « piiou » qui file
+    ric = tir + .05
+    m = int(.65 * SR); tt = t_(m)
+    f = 3400 * np.exp(-tt / .55) + 900
+    f *= 1 + .02 * np.sin(2 * np.pi * 31 * tt)
+    siffle = np.sin(2 * np.pi * np.cumsum(f) / SR)
+    siffle += .3 * filtre(rng.standard_normal(m), "bandpass", [1500, 6000])
+    siffle *= np.minimum(tt / .01, 1) * np.exp(-tt / .22)
+    out_r = np.stack([siffle * np.linspace(.4, 1.0, m), siffle * np.linspace(1.0, .3, m)], axis=1)
+    place(out, out_r, ric, .35)
+    return fondu_final(reverb(out, 2.2, .3, 4500))
+
+# ---------------- Fantasy : épée qui fend l'air et chante (synthèse) ----------------
+def fantasy():
+    n = int(DUREE * SR); t = t_(n)
+    out = silence()
+    # la lame fend l'air : souffle dont la hauteur suit sa vitesse apparente
+    proche = np.exp(-((t - .98) / .22) ** 2)
+    bruit = rng.standard_normal(n)
+    souffle = filtre(bruit, "bandpass", [400, 1800]) * proche * .5 + filtre(bruit, "bandpass", [1800, 5000]) * proche ** 2 * .25
+    place(out, souffle, 0, 1.0, -.2)
+    # le tranchant : frottement de métal, puis le « shiing » qui résonne longtemps (modes d'une barre d'acier)
+    coupe = 1.0
+    m = int(.18 * SR); tt = t_(m)
+    raclement = filtre(rng.standard_normal(m), "bandpass", [4000, 11000]) * np.sin(np.pi * tt / .18) ** 2 * .25
+    place(out, raclement, coupe - .12, 1.0)
+    m = int(1.9 * SR); tt = t_(m)
+    chant = np.zeros(m)
+    for rapport, g, dec in [(1, 1, 1.4), (2.76, .7, .9), (5.40, .45, .55), (8.93, .3, .35), (13.3, .15, .2)]:
+        for desaccord in (1, 1.0035):
+            chant += g * np.sin(2 * np.pi * 1180 * rapport * desaccord * tt + rng.random() * 6) * np.exp(-tt / dec)
+    chant *= np.minimum(tt / .004, 1) * .12
+    place(out, chant, coupe, 1.0, .15)
+    # étincelles dorées : quelques tintements aigus
+    for k in range(6):
+        quand = coupe + .05 + k * .09 + rng.random() * .05
+        m = int(.5 * SR); tt = t_(m)
+        f = 2600 + rng.random() * 2600
+        tinte = (np.sin(2 * np.pi * f * tt) + .4 * np.sin(2 * np.pi * f * 2.4 * tt)) * np.exp(-tt / .12) * .05
+        place(out, tinte, quand, 1.0, rng.uniform(-.7, .7))
+    return fondu_final(reverb(out, 2.0, .3, 8000))
+
+def ecrire(nom, x):
+    x = x / max(1e-9, np.abs(x).max()) * 0.89          # crête à -1 dB
+    os.makedirs(SORTIE, exist_ok=True)
+    tmp = os.path.join(tempfile.gettempdir(), nom + ".wav")
+    with wave.open(tmp, "wb") as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
+        w.writeframes((x * 32767).astype("<i2").tobytes())
+    dest = os.path.join(SORTIE, f"ouverture-{nom}.mp3")
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", tmp, "-c:a", "libmp3lame", "-b:a", "112k", dest], check=True)
+    print(dest, os.path.getsize(dest), "octets")
+
+if __name__ == "__main__":
+    voulus = sys.argv[1:] or ["thriller", "sf", "western", "fantasy"]
+    for nom in voulus:
+        x = thriller(banque()) if nom == "thriller" else globals()[nom]()
+        ecrire(nom, x)

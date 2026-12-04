@@ -1,0 +1,11 @@
+Sons de l'écran d'ouverture (web/ouverture.js), fabriqués par outils/sons/fabriquer_sons.py.
+
+ouverture-thriller.mp3  violons grinçants. Échantillons de violon de la banque GeneralUser GS v1.471,
+                        par S. Christian Collins (http://www.schristiancollins.com), retravaillés
+                        (hauteur, glissades, saturation, réverbération). Licence de GeneralUser GS :
+                        utilisation libre, privée ou commerciale, modification permise.
+ouverture-sf.mp3        lame d'énergie : entièrement synthétisé (aucun enregistrement extérieur).
+ouverture-western.mp3   coup de revolver, écho et ricochet : entièrement synthétisé.
+ouverture-fantasy.mp3   épée qui fend l'air et résonne, étincelles : entièrement synthétisé.
+
+Les sons synthétisés appartiennent au projet MatchCut.
