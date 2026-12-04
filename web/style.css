@@ -48,10 +48,12 @@ button { font: inherit; cursor: pointer; }
   display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px;
 }
 .marque { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1.1rem; text-decoration: none; }
-/* Logo MatchCut : un disque qui devient une bobine de l'autre côté de la coupe. La coupe et « Cut » prennent l'accent du décor. */
-.marque { --marque-accent: var(--accent); }
+/* Logo MatchCut : deux images de pellicule séparées par un trait de coupe, posées entre « Match » et « Cut ».
+   Le même cercle passe d'une image à l'autre ; la coupe, les cercles et « Cut » prennent l'accent du décor. */
+.marque { --marque-accent: var(--accent); gap: 5px; }
 .marque .logo { flex: none; display: block; }
 .marque .logo .coupe { stroke: var(--marque-accent); }
+.marque .logo .plein { fill: var(--marque-accent); }
 .marque .cut { color: var(--marque-accent); }
 .onglets { display: flex; gap: 4px; }
 .onglets a { text-decoration: none; padding: 7px 12px; border-radius: 999px; color: var(--discret); font-weight: 600; white-space: nowrap; }
