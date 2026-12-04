@@ -8,6 +8,12 @@
 // l'animation puis retire le tout. Ajouter « ?ouverture » à l'adresse la rejoue à chaque chargement.
 // Un clic, une touche ou un toucher la passe. Moins d'animations demandé : le logo seul, immobile, un peu plus d'une seconde.
 // Pur ornement : aucune lecture de la base, ignoré des lecteurs d'écran. Les armes sont celles des décors (scene.js).
+//
+// Le son (web/sons/ouverture-<décor>.mp3, fabriqués par outils/sons/fabriquer_sons.py) : violons grinçants, lame
+// d'énergie, coup de revolver et ricochet, épée qui chante. Les navigateurs (Safari sur iPhone toujours, Chrome et
+// Firefox le plus souvent) refusent de faire du bruit avant le premier geste de la personne sur le site : l'ouverture
+// essaie, et si le son est refusé elle se joue muette avec un petit bouton « Avec le son » qui la rejoue, sonore, au
+// toucher. Pendant qu'elle sonne, le bouton « Couper le son » l'arrête ; ce choix est retenu sur l'appareil (cineprog.son).
 import { THRILLER_COUTEAU, lameEnergie, REVOLVER, EPEE_VIKING } from "./scene.js";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -37,7 +43,15 @@ const LOGO = `
 const el = (nom, attrs = {}) => { const e = document.createElementNS(NS, nom); e.setAttribute("opacity", 0); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 const hasard = (a, b) => a + Math.random() * (b - a);
 
-export function jouerOuverture() {
+const CLE_SON = "cineprog.son";
+const sonVoulu = () => { try { return localStorage.getItem(CLE_SON) !== "non"; } catch { return true; } };
+const retenirSon = (oui) => { try { localStorage.setItem(CLE_SON, oui ? "oui" : "non"); } catch { /* navigation privée */ } };
+const HP = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/>`;
+const ICONE_SON = `${HP}<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>`;
+const ICONE_MUET = `${HP}<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 9l6 6M22 9l-6 6"/></svg>`;
+
+// geste : appelée depuis un toucher sur « Avec le son », le navigateur laisse alors jouer le son
+export function jouerOuverture(geste = false) {
   const racine = document.documentElement;
   if (!racine.classList.contains("ouverture")) return;
   const genre = document.body.dataset.genre || "thriller";
@@ -58,21 +72,24 @@ export function jouerOuverture() {
         </g>
       </svg>
       <p class="ov-nom"><span>Match</span><span class="cut">Cut</span></p>
-    </div>`;
+    </div>
+    <button type="button" class="ov-son" tabindex="-1" hidden></button>`;
   document.body.appendChild(ecran);
 
   const $ = (s) => ecran.querySelector(s);
   const anime = (cible, images, options) => cible.animate(images, { fill: "both", ...options });
   const effet = (cible, images, options) => cible.animate(images, { fill: "forwards", ...options });
-  let fini = false, minuteur;
+  let fini = false, minuteur, audio = null;
+  const ecoute = new AbortController();
   const fermer = (fondu = FONDU) => {
     if (fini) return;
     fini = true;
     clearTimeout(minuteur);
-    const fin = () => { ecran.remove(); racine.classList.remove("ouverture"); };
+    ecoute.abort();
+    const fin = () => { ecran.remove(); racine.classList.remove("ouverture"); audio?.pause(); };
     anime(ecran, [{ opacity: 1 }, { opacity: 0 }], { duration: fondu, easing: "ease-in" }).finished.then(fin, fin);
   };
-  ["pointerdown", "keydown", "wheel"].forEach(t => addEventListener(t, () => fermer(200), { once: true, passive: true }));
+  ["pointerdown", "keydown", "wheel"].forEach(t => addEventListener(t, () => fermer(200), { once: true, passive: true, signal: ecoute.signal }));
 
   // le logo apparaît, entier (les deux moitiés de pellicule jointes) ; le nom apparaît une fois la coupe faite
   const nom = $(".ov-nom"), pointilles = $(".ov-pointilles");
@@ -80,28 +97,78 @@ export function jouerOuverture() {
     minuteur = setTimeout(() => fermer(), 1300);
     return;
   }
-  anime($(".ov-logo"), [{ opacity: 0, transform: "scale(.82)" }, { opacity: 1, transform: "scale(1)" }], { duration: 450, easing: "cubic-bezier(.2,.8,.3,1)" });
-  pointilles.style.opacity = 0;
-  nom.style.opacity = 0;
-  const jointes = (cote) => `translate(${cote * 7}px, 0)`;
-  const gauche = $(".ov-gauche"), droite = $(".ov-droite");
-  gauche.style.transform = jointes(1);
-  droite.style.transform = jointes(-1);
 
-  const PLAN = { thriller: trancher, sf: trancher, fantasy: trancher, western: tirer }[genre] || trancher;
-  const coupe = PLAN(genre, ecran);                       // instant (ms) où la coupe est faite
+  // ---------- le son ----------
+  const centre = $(".ov-centre");
+  centre.style.visibility = "hidden";               // rien ne bouge avant le départ (au plus 0,35 s d'attente du son)
+  const bouton = $(".ov-son");
+  const montrerBouton = (sonne) => {
+    bouton.hidden = false;
+    bouton.innerHTML = sonne ? `${ICONE_MUET}<span>Couper le son</span>` : `${ICONE_SON}<span>Avec le son</span>`;
+    bouton.dataset.sonne = sonne ? "oui" : "non";
+  };
+  bouton.addEventListener("pointerdown", (e) => e.stopPropagation());   // toucher le bouton ne ferme pas l'ouverture
+  bouton.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (bouton.dataset.sonne === "oui") {          // couper : le silence, et l'ouverture continue
+      audio?.pause(); audio = null;
+      retenirSon(false);
+      montrerBouton(false);
+      return;
+    }
+    retenirSon(true);                              // avec le son : on rejoue l'ouverture depuis le début, sonore
+    fini = true; clearTimeout(minuteur); ecoute.abort(); audio?.pause();
+    ecran.remove();
+    jouerOuverture(true);
+  });
 
-  // les deux moitiés s'écartent d'un coup, avec un petit rebond ; le trait pointillé et le nom apparaissent
-  const ecart = (cote) => [
-    { transform: jointes(cote) },
-    { transform: `translate(${-cote * 2.5}px, ${cote * 1.5}px) rotate(${-cote * 4}deg)`, offset: .4 },
-    { transform: "translate(0, 0) rotate(0deg)" }];
-  anime(gauche, ecart(1), { duration: 520, delay: coupe, easing: "cubic-bezier(.2,.9,.3,1)" });
-  anime(droite, ecart(-1), { duration: 520, delay: coupe, easing: "cubic-bezier(.2,.9,.3,1)" });
-  anime(pointilles, [{ opacity: 0 }, { opacity: 1 }], { duration: 350, delay: coupe + 350 });
-  anime(nom, [{ opacity: 0, transform: "translateY(10px)", letterSpacing: ".3em" }, { opacity: 1, transform: "translateY(0)", letterSpacing: "" }],
-    { duration: 600, delay: coupe + 300, easing: "cubic-bezier(.2,.8,.3,1)" });
-  minuteur = setTimeout(() => fermer(), DUREE - FONDU);
+  let debut = 0, lance = false;
+  const partir = () => { if (!lance) { lance = true; debut = performance.now(); lancer(); } };
+  if (geste || sonVoulu()) {
+    const son = new Audio(`sons/ouverture-${genre}.mp3`);
+    son.volume = .75;
+    audio = son;
+    son.play().then(() => {
+      if (fini || audio !== son) { son.pause(); return; }
+      if (lance) son.currentTime = (performance.now() - debut) / 1000;   // le son arrive en retard : on le recale
+      montrerBouton(true);
+      partir();
+    }, () => {                                     // refusé (pas encore de geste) ou fichier introuvable : muet
+      if (audio === son) audio = null;
+      montrerBouton(false);
+      partir();
+    });
+    setTimeout(partir, geste ? 700 : 350);         // on n'attend pas le son indéfiniment
+  } else {
+    montrerBouton(false);
+    partir();
+  }
+
+  function lancer() {
+    centre.style.visibility = "";
+    anime($(".ov-logo"), [{ opacity: 0, transform: "scale(.82)" }, { opacity: 1, transform: "scale(1)" }], { duration: 450, easing: "cubic-bezier(.2,.8,.3,1)" });
+    pointilles.style.opacity = 0;
+    nom.style.opacity = 0;
+    const jointes = (cote) => `translate(${cote * 7}px, 0)`;
+    const gauche = $(".ov-gauche"), droite = $(".ov-droite");
+    gauche.style.transform = jointes(1);
+    droite.style.transform = jointes(-1);
+
+    const PLAN = { thriller: trancher, sf: trancher, fantasy: trancher, western: tirer }[genre] || trancher;
+    const coupe = PLAN(genre, ecran);                       // instant (ms) où la coupe est faite
+
+    // les deux moitiés s'écartent d'un coup, avec un petit rebond ; le trait pointillé et le nom apparaissent
+    const ecart = (cote) => [
+      { transform: jointes(cote) },
+      { transform: `translate(${-cote * 2.5}px, ${cote * 1.5}px) rotate(${-cote * 4}deg)`, offset: .4 },
+      { transform: "translate(0, 0) rotate(0deg)" }];
+    anime(gauche, ecart(1), { duration: 520, delay: coupe, easing: "cubic-bezier(.2,.9,.3,1)" });
+    anime(droite, ecart(-1), { duration: 520, delay: coupe, easing: "cubic-bezier(.2,.9,.3,1)" });
+    anime(pointilles, [{ opacity: 0 }, { opacity: 1 }], { duration: 350, delay: coupe + 350 });
+    anime(nom, [{ opacity: 0, transform: "translateY(10px)", letterSpacing: ".3em" }, { opacity: 1, transform: "translateY(0)", letterSpacing: "" }],
+      { duration: 600, delay: coupe + 300, easing: "cubic-bezier(.2,.8,.3,1)" });
+    minuteur = setTimeout(() => fermer(), DUREE - FONDU);
+  }
 
   // ---------- Thriller, Science-fiction, Fantasy : la lame descend, pointe en avant, le long de l'axe ----------
   function trancher(g) {
