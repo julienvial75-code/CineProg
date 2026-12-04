@@ -66,6 +66,9 @@ jobs:
         run: npm ci --no-audit --no-fund
       - if: steps.mode.outputs.mode == 'essai'
         run: node sonde.js
+        env:
+          SONDE_DEBUT: 8
+          SONDE_CINEMAS: C0159,C2954,C0179,C0073,C0004
       - run: node index.js
         env:
           MODE: ${{ steps.mode.outputs.mode }}
