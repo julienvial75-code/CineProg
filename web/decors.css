@@ -461,3 +461,46 @@ body[data-genre=western], body[data-genre=fantasy] { color-scheme: light; }
   .bouton-compte.connecte { padding:1px; }
   [data-genre=sf] .onglets a { letter-spacing:.01em; }
 }
+
+/* ================= ÉCRAN D'OUVERTURE (ouverture.js) =================
+   À l'arrivée sur le site, le logo au milieu de l'écran, coupé par l'arme du décor. La classe « ouverture » de <html>
+   (posée par le script en tête d'index.html) couvre la page dès le premier affichage ; ouverture.js pose l'animation
+   par-dessus puis retire le tout. Si le script ne vient pas, la couverture s'efface d'elle-même au bout de 4 secondes. */
+body[data-genre=thriller] { --ov-fond:#0c0e13; --ov-texte:#ece8e2; --ov-accent:#ff3d3d; --ov-halo:#ff3d3d; }
+body[data-genre=sf] { --ov-fond:#060a15; --ov-texte:#e6f6ff; --ov-accent:#3fe0ff; --ov-halo:#3fe0ff; }
+body[data-genre=western] { --ov-fond:#2a1c0f; --ov-texte:#f6e7c9; --ov-accent:#e0663f; --ov-halo:#ffcf6b; }
+body[data-genre=fantasy] { --ov-fond:#1f1f38; --ov-texte:#f3e6c4; --ov-accent:#e7c766; --ov-halo:#f0d07a; }
+html.ouverture body::after { content:""; position:fixed; inset:0; z-index:1000; background:var(--ov-fond, #0c0e13); animation:ov-secours 0s 4s forwards; }
+@keyframes ov-secours { to { visibility:hidden; } }
+.ouverture-ecran { position:fixed; inset:0; z-index:1001; display:grid; place-items:center; overflow:hidden; cursor:pointer;
+  background:radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--ov-accent) 16%, transparent), transparent 55%), var(--ov-fond);
+  color:var(--ov-texte); --marque-accent:var(--ov-accent); }
+[data-genre=sf] .ouverture-ecran { background:
+  radial-gradient(1px 1px at 12% 22%, #fff9, transparent), radial-gradient(1px 1px at 78% 14%, #fff8, transparent),
+  radial-gradient(1.5px 1.5px at 64% 78%, #fffa, transparent), radial-gradient(1px 1px at 30% 70%, #fff7, transparent),
+  radial-gradient(1px 1px at 88% 56%, #fff8, transparent), radial-gradient(1.5px 1.5px at 22% 48%, #fff6, transparent),
+  radial-gradient(circle at 50% 46%, #3fe0ff22, transparent 55%), var(--ov-fond); }
+[data-genre=western] .ouverture-ecran { background:
+  radial-gradient(circle at 50% 46%, #5a3d2299, transparent 60%),
+  repeating-linear-gradient(90deg, #ffffff05 0 2px, transparent 2px 38px, #00000014 38px 41px, transparent 41px 90px), var(--ov-fond); }
+[data-genre=fantasy] .ouverture-ecran { background:radial-gradient(circle at 50% 46%, #3c3c68, transparent 62%), var(--ov-fond); }
+.ov-centre { display:flex; flex-direction:column; align-items:center; gap:clamp(8px, 2vh, 18px); }
+.ov-svg { display:block; width:min(60vmin, 320px); height:auto; overflow:visible; }
+.ov-svg .coupe { stroke:var(--ov-accent); }
+.ov-svg .plein { fill:var(--ov-accent); }
+.ov-moitie { transform-box:fill-box; transform-origin:50% 50%; }
+.ov-entaille { stroke:#fff; stroke-width:1.4; stroke-linecap:round; stroke-dasharray:60; stroke-dashoffset:60; }
+.ov-halo { stroke:var(--ov-halo); stroke-width:4.5; stroke-linecap:round; stroke-dasharray:60; stroke-dashoffset:60; opacity:.55; }
+[data-genre=sf] .ov-halo { stroke-width:6; opacity:.7; }
+[data-genre=thriller] .ov-entaille { stroke:#ffd0d0; }
+.ov-sang { fill:#c10a16; }
+.ov-eclair { fill:#ffe9a8; stroke:#ff9a3c; stroke-width:1; stroke-linejoin:round; }
+.ov-balle { stroke:#fff6d0; stroke-width:1.6; stroke-linecap:round; }
+.ov-nom { margin:0; font-size:clamp(1.8rem, 7vmin, 3rem); font-weight:700; letter-spacing:.04em; line-height:1; }
+.ov-nom .cut { color:var(--ov-accent); }
+[data-genre=thriller] .ov-nom { font-family:"Oswald",sans-serif; text-transform:uppercase; letter-spacing:.12em; font-weight:500; }
+[data-genre=sf] .ov-nom { font-family:"Orbitron",sans-serif; text-transform:uppercase; letter-spacing:.14em; font-weight:800; font-size:clamp(1.4rem, 6vmin, 2.5rem); }
+[data-genre=western] .ov-nom { font-family:"Rye",serif; font-weight:400; }
+[data-genre=fantasy] .ov-nom { font-family:"Cinzel Decorative","Cinzel",serif; }
+@media print { .ouverture-ecran, html.ouverture body::after { display:none; } }
+.ov-revolver { filter:drop-shadow(0 0 1.5px #f6e7c9aa); }

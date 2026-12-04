@@ -8,6 +8,8 @@
   <link rel="icon" href="icone.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="decors.css">
+  <script>/* écran d'ouverture (ouverture.js) : une fois par onglet, ou à chaque chargement avec « ?ouverture » dans l'adresse */
+    try { if (/[?&]ouverture\b/.test(location.search) || !sessionStorage.getItem("cineprog.ouverture")) { sessionStorage.setItem("cineprog.ouverture", "1"); document.documentElement.classList.add("ouverture"); } } catch {}</script>
 </head>
 <body data-genre="thriller">
   <script>/* décor choisi par l'utilisateur (decor.js), posé dès le premier affichage ; Thriller par défaut */
@@ -176,6 +178,7 @@
     <p id="maj"></p>
     <p class="liens-pied"><a href="#compte">Retrouver mes réglages sur un autre appareil</a> · <a href="mentions-legales.html">Mentions légales</a> · <a href="confidentialite.html">Confidentialité</a></p>
   </footer>
+  <script type="module" src="ouverture.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>
