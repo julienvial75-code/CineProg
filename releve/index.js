@@ -18,7 +18,7 @@ import { appendFileSync } from "node:fs";
 import { CINEMAS } from "./cinemas.js";
 import { UA_ALLOCINE, lireJour } from "./allocine.js";
 import { filmsDoubles } from "../web/logique/versions.js";
-import { isoParis, joursComplet, semaineVisee, bilanComplet, aLireQuotidien, bilanQuotidien, refusRienDePublie } from "./plan.js";
+import { isoParis, joursComplet, semaineVisee, bilanComplet, aLireQuotidien, bilanQuotidien, refusRienDePublie, nouveauxCinemas } from "./plan.js";
 
 const MODE = process.env.MODE || "quotidien";
 const ESSAI = MODE === "essai";
@@ -181,7 +181,7 @@ const duree = () => `${Math.round((Date.now() - debut) / 60000)} min`;
 
 // ============================== essai ==============================
 if (ESSAI) {
-  const choisis = (process.env.ESSAI_CINEMAS || "C0159,C0073,C1559").split(",").map(s => s.trim()).filter(Boolean);
+  const choisis = (process.env.ESSAI_CINEMAS || "C0159,B0258,B0116,G0GJC").split(",").map(s => s.trim()).filter(Boolean);
   const liste = choisis.flatMap(c => joursComplet(aujourdhui).slice(0, 2).map(j => ({ c, j })));
   const r = await toutLire(liste);
   for (const [k, x] of r.lus) {
@@ -263,7 +263,13 @@ if (MODE === "quotidien") {
   }
   const avant = systemeRef ? ((await systemeRef.get()).data()?.aRelire || []) : [];
   const liste = aLireQuotidien(ids, aujourdhui, avant);
-  noter(`Passage quotidien : ${liste.length} pages de jour (aujourd'hui et demain pour ${ids.length} cinémas, ${liste.filter(x => x.relire).length} jours à relire).`);
+  // cinémas ajoutés à cinemas.js depuis le dernier passage complet : lus sur toute la semaine dès ce matin et ajoutés à la
+  // liste du site, sans attendre le mardi (une lecture de plus par passage)
+  const listeAvant = cinemasRef ? ((await cinemasRef.get()).data()?.liste || null) : null;
+  const nouveaux = nouveauxCinemas(ids, listeAvant);
+  const joursNouveaux = joursComplet(aujourdhui);
+  for (const c of nouveaux) for (const j of joursNouveaux) if (!liste.some(x => x.c === c && x.j === j)) liste.push({ c, j });
+  noter(`Passage quotidien : ${liste.length} pages de jour (aujourd'hui et demain pour ${ids.length} cinémas, ${liste.filter(x => x.relire).length} jours à relire${nouveaux.length ? `, la semaine entière pour ${nouveaux.length} nouveaux cinémas` : ""}).`);
   const r = await toutLire(liste);
   if (r.coupe) {
     if (etatRef && !DRY_RUN) await etatRef.set({ quotidien: { jour: aujourdhui, fin: new Date().toISOString(), termine: false, erreur: r.premiereErreur } }, { merge: true });
@@ -271,7 +277,11 @@ if (MODE === "quotidien") {
   }
   const refusRien = classerRefus(r.lus);
   const rattrapes = await rattraper(r.lus);
-  const { aEcrire, aRelire } = bilanQuotidien(resultatsPourBilan(r.lus), ids, aujourdhui, avant);
+  const resultats = resultatsPourBilan(r.lus);
+  const { aEcrire, aRelire } = bilanQuotidien(resultats, ids, aujourdhui, avant);
+  const neufs = bilanComplet(resultats, nouveaux, joursNouveaux);
+  neufs.aEcrire.forEach(k => aEcrire.add(k));
+  for (const x of neufs.aRelire) if (!aRelire.some(y => y.c === x.c && y.j === x.j)) aRelire.push(x);
   const n = await ecrire(aEcrire, r.lus);
   const efface = await effacerPasses();
   const nbDoubles = await ecrireVersions();
@@ -279,6 +289,14 @@ if (MODE === "quotidien") {
   if (!DRY_RUN) {
     await systemeRef.set({ aRelire, majLe: Timestamp.fromDate(new Date()) });
     if (await creerListeCinemasSiAbsente()) noter("Liste des cinémas enregistrée en un seul document (etat/cinemas).");
+    else if (nouveaux.length) {
+      const fiches = CINEMAS.filter(c => nouveaux.includes(c.id));
+      const lot = db.batch();
+      for (const c of fiches) lot.set(db.collection("cinemas").doc(c.id), { nom: c.nom, adresse: c.adresse, arrondissement: c.arrondissement, actif: neufs.actifs.has(c.id), majLe: Timestamp.fromDate(new Date()) }, { merge: true });
+      await lot.commit();
+      await ecrireListeCinemas([...listeAvant, ...fiches.map(c => ({ id: c.id, nom: c.nom, adresse: c.adresse, arrondissement: c.arrondissement, actif: neufs.actifs.has(c.id) }))]);
+      noter(`Nouveaux cinémas ajoutés à la liste du site : ${fiches.map(c => `${c.nom}${neufs.actifs.has(c.id) ? "" : " (aucune séance trouvée)"}`).join(", ")}.`);
+    }
     await etatRef.set({ quotidien: { jour: aujourdhui, fin: new Date().toISOString(), termine: true, jours: n, seances: compterSeances(r.lus, aEcrire), manques, aRelire: aRelire.length, erreur: null } }, { merge: true });
   }
   noter(`${aEcrire.size} jours de cinéma enregistrés (${compterSeances(r.lus, aEcrire)} séances) ; ${r.pages + rattrapes} pages lues en ${duree()} ; ${manques} sans réponse (${refusRien} refus « rien de publié » ignorés) ; ${aRelire.length} jours encore à relire ; ${efface} jours passés effacés ; ${nbDoubles} films proposés en VO et en VF.`);

@@ -3,6 +3,8 @@
 // allocine.fr/seance/salle_gen_csalle=XXXXX.html. Pour ajouter un cinéma : une ligne ici, il sera relevé au passage suivant.
 // Les lieux qui ne programment qu'à l'occasion (musées, instituts) ne coûtent presque rien : AlloCiné répond tout de suite
 // « rien de publié » pour leurs jours vides.
+// En fin de liste, quelques salles hors de Paris mais tout près et bien desservies (demande de Julien, 4 décembre 2026) :
+// sans arrondissement, le site les range sous le nom de leur commune, lu dans l'adresse (« 93100 Montreuil »).
 const arr = (adresse) => {
   const m = adresse.match(/\b75(\d{3})\b/);
   if (!m) return null;
@@ -119,4 +121,8 @@ export const CINEMAS = [
   L("P5016", "Musée Guimet", "6 place d'Iéna 75116 Paris"),
   L("W1675", "Goethe-Institut Paris", "17, avenue d'Iéna 75116 Paris"),
   L("G0FQ4", "Royal Monceau - Raffles Paris", "37 av. Hoche 75008 Paris"),
+  // hors de Paris, tout près
+  L("B0258", "Pathé Quai d'Ivry - IMAX", "2 quai Marcel-Boyer 94200 Ivry-sur-Seine"),
+  L("B0116", "Le Méliès", "12 place Jean-Jaurès 93100 Montreuil"),
+  L("G0GJC", "Pathé Île Seguin - IMAX", "2 île Seguin 92100 Boulogne-Billancourt"),
 ];

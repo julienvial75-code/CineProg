@@ -47,14 +47,14 @@ const UA = { "User-Agent": "CineProg/1.0 (calcul des trajets entre cinémas, htt
 // ============================== 1. position des cinémas ==============================
 function adresseNettoyee(adresse) {
   return adresse
-    .replace(/\s+et\s+\d+.*?(?=75\d{3})/i, " ")          // « 140, bd de Clichy et 8, av de Clichy 75018 » → première adresse
+    .replace(/\s+et\s+\d+.*?(?=\b\d{5}\b)/i, " ")     // « 140, bd de Clichy et 8, av de Clichy 75018 » → première adresse
     .replace(/\bbd\b\.?/gi, "boulevard").replace(/\bav\b\.?/gi, "avenue").replace(/\bfg\b\.?/gi, "faubourg")
     .replace(/,/g, " ").replace(/\s+/g, " ").trim();
 }
 async function geocoder(c) {
   if (POSITIONS_FIXES[c.id]) return { pos: POSITIONS_FIXES[c.id], score: 1, label: "position corrigée à la main" };
   const q = adresseNettoyee(c.adresse);
-  const cp = (/\b75\d{3}\b/.exec(c.adresse) || [])[0];
+  const cp = (/\b(?:75|9[1-5])\d{3}\b/.exec(c.adresse) || [])[0];   // Paris et petite couronne (Ivry, Montreuil, Boulogne…)
   const urls = [
     `https://data.geopf.fr/geocodage/search?q=${encodeURIComponent(q)}&limit=1${cp ? `&postcode=${cp}` : ""}`,
     `https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(q)}&limit=1${cp ? `&postcode=${cp}` : ""}`,
