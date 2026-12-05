@@ -108,7 +108,8 @@ a.horaire:hover { border-color: var(--accent); }
 /* rubriques de la vue par film (Nouveautés, Avant-premières, Reprises, En salles) */
 .rubrique { scroll-margin-top: 49px; }
 .aide-rubrique { margin: 4px 0 2px; }
-.raccourcis-rubriques { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 16px; }
+.raccourcis-rubriques { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.raccourcis-rubriques[hidden] { display: none; }
 .raccourcis-rubriques button { border: 1px solid var(--bord); background: var(--carte); color: inherit; border-radius: 999px; padding: 5px 12px; font-weight: 600; cursor: pointer; }
 .raccourcis-rubriques button:hover { border-color: var(--accent); color: var(--accent); }
 .raccourcis-rubriques small { color: var(--discret); font-weight: 400; margin-left: 2px; }

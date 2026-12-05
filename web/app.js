@@ -466,7 +466,7 @@ async function afficherSeances({ sansCharger = false } = {}) {
   if (!etat.tous && !salles.length) {
     $("resume").textContent = ""; $("soiree").innerHTML = ""; $("filtre-creneaux").hidden = true;
     $("aide-liste").hidden = $("vus").hidden = $("barre-journee").hidden = true;
-    $("programme").innerHTML = `<div class="carte invitation"><h2>Choisis d'abord tes salles</h2><p>Coche les cinémas où tu vas, à Paris ou juste à côté : leurs séances s'afficheront ici, jour par jour, et tu pourras composer tes journées, trajets compris.</p><a class="bouton" href="#salles">Choisir mes salles</a><p class="petit">Ou coche « Tous les cinémas » pour voir tout de suite les séances de tout Paris et des salles d'à côté.</p></div>`;
+    majRaccourcis(); $("programme").innerHTML = `<div class="carte invitation"><h2>Choisis d'abord tes salles</h2><p>Coche les cinémas où tu vas, à Paris ou juste à côté : leurs séances s'afficheront ici, jour par jour, et tu pourras composer tes journées, trajets compris.</p><a class="bouton" href="#salles">Choisir mes salles</a><p class="petit">Ou coche « Tous les cinémas » pour voir tout de suite les séances de tout Paris et des salles d'à côté.</p></div>`;
     return;
   }
   if (!sansCharger) {
@@ -479,7 +479,7 @@ async function afficherSeances({ sansCharger = false } = {}) {
       if (!docs) {                        // « Tous les cinémas » : document du jour pas encore écrit par le relevé
         toutes = []; sallesVues = [];
         $("resume").textContent = ""; $("soiree").innerHTML = "";
-        $("programme").innerHTML = `<p class="vide">Les séances de tous les cinémas ne sont pas encore prêtes pour ce jour-là : elles arrivent avec le prochain relevé des horaires. Décoche « Tous les cinémas » pour voir tes salles.</p>`;
+        majRaccourcis(); $("programme").innerHTML = `<p class="vide">Les séances de tous les cinémas ne sont pas encore prêtes pour ce jour-là : elles arrivent avec le prochain relevé des horaires. Décoche « Tous les cinémas » pour voir tes salles.</p>`;
         return;
       }
       toutes = seancesAPlat(docs);
@@ -489,7 +489,7 @@ async function afficherSeances({ sansCharger = false } = {}) {
       if (n !== demande) return;
       $("resume").textContent = ""; $("soiree").innerHTML = "";
       toutes = []; sallesVues = [];
-      $("programme").innerHTML = `<p class="vide">Impossible de lire les séances pour le moment. Vérifie ta connexion et recharge la page.</p>`;
+      majRaccourcis(); $("programme").innerHTML = `<p class="vide">Impossible de lire les séances pour le moment. Vérifie ta connexion et recharge la page.</p>`;
       return;
     }
   }
@@ -536,10 +536,17 @@ async function afficherSeances({ sansCharger = false } = {}) {
       : toutes.length ? "Tu as déjà vu ou programmé tous les films de ce jour-là. Coche « Revoir les films vus » pour les retrouver."
       : etat.jour > finComplet() ? `Aucune séance annoncée pour l'instant ce jour-là ${ou}. Reviens après le mardi qui précède : le programme complet sera là.`
       : `Pas encore d'horaires pour ce jour-là ${ou}. Les programmes de la semaine sortent le mardi.`;
-    $("programme").innerHTML = `<p class="vide">${pourquoi}</p>`;
+    majRaccourcis(); $("programme").innerHTML = `<p class="vide">${pourquoi}</p>`;
     return;
   }
+  if (etat.vue !== "film") majRaccourcis();
   $("programme").innerHTML = etat.vue === "film" ? vueParFilm(gardees, salles, chaine) : vueParSalle(gardees, salles, chaine);
+}
+
+// pastilles des rubriques, placées au-dessus des jours ; vides hors de la vue par film
+function majRaccourcis(html = "") {
+  $("raccourcis").innerHTML = html;
+  $("raccourcis").hidden = !html;
 }
 
 // Vue par film, rangée en rubriques comme l'onglet Cinéma de Séquence-Plan (web/logique/rubriques.js) : Nouveautés de la
@@ -555,9 +562,10 @@ const carteFilm = (f, chaine) => `
     </article>`;
 function vueParFilm(seances, salles, chaine) {
   const rubriques = parRubrique(parFilm(seances, salles), etat.jour);
-  const pastilles = rubriques.length > 1 ? `<nav class="raccourcis-rubriques" aria-label="Aller à une rubrique">${rubriques.map(r =>
-    `<button type="button" data-aller="rubrique-${r.id}">${echapper(r.court)} <small>${r.films.length}</small></button>`).join("")}</nav>` : "";
-  return pastilles + rubriques.map(r => `
+  // les pastilles vont au-dessus de la barre des jours (#raccourcis), pour que les jours touchent la liste des films
+  majRaccourcis(rubriques.length > 1 ? rubriques.map(r =>
+    `<button type="button" data-aller="rubrique-${r.id}">${echapper(r.court)} <small>${r.films.length}</small></button>`).join("") : "");
+  return rubriques.map(r => `
     <section class="cinema rubrique" id="rubrique-${r.id}">
       <h2>${echapper(r.titre)} <small>${r.films.length} film${r.films.length > 1 ? "s" : ""}</small></h2>
       <p class="aide petit aide-rubrique">${echapper(r.aide)}</p>
@@ -630,6 +638,10 @@ function majBarreJournee(chaine) {
 }
 
 // toucher un horaire : ajouter la séance à la journée, ou l'en retirer ; « Déjà vu » : masquer le film
+$("raccourcis").addEventListener("click", (ev) => {
+  const aller = ev.target.closest("[data-aller]");
+  if (aller) $(aller.dataset.aller)?.scrollIntoView({ behavior: "smooth", block: "start" });
+});
 $("programme").addEventListener("click", (ev) => {
   const aller = ev.target.closest("[data-aller]");
   if (aller) { $(aller.dataset.aller)?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
