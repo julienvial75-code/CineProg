@@ -654,3 +654,19 @@ body[data-genre=noel] { --ov-fond:#0b2219; --ov-texte:#fff8ef; --ov-accent:#ff4b
 .ov-neige { position:absolute; inset:0; pointer-events:none; }
 .ov-neige i { position:absolute; top:-12px; left:var(--x); width:var(--t); height:var(--t); border-radius:50%; background:#fff; opacity:.8;
   box-shadow:0 0 6px #fffa; animation:sd-neige var(--duree) linear var(--retard) infinite; }
+
+/* --- citation de film (citations.js) à la manière de chaque décor --- */
+[data-genre=thriller] .citation { font-family: "Share Tech Mono", ui-monospace, monospace; font-style: normal; font-size: 0.8rem; }
+[data-genre=thriller] .citation-film { font-family: "Oswald", sans-serif; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; }
+[data-genre=sf] .citation-film { font-family: "Orbitron", sans-serif; font-weight: 600; font-size: 0.7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--cyan); }
+[data-genre=sf] .citation-film::before { content: "> "; }
+[data-genre=western] .citation { font-family: "Bitter", Georgia, serif; font-style: normal; font-weight: 600; }
+[data-genre=western] .citation-film { font-family: "Rye", serif; font-weight: 400; }
+[data-genre=western] .citation, [data-genre=fantasy] .citation { margin-left: auto; margin-right: auto; text-align: center; }
+[data-genre=western] .titre-page .citation { flex-basis: 100%; max-width: none; margin: 0; text-align: center; }
+[data-genre=fantasy] .titre-page .citation { flex: none; max-width: 520px; margin: 0; text-align: center; }
+[data-genre=fantasy] .citation { font-family: "EB Garamond", Georgia, serif; font-size: 0.95rem; }
+[data-genre=fantasy] .citation-film { font-family: "Cinzel", serif; color: var(--or); }
+[data-genre=fantasy] .citation-film::before { content: "✦ "; }
+[data-genre=noel] .citation-film { font-family: "Mountains of Christmas", cursive; font-size: 1.05rem; color: var(--or); }
+[data-genre=noel] .citation-film::before { content: "❄ "; }

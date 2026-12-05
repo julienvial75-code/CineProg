@@ -498,3 +498,21 @@ body:has(.panneau[open]) { overflow: hidden; }
   .bouton-compte { padding: 5px; }
   .bouton-compte.connecte { padding: 2px; }
 }
+
+/* --- citation de film sous le titre de la page (citations.js, reprise d'Oner) --- */
+/* Petite ligne en italique, discrète ; le film n'apparaît qu'au toucher. Sur la page Séances, elle se range dans la ligne
+   du titre, à côté de « Par film / Par salle » : rien ne s'ajoute entre les filtres et la liste des films. */
+.citation { display: block; max-width: 400px; margin: 0 0 12px; padding: 2px 0; background: none; border: 0; color: var(--discret);
+  font: italic 0.82rem/1.38 var(--police, inherit); text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.citation:hover q { color: var(--texte); }
+.citation q { quotes: "“" "”"; transition: color .2s ease; }
+.citation-film { display: block; font-style: normal; font-weight: 700; color: var(--accent); max-height: 0; opacity: 0; overflow: hidden;
+  transition: max-height .25s ease, opacity .25s ease; }
+.citation-film::before { content: "— "; }
+.citation[aria-expanded="true"] .citation-film { max-height: 3em; opacity: 1; }
+.titre-page .citation { flex: 1 1 0; min-width: 0; max-width: none; margin: 0; text-align: right; }
+@media (max-width: 640px) {
+  .citation { max-width: none; }
+  .titre-page .citation { flex: 1 1 100%; order: 2; text-align: left; }
+  .titre-page .segment { order: 3; }
+}
