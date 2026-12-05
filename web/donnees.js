@@ -7,9 +7,10 @@
 //   etat/releve                la date du dernier relevé des horaires
 //   etat/versions              les films proposés aussi en VO dans Paris (filtre VO)
 //   jours/{AAAA-MM-JJ}         toutes les salles d'un jour en un document (case « Tous les cinémas », web/logique/tous.js)
-//   etat/films                 quels jours joue chaque film, et où (recherche d'un film, web/logique/index-films.js)
+//   etat/films                 toutes les séances en un document compact (barre des jours, web/logique/index-films.js)
 import { CONFIG } from "./config.js";
 import { deplierJour } from "./logique/tous.js";
+import { indexValide } from "./logique/index-films.js";
 import { CLE_CACHE, tamponReleve, choisirCache, lireCache, enregistrerCache } from "./logique/cache.js";
 
 const { projectId, apiKey } = CONFIG.firebase;
@@ -168,15 +169,13 @@ export async function chargerDoubles() {
   return new Set(c.doubles);
 }
 
-// Recherche d'un film : l'index film → jours → salles (etat/films, écrit par le relevé), en UNE lecture, faite à la première
-// recherche de la visite et gardée jusqu'au prochain relevé. null s'il n'est pas encore écrit ou si la base ne répond pas
-// (la barre garde alors tous les jours). Une seule demande à la fois, même si l'on tape vite.
+// Barre des jours : l'index compact de toutes les séances (etat/films, écrit par le relevé), en UNE lecture par visite, gardé
+// jusqu'au prochain relevé. null s'il n'est pas encore écrit ou si la base ne répond pas (la barre garde alors tous les jours).
+// Un index d'une version précédente, gardé dans la copie locale, est relu.
 let indexEnCours;
 export async function chargerIndexFilms() {
   const c = await copie();
-  if (c.index) return c.index;
-  indexEnCours ??= lireDoc("etat/films").then(({ films = [] }) => { c.index = { films }; garder(); return c.index; }).catch(() => null);
-  const res = await indexEnCours;
-  if (!res) indexEnCours = undefined;
-  return res;
+  if (indexValide(c.index)) return c.index;
+  indexEnCours ??= lireDoc("etat/films").then(({ v, films = [] }) => { c.index = { v, films }; garder(); return c.index; }).catch(() => null);
+  return indexEnCours;
 }
