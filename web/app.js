@@ -18,6 +18,7 @@ import {
 } from "./logique/programme.js";
 import { parRubrique, rubriqueFilm } from "./logique/rubriques.js";
 import { installerChoixDecor, appliquerDecor } from "./decor.js";
+import { poserCitation } from "./citations.js";
 
 const $ = (id) => document.getElementById(id);
 const echapper = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -110,6 +111,7 @@ function afficherOnglet() {
   if (onglet !== "seances") fermerPanneau();
   document.body.classList.toggle("large", onglet === "calendrier");
   document.querySelectorAll("[data-onglet]").forEach(a => a.setAttribute("aria-current", a.dataset.onglet === onglet ? "page" : "false"));
+  poserCitation();   // citation de film sous le titre de la page, accordée au décor (citations.js, reprise d'Oner)
   if (onglet === "salles") afficherSalles(); else if (onglet === "dispos") afficherDispos();
   else if (onglet === "calendrier") afficherCalendrier();
   else if (onglet === "compte") afficherCompte(); else afficherSeances();
