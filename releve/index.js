@@ -4,7 +4,7 @@
 //   MODE=quotidien  chaque matin : aujourd'hui et demain, plus les jours restés à relire
 //   MODE=lointain   le mercredi et le samedi : tous les cinémas, de la fin de la semaine publiée jusqu'à 4 semaines (séances déjà
 //                   annoncées : avant-premières, reprises, ciné-clubs…), en sautant les jours où AlloCiné dit « rien jusqu'au … »
-//   MODE=agreger    rien n'est lu sur AlloCiné : réécrit seulement etat/versions et les documents jours/… d'après la base
+//   MODE=agreger    rien n'est lu sur AlloCiné : réécrit seulement etat/versions, etat/films et les documents jours/… d'après la base
 //   MODE=essai      quelques cinémas, aujourd'hui et demain, rien n'est écrit (aucun secret nécessaire) : vérifie qu'AlloCiné répond
 //
 // Variables : FIREBASE_SERVICE_ACCOUNT (clé du compte de service, secret GitHub), DRY_RUN=1 (tout lire, ne rien écrire),
@@ -17,12 +17,14 @@
 //   etat/releve                  { complet: {…}, quotidien: {…}, lointain: {…} } : date et bilan des derniers passages (affichables par le site)
 //   etat/versions                { doubles: [idFilm], majLe } : films proposés aussi en VO dans Paris, pour le filtre VO du site
 //   jours/{AAAA-MM-JJ}           toutes les salles d'un jour en un document, pour la case « Tous les cinémas » (web/logique/tous.js)
+//   etat/films                   index film → jours → salles, pour la recherche d'un film (web/logique/index-films.js)
 //   systeme/releve               { aRelire: [{ c, j, n }] } : jours à relire par les passages quotidiens (privé)
 import { appendFileSync } from "node:fs";
 import { CINEMAS } from "./cinemas.js";
 import { UA_ALLOCINE, lireJour } from "./allocine.js";
 import { filmsDoubles } from "../web/logique/versions.js";
 import { agregerParJour, tenirDansLaLimite } from "../web/logique/tous.js";
+import { indexerFilms, tenirIndexDansLaLimite } from "../web/logique/index-films.js";
 import { HORIZON, plusJours, isoParis, joursComplet, semaineVisee, bilanComplet, aLireQuotidien, bilanQuotidien, refusRienDePublie, nouveauxCinemas, joursLointain, bilanLointain } from "./plan.js";
 
 const MODE = process.env.MODE || "quotidien";
@@ -167,7 +169,16 @@ async function ecrireVersions() {
   const doubles = [...filmsDoubles(docs)].sort();
   await db.collection("etat").doc("versions").set({ doubles, majLe: Timestamp.fromDate(new Date()) });
   await ecrireJours(docs);
+  await ecrireIndexFilms(docs);
   return doubles.length;
+}
+// Recherche d'un film : quels jours il joue, et où (etat/films, une écriture par passage, lue une fois par visite qui cherche).
+async function ecrireIndexFilms(docs) {
+  const jours = Array.from({ length: HORIZON + 1 }, (_, k) => plusJours(aujourdhui, k));
+  const { index, allege } = tenirIndexDansLaLimite(indexerFilms(docs, jours));
+  await db.collection("etat").doc("films").set({ ...index, majLe: Timestamp.fromDate(new Date()) });
+  noter(`Index de recherche : ${index.films.length} films, ${Math.round(JSON.stringify(index).length / 1000)} Ko.`);
+  if (allege) noter("⚠️ Index de recherche trop gros : titres originaux et jours les plus lointains retirés.");
 }
 async function ecrireJours(docs) {
   const jours = Array.from({ length: HORIZON + 1 }, (_, k) => plusJours(aujourdhui, k));
