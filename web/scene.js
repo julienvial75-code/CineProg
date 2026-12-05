@@ -1,7 +1,9 @@
 // Petites animations du décor : un objet de chaque côté de la page, propre au décor choisi.
 // Thriller : couteau qui goutte et sang qui coule du haut ; Science-fiction : deux lames d'énergie ;
 // Western : deux revolvers (l'un fume, l'autre tourne) ; Fantasy : deux épées vikings ornées ;
-// Noël : un sucre d'orge noué d'un ruban et une boule de sapin qui se balancent, la neige qui tombe sur toute la page.
+// Noël : un sucre d'orge noué d'un ruban et une boule de sapin qui se balancent, la neige qui tombe sur toute la page ;
+// Nouvel an (1er-7 janvier) : un cotillon d'où jaillissent des serpentins, une coupe de champagne qui pétille,
+// des feux d'artifice qui éclatent et des confettis qui tombent sur toute la page.
 // Pur ornement : derrière le contenu, jamais cliquable, ignoré des lecteurs d'écran.
 // Les quatre scènes sont dans la page ; decors.css n'affiche que celle du décor en cours (body[data-genre]).
 // Animations coupées pour les personnes qui ont demandé moins d'animations (prefers-reduced-motion).
@@ -178,12 +180,67 @@ const NEIGE = `<div class="sd-neige">${Array.from({ length: 26 }, (_, i) => {
   return `<i style="--x:${x.toFixed(1)}%;--t:${taille}px;--duree:${duree}s;--retard:${retard.toFixed(1)}s;--vent:${((i % 5) - 2) * 14}px"></i>`;
 }).join("")}</div>`;
 
+// ---------- Nouvel an ----------
+const FETE = ["#ffcf4a", "#ff4fa3", "#46d9ff", "#b69bff", "#f4f1ff"];
+
+// le cotillon : un cône rayé or et rose, ouverture en haut ; des serpentins frisés en jaillissent et ondulent, des confettis sautent
+const serpentin = (d, couleur, retard) => `<path class="sd-serpentin" style="animation-delay:${retard}s" d="${d}" fill="none" stroke="${couleur}" stroke-width="5" stroke-linecap="round"/>`;
+const COTILLON = `
+<svg viewBox="0 0 120 460" aria-hidden="true">
+  <defs>
+    <pattern id="sd-rayures-fete" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(-30)">
+      <rect width="18" height="18" fill="#ffcf4a"/><rect width="8" height="18" fill="#ff4fa3"/><rect x="11" width="2" height="18" fill="#fff"/>
+    </pattern>
+    <linearGradient id="sd-relief-cone" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".3"/><stop offset=".45" stop-color="#fff" stop-opacity=".3"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
+  </defs>
+  <g class="sd-cotillon">
+    ${serpentin("M58 262C40 230 78 214 60 186C42 158 82 140 64 110C50 86 76 70 70 46", "#46d9ff", 0)}
+    ${serpentin("M66 262C86 238 104 236 98 206C92 178 116 166 110 136", "#ff4fa3", -.6)}
+    ${serpentin("M52 262C30 246 14 240 20 210C26 182 4 168 10 140", "#ffcf4a", -1.2)}
+    <path d="M34 258L86 258L64 438Q60 446 56 438Z" fill="url(#sd-rayures-fete)"/>
+    <path d="M34 258L86 258L64 438Q60 446 56 438Z" fill="url(#sd-relief-cone)"/>
+    <ellipse cx="60" cy="258" rx="27" ry="7" fill="#2a1d55" stroke="#ffcf4a" stroke-width="2.5"/>
+    <g class="sd-saute">${[[-14, "#ffcf4a"], [10, "#46d9ff"], [-4, "#ff4fa3"], [16, "#b69bff"], [-20, "#f4f1ff"], [2, "#ffcf4a"]].map(([dx, c], i) =>
+      `<rect class="sd-bout" style="--dx:${dx}px;animation-delay:${(-i * .45).toFixed(2)}s" x="57" y="250" width="6" height="9" rx="1" fill="${c}"/>`).join("")}</g>
+  </g>
+</svg>`;
+
+// la coupe de champagne : une flûte où montent des bulles, un reflet ; une petite étoile y brille de temps en temps
+const COUPE = `
+<svg viewBox="0 0 120 460" aria-hidden="true">
+  <defs>
+    <linearGradient id="sd-champagne" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a3"/><stop offset="1" stop-color="#e2a92c"/></linearGradient>
+    <clipPath id="sd-clip-flute"><path d="M36 150C36 230 44 290 60 300C76 290 84 230 84 150Z"/></clipPath>
+  </defs>
+  <g class="sd-trinque">
+    <g clip-path="url(#sd-clip-flute)">
+      <rect x="30" y="176" width="60" height="140" fill="url(#sd-champagne)"/>
+      <path d="M30 176h60v7c-10 4-20-4-30 0s-20-4-30 0z" fill="#fff8e1"/>
+      ${Array.from({ length: 9 }, (_, i) => `<circle class="sd-bulle" style="--d:${(2.2 + (i % 4) * .5).toFixed(1)}s;animation-delay:${(-i * .37).toFixed(2)}s" cx="${44 + (i * 7) % 32}" cy="296" r="${[1.6, 2.2, 1.2, 1.8][i % 4]}" fill="#fffbe8"/>`).join("")}
+    </g>
+    <path d="M36 150C36 230 44 290 60 300C76 290 84 230 84 150Z" fill="#ffffff14" stroke="#f4f1ff" stroke-width="2.5"/>
+    <path d="M43 162C43 214 48 258 56 280" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+    <path d="M60 300V420" stroke="#f4f1ff" stroke-width="4"/>
+    <ellipse cx="60" cy="424" rx="26" ry="6" fill="#ffffff20" stroke="#f4f1ff" stroke-width="2.5"/>
+    <path class="sd-scintille" d="M88 160l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#fff8de"/>
+  </g>
+</svg>`;
+
+// le fond : des feux d'artifice qui éclatent tour à tour dans les marges et tout en haut de la page, et des confettis qui tombent en tournoyant
+const FEUX = `<div class="sd-feux">${[[10, 14, 0, 0], [88, 12, 1, -1.3], [50, 3, 2, -2.6], [92, 48, 3, -3.9], [6, 50, 4, -5.2]].map(([x, y, c, retard]) =>
+  `<div class="sd-feu" style="--x:${x}%;--y:${y}%;--c:${FETE[c]};--retard:${retard}s">${Array.from({ length: 14 }, (_, i) => `<i style="--a:${(i * 360 / 14).toFixed(1)}deg"></i>`).join("")}</div>`).join("")}</div>
+<div class="sd-confettis">${Array.from({ length: 24 }, (_, i) => {
+  const x = (i * 41.3) % 100, duree = 8 + (i * 7) % 8, retard = -((i * 2.3) % 15);
+  return `<i style="--x:${x.toFixed(1)}%;--c:${FETE[i % 5]};--duree:${duree}s;--retard:${retard.toFixed(1)}s;--vent:${((i % 5) - 2) * 16}px;--tours:${2 + i % 3}"></i>`;
+}).join("")}</div>`;
+
 const SCENES = {
   thriller: [THRILLER_COUTEAU, THRILLER_COULURES],
   sf: [lameEnergie("sd-cyan", "#3fe0ff"), lameEnergie("sd-rouge", "#ff5468")],
   western: [WESTERN_FUMEE, WESTERN_TOURNE],
   fantasy: [EPEE_VIKING, EPEE_VIKING.replace(/sd-(acier|or|reflet-epee|clip-epee)/g, "sd-$1-2")],
   noel: [SUCRE_ORGE, BOULE_NOEL, NEIGE],
+  nouvelan: [COTILLON, COUPE, FEUX],
 };
 
 export function installerScene() {
