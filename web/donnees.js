@@ -6,7 +6,9 @@
 //   seances/{id}_{AAAA-MM-JJ}  les séances d'un cinéma pour un jour (lues pour les salles choisies et le jour affiché)
 //   etat/releve                la date du dernier relevé des horaires
 //   etat/versions              les films proposés aussi en VO dans Paris (filtre VO)
+//   jours/{AAAA-MM-JJ}         toutes les salles d'un jour en un document (case « Tous les cinémas », web/logique/tous.js)
 import { CONFIG } from "./config.js";
+import { deplierJour } from "./logique/tous.js";
 import { CLE_CACHE, tamponReleve, choisirCache, lireCache, enregistrerCache } from "./logique/cache.js";
 
 const { projectId, apiKey } = CONFIG.firebase;
@@ -80,6 +82,12 @@ export async function chargerCinemas() {
 export async function chargerSeances(ids, jour) {
   const c = await copie();
   const cache = c.seances;
+  // jour déjà lu avec « Tous les cinémas » : les salles choisies y sont, rien à relire
+  const tous = c.jours?.[jour];
+  if (tous) {
+    const parCinema = new Map(deplierJour(tous, jour).map(d => [d.cinema, d]));
+    return ids.map(id => (`${id}_${jour}` in cache ? cache[`${id}_${jour}`] : parCinema.get(id)) || null).filter(Boolean);
+  }
   const manquants = ids.filter(id => !(`${id}_${jour}` in cache));
   for (let i = 0; i < manquants.length; i += 100) {
     const lot = manquants.slice(i, i + 100);
@@ -100,6 +108,30 @@ export async function chargerSeances(ids, jour) {
     garder();
   }
   return ids.map(id => cache[`${id}_${jour}`]).filter(Boolean);
+}
+
+// « Tous les cinémas » : les séances de toutes les salles relevées pour un jour, en UNE lecture (jours/{jour}, écrit par le
+// relevé) : [{ cinema, jour, films }]. Gardées dans la copie locale jusqu'au prochain relevé, au plus JOURS_GARDES jours
+// (un jour pèse environ 200 Ko, le stockage du navigateur en permet environ 5 Mo).
+// Document absent (relevé pas encore passé depuis la mise en ligne) : null, la page le dit ; jamais 110 lectures.
+const JOURS_GARDES = 6;
+export async function chargerTous(jour) {
+  const c = await copie();
+  c.jours ||= {};
+  if (!c.jours[jour]) {
+    let doc;
+    try { doc = await lireDoc(`jours/${jour}`); } catch (e) { if (e.status === 404) return null; throw e; }
+    const { films = [], salles = [] } = doc;
+    c.jours[jour] = { films, salles };
+    const auj = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+    const gardes = Object.keys(c.jours).filter(j => j >= auj).sort();
+    for (const j of Object.keys(c.jours)) if (j < auj) delete c.jours[j];
+    // les plus éloignés du jour demandé partent d'abord
+    const loin = gardes.filter(j => j !== jour).sort((a, b) => Math.abs(Date.parse(b) - Date.parse(jour)) - Math.abs(Date.parse(a) - Date.parse(jour)));
+    while (Object.keys(c.jours).length > JOURS_GARDES && loin.length) delete c.jours[loin.shift()];
+    garder();
+  }
+  return deplierJour(c.jours[jour], jour);
 }
 
 // Date du dernier relevé des horaires (texte ISO), ou null

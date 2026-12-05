@@ -4,6 +4,7 @@
 //   MODE=quotidien  chaque matin : aujourd'hui et demain, plus les jours restés à relire
 //   MODE=lointain   le mercredi et le samedi : tous les cinémas, de la fin de la semaine publiée jusqu'à 4 semaines (séances déjà
 //                   annoncées : avant-premières, reprises, ciné-clubs…), en sautant les jours où AlloCiné dit « rien jusqu'au … »
+//   MODE=agreger    rien n'est lu sur AlloCiné : réécrit seulement etat/versions et les documents jours/… d'après la base
 //   MODE=essai      quelques cinémas, aujourd'hui et demain, rien n'est écrit (aucun secret nécessaire) : vérifie qu'AlloCiné répond
 //
 // Variables : FIREBASE_SERVICE_ACCOUNT (clé du compte de service, secret GitHub), DRY_RUN=1 (tout lire, ne rien écrire),
@@ -15,12 +16,14 @@
 //   seances/{id}_{AAAA-MM-JJ}    { cinema, jour, majLe, films: [{ id, t, to?, a?, d?, p?, g?, so?, rs?, s: [{ h, n?, v?, r?, f?, ap? }] }] }
 //   etat/releve                  { complet: {…}, quotidien: {…}, lointain: {…} } : date et bilan des derniers passages (affichables par le site)
 //   etat/versions                { doubles: [idFilm], majLe } : films proposés aussi en VO dans Paris, pour le filtre VO du site
+//   jours/{AAAA-MM-JJ}           toutes les salles d'un jour en un document, pour la case « Tous les cinémas » (web/logique/tous.js)
 //   systeme/releve               { aRelire: [{ c, j, n }] } : jours à relire par les passages quotidiens (privé)
 import { appendFileSync } from "node:fs";
 import { CINEMAS } from "./cinemas.js";
 import { UA_ALLOCINE, lireJour } from "./allocine.js";
 import { filmsDoubles } from "../web/logique/versions.js";
-import { isoParis, joursComplet, semaineVisee, bilanComplet, aLireQuotidien, bilanQuotidien, refusRienDePublie, nouveauxCinemas, joursLointain, bilanLointain } from "./plan.js";
+import { agregerParJour, tenirDansLaLimite } from "../web/logique/tous.js";
+import { HORIZON, plusJours, isoParis, joursComplet, semaineVisee, bilanComplet, aLireQuotidien, bilanQuotidien, refusRienDePublie, nouveauxCinemas, joursLointain, bilanLointain } from "./plan.js";
 
 const MODE = process.env.MODE || "quotidien";
 const ESSAI = MODE === "essai";
@@ -36,7 +39,7 @@ const finir = (code = 0) => {
   process.exit(code);
 };
 
-if (!["complet", "quotidien", "lointain", "essai"].includes(MODE)) { noter(`Mode inconnu : ${MODE}`); finir(1); }
+if (!["complet", "quotidien", "lointain", "agreger", "essai"].includes(MODE)) { noter(`Mode inconnu : ${MODE}`); finir(1); }
 
 // --- réseau : une requête AlloCiné, avec nouvelles tentatives sur les pannes passagères ---
 let premiereReponse = null;     // mode essai : pour afficher la forme des données reçues
@@ -155,12 +158,30 @@ async function effacerPasses() {
 }
 // films doublés (proposés en VO quelque part dans Paris d'ici une semaine, jamais en « FR ») : le filtre VO du site
 // n'écarte que leur VF, même dans une salle qui ne les donne qu'en VF (web/logique/versions.js)
+// Même lecture, sans coût de plus : un document par jour qui réunit toutes les salles (jours/{AAAA-MM-JJ}), pour la case
+// « Tous les cinémas » du site (une lecture au lieu d'une par cinéma). Environ 30 écritures par passage.
 async function ecrireVersions() {
   if (DRY_RUN) return 0;
-  const snap = await db.collection("seances").where("jour", ">=", aujourdhui).select("films").get();
-  const doubles = [...filmsDoubles(snap.docs.map(d => d.data()))].sort();
+  const snap = await db.collection("seances").where("jour", ">=", aujourdhui).select("cinema", "jour", "films").get();
+  const docs = snap.docs.map(d => d.data());
+  const doubles = [...filmsDoubles(docs)].sort();
   await db.collection("etat").doc("versions").set({ doubles, majLe: Timestamp.fromDate(new Date()) });
+  await ecrireJours(docs);
   return doubles.length;
+}
+async function ecrireJours(docs) {
+  const jours = Array.from({ length: HORIZON + 1 }, (_, k) => plusJours(aujourdhui, k));
+  const majLe = Timestamp.fromDate(new Date());
+  const lot = db.batch(), alleges = [];
+  for (const [jour, brut] of agregerParJour(docs, jours)) {
+    const { agrege, allege } = tenirDansLaLimite(brut);
+    if (allege) alleges.push(jour);
+    lot.set(db.collection("jours").doc(jour), { jour, majLe, ...agrege });
+  }
+  await lot.commit();
+  const passes = await db.collection("jours").where("jour", "<", aujourdhui).select().get();
+  if (!passes.empty) { const l = db.batch(); passes.docs.forEach(d => l.delete(d.ref)); await l.commit(); }
+  if (alleges.length) noter(`⚠️ Jours trop chargés pour « Tous les cinémas », enregistrés sans liens de réservation : ${alleges.join(", ")}.`);
 }
 // liste des cinémas en un seul document (etat/cinemas) : le site la lit en 1 lecture au lieu d'une par cinéma
 // (quota gratuit de Firebase : 50 000 lectures par jour pour tout le site, épuisé le 3 décembre 2026)
@@ -207,6 +228,15 @@ if (ESSAI) {
     console.log("  premier film converti :", JSON.stringify(r.lus.values().next().value?.films?.[0] || null).slice(0, 700));
   }
   finir(r.reussis ? 0 : 1);
+}
+
+// ============================== agreger ==============================
+// Réécrit etat/versions et jours/… d'après les séances déjà en base (après une mise à jour du site, sans attendre un relevé).
+if (MODE === "agreger") {
+  if (DRY_RUN) { noter("Essai à blanc : rien à faire en mode agreger."); finir(0); }
+  const n = await ecrireVersions();
+  noter(`Documents « Tous les cinémas » réécrits pour ${HORIZON + 1} jours ; ${n} films proposés en VO et en VF.`);
+  finir(0);
 }
 
 // ============================== complet ==============================
@@ -326,6 +356,7 @@ if (MODE === "lointain") {
     for (const k of aEffacer) { const [c, j] = k.split("|"); lot.delete(db.collection("seances").doc(`${c}_${j}`)); }
     await lot.commit();
   }
+  await ecrireVersions();
   const nbSeances = compterSeances(lus, aEcrire);
   const cinemasAvec = new Set([...aEcrire].map(k => k.split("|")[0])).size;
   const manques = [...lus].filter(([, r]) => r.echec && !r.refus).length;

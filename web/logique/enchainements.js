@@ -124,11 +124,17 @@ export function programmesDuJour(seances, { trajets, reglages = REGLAGES_DEFAUT,
   const bornes = bornesAttente(reglages);
   const liste = seancesCompatibles(seances, { dispos, empechements, reglages }).filter(x => !exclure.has(x.film))
     .map(x => ({ x, p: plageSeance(x, reglages) })).sort((a, b) => a.p.debut - b.p.debut);
-  // suites possibles de chaque séance : [{ j, trajet, attente }]
+  // suites possibles de chaque séance : [{ j, trajet, attente }]. Les séances sont triées par début : on ne regarde que celles
+  // qui commencent entre fin + attente minimale et fin + attente maximale + le plus long trajet (« Tous les cinémas » : plus
+  // de 2 000 séances par jour, comparées deux à deux sinon).
+  const trajetMax = Number.isFinite(trajets?.tempsMax) ? trajets.tempsMax : Infinity;
   const suites = liste.map(({ x, p }) => {
     const parFilm = new Map();
-    for (let j = 0; j < liste.length; j++) {
+    let bas = 0, haut = liste.length;
+    while (bas < haut) { const m = (bas + haut) >> 1; if (liste[m].p.debut < p.fin + bornes.min) bas = m + 1; else haut = m; }
+    for (let j = bas; j < liste.length; j++) {
       const y = liste[j];
+      if (y.p.debut > p.fin + bornes.max + trajetMax) break;
       if (y.x.film === x.film || y.x.jour !== x.jour) continue;
       const trajet = trajets?.tempsTrajet(x.cinema, y.x.cinema) ?? (x.cinema === y.x.cinema ? 0 : null);
       if (trajet == null) continue;

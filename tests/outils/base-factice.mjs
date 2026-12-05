@@ -10,6 +10,7 @@
 // qui suit, puis quelques séances annoncées (avant-premières, reprises) jusqu'à 4 semaines, comme le relevé « lointain ».
 // Toute adresse de la vraie base qui n'est pas imitée ici est refusée (erreur 418), jamais transmise.
 import { CINEMAS } from "../../releve/cinemas.js";
+import { agregerParJour } from "../../web/logique/tous.js";
 
 const enFirestore = (v) => {
   if (v === null || v === undefined) return { nullValue: null };
@@ -77,6 +78,9 @@ export async function brancherBaseFactice(context, { avecListeCinemas = true } =
   for (const c of actifs) docs.set(`cinemas/${c.id}`, { nom: c.nom, adresse: c.adresse, arrondissement: c.arrondissement, actif: c.actif });
   for (const c of CINEMAS) for (const j of jours) { const s = seancesFactices(c.id, j, rang.get(c.id)); if (s) docs.set(`seances/${c.id}_${j}`, s); }
   for (const c of CINEMAS) for (const j of lointains) { const s = annoncesFactices(c.id, j, rang.get(c.id)); if (s) docs.set(`seances/${c.id}_${j}`, s); }
+  // « Tous les cinémas » : un document par jour qui réunit toutes les salles, comme l'écrit le relevé
+  const tousJours = [...jours, ...lointains];
+  for (const [j, agrege] of agregerParJour([...docs].filter(([k]) => k.startsWith("seances/")).map(([, d]) => d), tousJours)) docs.set(`jours/${j}`, { jour: j, ...agrege });
 
   const etat = { lectures: 0, demandes: 0 };
   const json = (route, status, corps) => route.fulfill({ status, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(corps) });
