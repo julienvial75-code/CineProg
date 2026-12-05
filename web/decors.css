@@ -535,15 +535,20 @@ body[data-genre=noel] {
     radial-gradient(ellipse 120% 40% at 50% 112%, rgba(255,255,255,.07), transparent 70%), #0d271d;
   background-attachment: fixed;
 }
-/* l'en-tête : une guirlande de lumières court le long du bord */
-[data-genre=noel] .entete { border-bottom:1px solid #f2c94c55;
-  background:
-    radial-gradient(circle, #ffd76a 0 2.2px, #ffd76a55 3px, transparent 5px) 4px calc(100% - 1px)/56px 10px repeat-x,
-    radial-gradient(circle, #ff4b52 0 2.2px, #ff4b5255 3px, transparent 5px) 18px calc(100% - 1px)/56px 10px repeat-x,
-    radial-gradient(circle, #5fd38d 0 2.2px, #5fd38d55 3px, transparent 5px) 32px calc(100% - 1px)/56px 10px repeat-x,
-    radial-gradient(circle, #9fd8ff 0 2.2px, #9fd8ff55 3px, transparent 5px) 46px calc(100% - 1px)/56px 10px repeat-x,
-    rgba(9,30,22,.95);
-  backdrop-filter: blur(6px); }
+/* l'en-tête : une guirlande de lumières court le long du bord ; deux séries d'ampoules s'allument tour à tour */
+[data-genre=noel] .entete { border-bottom:1px solid #f2c94c55; background:rgba(9,30,22,.95); backdrop-filter: blur(6px); }
+[data-genre=noel] .entete::before, [data-genre=noel] .entete::after { content:""; position:absolute; left:0; right:0; bottom:-5px; height:10px; pointer-events:none; }
+[data-genre=noel] .entete::before { background:
+    radial-gradient(circle, #ffd76a 0 2.2px, #ffd76a66 3px, transparent 5px) 4px 0/56px 10px repeat-x,
+    radial-gradient(circle, #5fd38d 0 2.2px, #5fd38d66 3px, transparent 5px) 32px 0/56px 10px repeat-x; }
+[data-genre=noel] .entete::after { background:
+    radial-gradient(circle, #ff4b52 0 2.2px, #ff4b5266 3px, transparent 5px) 18px 0/56px 10px repeat-x,
+    radial-gradient(circle, #9fd8ff 0 2.2px, #9fd8ff66 3px, transparent 5px) 46px 0/56px 10px repeat-x; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-genre=noel] .entete::before { animation:noel-guirlande 1.6s ease-in-out infinite; }
+  [data-genre=noel] .entete::after { animation:noel-guirlande 1.6s ease-in-out -.8s infinite; }
+}
+@keyframes noel-guirlande { 0%, 100% { opacity:1; } 50% { opacity:.2; } }
 [data-genre=noel] .marque span { font-family:"Mountains of Christmas",cursive; font-weight:700; font-size:1.3rem; letter-spacing:.01em; }
 [data-genre=noel] .marque { --marque-accent:#ff4b52; }
 [data-genre=noel] .onglets a { font-family:"Bitter",serif; font-weight:600; color:#d9e6dc; }
