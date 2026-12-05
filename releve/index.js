@@ -17,7 +17,7 @@
 //   etat/releve                  { complet: {…}, quotidien: {…}, lointain: {…} } : date et bilan des derniers passages (affichables par le site)
 //   etat/versions                { doubles: [idFilm], majLe } : films proposés aussi en VO dans Paris, pour le filtre VO du site
 //   jours/{AAAA-MM-JJ}           toutes les salles d'un jour en un document, pour la case « Tous les cinémas » (web/logique/tous.js)
-//   etat/films                   index film → jours → salles, pour la recherche d'un film (web/logique/index-films.js)
+//   etat/films                   index compact de toutes les séances, pour la barre des jours du site (web/logique/index-films.js)
 //   systeme/releve               { aRelire: [{ c, j, n }] } : jours à relire par les passages quotidiens (privé)
 import { appendFileSync } from "node:fs";
 import { CINEMAS } from "./cinemas.js";
@@ -172,13 +172,13 @@ async function ecrireVersions() {
   await ecrireIndexFilms(docs);
   return doubles.length;
 }
-// Recherche d'un film : quels jours il joue, et où (etat/films, une écriture par passage, lue une fois par visite qui cherche).
+// Barre des jours du site : toutes les séances en un document compact (etat/films, une écriture par passage, lue une fois par visite).
 async function ecrireIndexFilms(docs) {
   const jours = Array.from({ length: HORIZON + 1 }, (_, k) => plusJours(aujourdhui, k));
   const { index, allege } = tenirIndexDansLaLimite(indexerFilms(docs, jours));
   await db.collection("etat").doc("films").set({ ...index, majLe: Timestamp.fromDate(new Date()) });
-  noter(`Index de recherche : ${index.films.length} films, ${Math.round(JSON.stringify(index).length / 1000)} Ko.`);
-  if (allege) noter("⚠️ Index de recherche trop gros : titres originaux et jours les plus lointains retirés.");
+  noter(`Index des séances : ${index.films.length} films, ${Math.round(JSON.stringify(index).length / 1000)} Ko.`);
+  if (allege) noter("⚠️ Index des séances trop gros : titres originaux et jours les plus lointains retirés.");
 }
 async function ecrireJours(docs) {
   const jours = Array.from({ length: HORIZON + 1 }, (_, k) => plusJours(aujourdhui, k));

@@ -2,7 +2,7 @@
 // composer sa journée en les enchaînant (#seances, étapes 3 et 6), la retrouver sur un calendrier (#calendrier, étape 7).
 // Les salles choisies, les disponibilités et les préférences d'affichage restent dans le navigateur (aucun compte).
 import { chargerCinemas, chargerSeances, chargerTous, dernierReleve, chargerTrajets, chargerDoubles, semaineComplete, chargerIndexFilms } from "./donnees.js";
-import { joursDuFilm } from "./logique/index-films.js";
+import { indexValide, seancesParJour, joursAvecSeances, jourAffiche } from "./logique/index-films.js";
 import { decoderTable, trajetsEntre, creerTableTrajets } from "./logique/trajets.js";
 import { isoJour, JOURS, plusJours } from "./logique/jours.js";
 import { lireDispos, erreurDisponibilites } from "./logique/disponibilites.js";
@@ -276,12 +276,12 @@ const enregistrerVus = () => memoire.ecrire("vus", JSON.stringify(etat.vus));
 const texteAttente = (a) => a < 0 ? `arrivée pendant les pubs, ${-a} min après l'heure` : a === 0 ? "arrivée pile à l'heure" : `${a} min d'attente`;
 const texteLien = (l) => `${l.trajet ? `${l.trajet} min de trajet · ` : "sur place · "}${texteAttente(l.attente)}`;
 const debutFin = (s) => { const f = finSeance(s, etat.reglages); return `${echapper(s.heure)}${f ? `–${f}` : ""}`; };
-const programmesAilleurs = () => filmsProgrammesAilleurs(etat.soirees, etat.jour);
+const programmesAilleurs = (jour = etat.jour) => filmsProgrammesAilleurs(etat.soirees, jour);
 // les films à masquer ce jour-là (identifiants en texte) : déjà vus, ou déjà programmés un autre jour ; aucun avec « Revoir »
-function idsMasques() {
+function idsMasques(jour = etat.jour) {
   if (etat.revoir) return new Set();
   const ids = idsVus(etat.vus);
-  for (const f of programmesAilleurs().keys()) ids.add(f);
+  for (const f of programmesAilleurs(jour).keys()) ids.add(f);
   return ids;
 }
 const filmsMasquesDuJour = () => { const ids = idsMasques(); return new Set(toutes.filter(s => ids.has(String(s.film))).map(s => s.film)); };
@@ -296,47 +296,51 @@ const finComplet = () => finProgrammeComplet(aujourdhui(), semaineCompletePublie
 // mercredi qui ouvre la semaine de cinéma d'un jour
 const mercrediDe = (iso) => plusJours(iso, -((new Date(iso + "T12:00:00").getDay() - 3 + 7) % 7));
 
-// Recherche d'un film : la barre ne garde que les jours où il a une séance visible (salles choisies ou « Tous les cinémas »,
-// « VO seulement », films vus ou programmés un autre jour masqués comme dans la liste). L'index (etat/films, web/logique/index-films.js)
-// est lu une fois, à la première lettre tapée : jamais une lecture par jour ni par salle.
-let indexFilms = null;
-let jourAvantRecherche = null;     // le jour choisi avant de chercher : on y revient quand la recherche est effacée
-function joursCherches({ sansMasques = false } = {}) {
-  if (!indexFilms || !etat.texteFilm.trim()) return null;
-  const masques = etat.revoir || sansMasques ? new Set() : idsVus(etat.vus), epingles = new Map();
-  if (!etat.revoir && !sansMasques) {
-    for (const [j, l] of Object.entries(etat.soirees)) for (const e of l || []) {
-      const f = String(e.film);
-      if (!epingles.has(f)) epingles.set(f, new Set());
-      epingles.get(f).add(j);
-    }
-  }
-  return joursDuFilm(indexFilms, { texte: etat.texteFilm, salles: etat.tous ? null : sallesTriees(), vo: etat.vo, doubles: doublesParis, masques, epingles });
-}
+// La barre ne garde que les jours où les filtres de la liste laissent au moins une séance (salles choisies ou « Tous les
+// cinémas », recherche, « VO seulement », « Quand je ne suis pas libre », films vus ou programmés un autre jour, séances déjà
+// commencées) ; un jour revient dès qu'un changement de filtre y fait réapparaître une séance. Les séances de tous les jours
+// viennent de l'index etat/films (web/logique/index-films.js) : une lecture par visite, jamais une par jour ni par salle.
+// Sans index (pas encore écrit, base injoignable), la barre garde tous les jours.
+let seancesIndex = null;           // Map jour → séances à plat, tirée de l'index
+let jourVoulu = null;              // le dernier jour touché : on y revient dès qu'il a de nouveau des séances
+let indexDemande = false;
 function lireIndexFilms() {
-  if (indexFilms || !etat.texteFilm.trim()) return;
-  chargerIndexFilms().then(i => { if (i && !indexFilms) { indexFilms = i; afficherSeances({ sansCharger: true }); } });
+  if (indexDemande) return;
+  indexDemande = true;
+  chargerIndexFilms().then(i => {
+    if (!indexValide(i)) return;
+    seancesIndex = seancesParJour(i);
+    afficherSeances({ sansCharger: true });
+  });
 }
+// Séances d'un jour qui passent les mêmes filtres que la liste (afficherSeances) : séances « gardées ».
+function seancesGardees(seances, jour) {
+  const masques = idsMasques(jour);
+  const choisies = etat.tous ? null : new Set(etat.salles);
+  const l = seances.filter(s => (!choisies || choisies.has(s.cinema)) && !masques.has(String(s.film)));
+  const filtrees = filtrerSeances(l, { vo: etat.vo, doublesConnus: doublesParis, texte: etat.texteFilm, maintenant: jour === aujourdhui() ? maintenantMinutes() : null });
+  if (etat.horsCreneaux) return filtrees;
+  const creneaux = { dispos: etat.dispos, empechements: etat.empechements };
+  return filtrees.filter(s => !raisonHorsCreneau(s, creneaux));
+}
+const filtresActifs = () => [etat.texteFilm.trim() && "la recherche", etat.vo && "« VO seulement »", !etat.tous && "tes salles",
+  !etat.revoir && etat.vus.length && "les films déjà vus", aRegle() && !etat.horsCreneaux && "tes créneaux"].filter(Boolean);
 
-// Renvoie true si le jour affiché a changé (recherche : le jour choisi n'a pas ce film, ou la recherche vient d'être effacée).
+// Renvoie true si le jour affiché a changé (le jour choisi n'a plus de séance avec ces filtres, ou en a de nouveau).
 function afficherJours() {
   const auj = aujourdhui();
   const avant = etat.jour;
-  if (!etat.jour || etat.jour < auj) etat.jour = auj;
-  if (etat.jour > plusJours(auj, HORIZON_JOURS)) etat.jour = auj;
-  const cherches = joursCherches();
-  let proposes = joursProposes(auj);
-  if (cherches?.size) {
-    proposes = proposes.filter(j => cherches.has(j.iso));
-    if (!cherches.has(etat.jour) && proposes.length) { jourAvantRecherche ??= etat.jour; etat.jour = proposes[0].iso; }
-  } else if (!etat.texteFilm.trim() && jourAvantRecherche) {
-    if (jourAvantRecherche >= auj) etat.jour = jourAvantRecherche;
-    jourAvantRecherche = null;
-  }
+  jourVoulu ||= etat.jour || auj;
+  if (jourVoulu < auj || jourVoulu > plusJours(auj, HORIZON_JOURS)) jourVoulu = auj;
+  const tous = joursProposes(auj);
+  const restants = seancesIndex ? joursAvecSeances(seancesIndex, tous.map(j => j.iso), seancesGardees) : null;
+  etat.jour = restants ? jourAffiche(jourVoulu, restants) : jourVoulu;
+  // aucun jour ne reste : seul le jour choisi est montré, avec un mot d'explication
+  const proposes = restants ? tous.filter(j => restants.has(j.iso) || (!restants.size && j.iso === etat.jour)) : tous;
   const fin = finComplet(), bande = $("jours");
   const defile = bande.scrollLeft, premiere = !bande.childElementCount;
   bande.innerHTML = proposes.map((j, i) => {
-    // un repère « 9 déc. » ouvre chaque semaine de cinéma (le mercredi), aussi quand la recherche ne garde que quelques jours
+    // un repère « 9 déc. » ouvre chaque semaine de cinéma (le mercredi), aussi quand des jours sont masqués
     const merc = mercrediDe(j.iso), d = new Date(merc + "T12:00:00");
     const repere = i > 0 && merc !== mercrediDe(proposes[i - 1].iso) ? `<span class="repere-semaine" aria-hidden="true">${d.getDate() === 1 ? "1er" : d.getDate()} ${MOIS_COURTS[d.getMonth()]}</span>` : "";
     const annonce = j.iso > fin;
@@ -344,14 +348,14 @@ function afficherJours() {
   }).join("");
   bande.scrollLeft = defile;
   const choisi = bande.querySelector("[aria-selected=true]");
-  if (premiere && choisi && choisi.offsetLeft + choisi.offsetWidth > bande.clientWidth) bande.scrollLeft = choisi.offsetLeft - 40;
-  const noteRecherche = $("note-recherche");
-  noteRecherche.hidden = !cherches || cherches.size > 0;
-  if (!noteRecherche.hidden) {
-    const masque = joursCherches({ sansMasques: true })?.size;
-    noteRecherche.textContent = masque
-      ? `« ${etat.texteFilm.trim()} » est dans tes films déjà vus, ou dans ton calendrier un autre jour : coche « Revoir les films vus » pour retrouver toutes ses séances.`
-      : `Aucune séance de « ${etat.texteFilm.trim()} » ${etat.tous ? "à Paris et autour" : "dans tes salles"} d'ici 4 semaines${etat.vo ? " en VO" : ""}.${etat.tous ? "" : " Coche « Tous les cinémas » pour chercher partout."}`;
+  if ((premiere || etat.jour !== avant) && choisi && (choisi.offsetLeft < bande.scrollLeft || choisi.offsetLeft + choisi.offsetWidth > bande.scrollLeft + bande.clientWidth)) bande.scrollLeft = choisi.offsetLeft - 40;
+  const noteVide = $("note-recherche");
+  noteVide.hidden = !restants || restants.size > 0 || (!etat.tous && !etat.salles.length);
+  if (!noteVide.hidden) {
+    const f = filtresActifs();
+    noteVide.textContent = etat.texteFilm.trim()
+      ? `Aucune séance de « ${etat.texteFilm.trim()} » d'ici 4 semaines avec ces réglages${f.length > 1 ? ` (${f.filter(x => x !== "la recherche").join(", ")})` : ""}.${etat.tous ? "" : " Coche « Tous les cinémas » pour chercher partout."}`
+      : `Aucune séance d'ici 4 semaines avec ces réglages${f.length ? ` (${f.join(", ")})` : ""}.`;
   }
   const note = $("note-annonce");
   note.hidden = etat.jour <= fin;
@@ -365,12 +369,11 @@ const MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", 
 $("jours").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-jour]");
   if (!b) return;
-  etat.jour = b.dataset.jour;
-  jourAvantRecherche = null;
+  etat.jour = jourVoulu = b.dataset.jour;
   etat.plusIdees = false;
   afficherSeances();
 });
-$("cherche-film").addEventListener("input", (ev) => { etat.texteFilm = ev.target.value; lireIndexFilms(); afficherSeances({ sansCharger: true }); });
+$("cherche-film").addEventListener("input", (ev) => { etat.texteFilm = ev.target.value; afficherSeances({ sansCharger: true }); });
 $("hors-creneaux").addEventListener("change", (ev) => { etat.horsCreneaux = ev.target.checked; afficherSeances({ sansCharger: true }); });
 $("revoir").addEventListener("change", (ev) => { etat.revoir = ev.target.checked; afficherSeances({ sansCharger: true }); });
 $("tous").addEventListener("change", (ev) => { etat.tous = ev.target.checked; memoire.ecrire("tous", etat.tous ? "1" : "0"); afficherSeances(); });
@@ -456,6 +459,7 @@ let seancesEnch = [];        // celles qu'on peut encore voir (VO, déjà commen
 let demande = 0;
 
 async function afficherSeances({ sansCharger = false } = {}) {
+  lireIndexFilms();
   if (afficherJours()) sansCharger = false;     // la recherche a changé le jour affiché : ses séances sont à lire
   majCompteur();
   afficherReglages();
@@ -897,7 +901,7 @@ $("calendrier").addEventListener("click", (ev) => {
     enregistrerSoirees();
     afficherCalendrier();
   } else if (e) {
-    etat.jour = e.dataset.enchainer;
+    etat.jour = jourVoulu = e.dataset.enchainer;
     etat.plusIdees = false;
     location.hash = "#seances";
     setTimeout(ouvrirPanneau, 300);
