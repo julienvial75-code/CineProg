@@ -1,7 +1,7 @@
 // Point d'entrée du site : choisir ses salles (#salles), dire quand on est libre (#dispos, étape 4), voir les séances et
 // composer sa journée en les enchaînant (#seances, étapes 3 et 6), la retrouver sur un calendrier (#calendrier, étape 7).
 // Les salles choisies, les disponibilités et les préférences d'affichage restent dans le navigateur (aucun compte).
-import { chargerCinemas, chargerSeances, dernierReleve, chargerTrajets, chargerDoubles, semaineComplete } from "./donnees.js";
+import { chargerCinemas, chargerSeances, chargerTous, dernierReleve, chargerTrajets, chargerDoubles, semaineComplete } from "./donnees.js";
 import { decoderTable, trajetsEntre, creerTableTrajets } from "./logique/trajets.js";
 import { isoJour, JOURS, plusJours } from "./logique/jours.js";
 import { lireDispos, erreurDisponibilites } from "./logique/disponibilites.js";
@@ -50,6 +50,9 @@ const etat = {
   salles: lireSalles(memoire.lire("salles")),
   vue: memoire.lire("vue") === "salle" ? "salle" : "film",
   vo: memoire.lire("vo") === "1",
+  // « Tous les cinémas » : les séances de toutes les salles relevées, pas seulement celles choisies. Gardée dans ce navigateur
+  // (pas dans le compte : les règles de la base n'acceptent que les clés de CLES).
+  tous: memoire.lire("tous") === "1",
   dispos: lireDispos(memoire.lire("dispos")),
   empechements: lireEmpechements(memoire.lire("empechements"), isoJour(new Date())),
   horsCreneaux: false,      // montrer aussi, barrées, les séances où l'on n'est pas libre
@@ -322,6 +325,7 @@ $("jours").addEventListener("click", (ev) => {
 $("cherche-film").addEventListener("input", (ev) => { etat.texteFilm = ev.target.value; afficherSeances({ sansCharger: true }); });
 $("hors-creneaux").addEventListener("change", (ev) => { etat.horsCreneaux = ev.target.checked; afficherSeances({ sansCharger: true }); });
 $("revoir").addEventListener("change", (ev) => { etat.revoir = ev.target.checked; afficherSeances({ sansCharger: true }); });
+$("tous").addEventListener("change", (ev) => { etat.tous = ev.target.checked; memoire.ecrire("tous", etat.tous ? "1" : "0"); afficherSeances(); });
 $("vo").addEventListener("change", (ev) => { etat.vo = ev.target.checked; memoire.ecrire("vo", etat.vo ? "1" : "0"); afficherSeances({ sansCharger: true }); });
 $("segment-vue").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-vue]");
@@ -397,7 +401,8 @@ function horaire(s, chaine) {
 const ICONE_COCHE = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>`;
 const horaires = (l, chaine) => `<div class="horaires">${l.map(s => horaire(s, chaine)).join("")}</div>`;
 
-let toutes = [];             // toutes les séances du jour affiché, dans les salles choisies
+let toutes = [];             // toutes les séances du jour affiché, dans les salles choisies (ou dans toutes, case « Tous les cinémas »)
+let sallesVues = [];         // salles affichées : les salles choisies, ou celles qui ont des séances ce jour-là (« Tous les cinémas »)
 let doublesParis = new Set(); // films proposés aussi en VO dans Paris (filtre VO : seule leur VF est écartée)
 let seancesEnch = [];        // celles qu'on peut encore voir (VO, déjà commencées, films vus écartés) : base des enchaînements
 let demande = 0;
@@ -407,12 +412,13 @@ async function afficherSeances({ sansCharger = false } = {}) {
   majCompteur();
   afficherReglages();
   $("vo").checked = etat.vo;
+  $("tous").checked = etat.tous;
   document.querySelectorAll("[data-vue]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.vue === etat.vue)));
-  const salles = sallesTriees();
-  if (!salles.length) {
+  let salles = etat.tous ? sallesVues : sallesTriees();
+  if (!etat.tous && !salles.length) {
     $("resume").textContent = ""; $("soiree").innerHTML = ""; $("filtre-creneaux").hidden = true;
     $("aide-liste").hidden = $("vus").hidden = $("barre-journee").hidden = true;
-    $("programme").innerHTML = `<div class="carte invitation"><h2>Choisis d'abord tes salles</h2><p>Coche les cinémas où tu vas, à Paris ou juste à côté : leurs séances s'afficheront ici, jour par jour, et tu pourras composer tes journées, trajets compris.</p><a class="bouton" href="#salles">Choisir mes salles</a></div>`;
+    $("programme").innerHTML = `<div class="carte invitation"><h2>Choisis d'abord tes salles</h2><p>Coche les cinémas où tu vas, à Paris ou juste à côté : leurs séances s'afficheront ici, jour par jour, et tu pourras composer tes journées, trajets compris.</p><a class="bouton" href="#salles">Choisir mes salles</a><p class="petit">Ou coche « Tous les cinémas » pour voir tout de suite les séances de tout Paris et des salles d'à côté.</p></div>`;
     return;
   }
   if (!sansCharger) {
@@ -420,17 +426,27 @@ async function afficherSeances({ sansCharger = false } = {}) {
     $("resume").textContent = "";
     $("programme").innerHTML = `<p class="vide">Chargement des séances…</p>`;
     try {
-      const [docs, , doubles] = await Promise.all([chargerSeances(salles, etat.jour), tableTrajets(), chargerDoubles()]);
+      const [docs, , doubles] = await Promise.all([etat.tous ? chargerTous(etat.jour) : chargerSeances(salles, etat.jour), tableTrajets(), chargerDoubles()]);
       if (n !== demande) return;          // un autre jour a été choisi entre-temps
+      if (!docs) {                        // « Tous les cinémas » : document du jour pas encore écrit par le relevé
+        toutes = []; sallesVues = [];
+        $("resume").textContent = ""; $("soiree").innerHTML = "";
+        $("programme").innerHTML = `<p class="vide">Les séances de tous les cinémas ne sont pas encore prêtes pour ce jour-là : elles arrivent avec le prochain relevé des horaires. Décoche « Tous les cinémas » pour voir tes salles.</p>`;
+        return;
+      }
       toutes = seancesAPlat(docs);
       doublesParis = doubles;
+      if (etat.tous) sallesVues = [...new Set(docs.map(d => d.cinema))].sort((a, b) => nomCinema(a).localeCompare(nomCinema(b), "fr"));
     } catch {
       if (n !== demande) return;
       $("resume").textContent = ""; $("soiree").innerHTML = "";
+      toutes = []; sallesVues = [];
       $("programme").innerHTML = `<p class="vide">Impossible de lire les séances pour le moment. Vérifie ta connexion et recharge la page.</p>`;
       return;
     }
   }
+  if (etat.tous) salles = sallesVues;
+  const ou = etat.tous ? "à Paris et autour" : "dans tes salles";
   const auj = aujourdhui();
   const maintenant = etat.jour === auj ? maintenantMinutes() : null;
   const masques = idsMasques();
@@ -457,7 +473,7 @@ async function afficherSeances({ sansCharger = false } = {}) {
   const nbFilms = new Set(gardees.map(s => s.film)).size;
   const sansTrajets = !etat.trajets && salles.length > 1;
   $("resume").textContent = gardees.length
-    ? `${libelleJour(etat.jour, auj).long} : ${nbFilms} film${nbFilms > 1 ? "s" : ""}, ${gardees.length} séance${gardees.length > 1 ? "s" : ""} dans tes ${salles.length > 1 ? `${salles.length} salles` : "salle"}${passees ? ` (${passees} déjà commencée${passees > 1 ? "s" : ""}, masquée${passees > 1 ? "s" : ""})` : ""}.${sansTrajets ? " Temps de trajet indisponibles : seuls les enchaînements dans une même salle sont proposés." : ""}${texteMasques}${texteVF}`
+    ? `${libelleJour(etat.jour, auj).long} : ${nbFilms} film${nbFilms > 1 ? "s" : ""}, ${gardees.length} séance${gardees.length > 1 ? "s" : ""} ${etat.tous ? `dans ${salles.length} cinéma${salles.length > 1 ? "s" : ""} de Paris et d'à côté` : `dans tes ${salles.length > 1 ? `${salles.length} salles` : "salle"}`}${passees ? ` (${passees} déjà commencée${passees > 1 ? "s" : ""}, masquée${passees > 1 ? "s" : ""})` : ""}.${sansTrajets ? " Temps de trajet indisponibles : seuls les enchaînements dans une même salle sont proposés." : ""}${texteMasques}${texteVF}`
     : "";
 
   const chaine = chaineDuJour();
@@ -467,11 +483,11 @@ async function afficherSeances({ sansCharger = false } = {}) {
   if (!gardees.length) {
     const pourquoi = etat.texteFilm ? `Aucun film ne correspond à « ${echapper(etat.texteFilm)} » ce jour-là.`
       : nbHors ? "Aucune séance ne tient dans tes créneaux ce jour-là. Coche « Quand je ne suis pas libre » pour les voir quand même."
-      : etat.vo && toutes.length ? `Aucune séance en VO ce jour-là dans tes salles.${nbVF ? ` Décoche « VO seulement » pour voir ${nbVF > 1 ? `les ${nbVF} séances` : "la séance"} en VF.` : ""}`
+      : etat.vo && toutes.length ? `Aucune séance en VO ce jour-là ${ou}.${nbVF ? ` Décoche « VO seulement » pour voir ${nbVF > 1 ? `les ${nbVF} séances` : "la séance"} en VF.` : ""}`
       : passees ? "Les séances d'aujourd'hui sont terminées. Regarde demain !"
       : toutes.length ? "Tu as déjà vu ou programmé tous les films de ce jour-là. Coche « Revoir les films vus » pour les retrouver."
-      : etat.jour > finComplet() ? "Aucune séance annoncée pour l'instant ce jour-là dans tes salles. Reviens après le mardi qui précède : le programme complet sera là."
-      : "Pas encore d'horaires pour ce jour-là dans tes salles. Les programmes de la semaine sortent le mardi.";
+      : etat.jour > finComplet() ? `Aucune séance annoncée pour l'instant ce jour-là ${ou}. Reviens après le mardi qui précède : le programme complet sera là.`
+      : `Pas encore d'horaires pour ce jour-là ${ou}. Les programmes de la semaine sortent le mardi.`;
     $("programme").innerHTML = `<p class="vide">${pourquoi}</p>`;
     return;
   }
@@ -653,8 +669,17 @@ function dessinerJournee(chaine) {
 
 // --- journée vide : idées de programmes ---
 const IDEES_MONTREES = 2;
+// Les idées ne sont recalculées que si les séances ou les règles changent (pas à chaque lettre tapée dans la recherche) :
+// avec « Tous les cinémas », plus de 2 000 séances par jour, le calcul prend un instant.
+let ideesMemo = { cle: null, idees: [] };
+function ideesDuJour() {
+  const opts = { ...optionsEnch(), ...(etat.nbFilms ? { longueur: etat.nbFilms } : {}) };
+  const cle = JSON.stringify([etat.jour, etat.nbFilms, !!etat.trajets, etat.reglages, opts.dispos, opts.empechements, [...opts.exclure], seancesEnch.map(cleSeance).join(",")]);
+  if (ideesMemo.cle !== cle) ideesMemo = { cle, idees: programmesDuJour(seancesEnch, opts) };
+  return ideesMemo.idees;
+}
 function dessinerIdees() {
-  const idees = programmesDuJour(seancesEnch, { ...optionsEnch(), ...(etat.nbFilms ? { longueur: etat.nbFilms } : {}) });
+  const idees = ideesDuJour();
   const montrees = etat.plusIdees ? idees : idees.slice(0, IDEES_MONTREES);
   $("soiree").innerHTML = `
     <section class="bloc-idees">

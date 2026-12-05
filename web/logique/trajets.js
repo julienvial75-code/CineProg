@@ -16,6 +16,8 @@ export function creerTableTrajets(paires = []) {
       return table.get(cle(a, b)) ?? null;
     },
     paires: () => [...table].map(([k, min]) => [...k.split("↔"), min]),
+    // le plus long trajet connu (0 si aucun) : borne la recherche des enchaînements (web/logique/enchainements.js)
+    tempsMax: table.size ? Math.max(...table.values()) : 0,
   };
 }
 

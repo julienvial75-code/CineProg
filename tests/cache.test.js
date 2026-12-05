@@ -45,3 +45,13 @@ test("trop grosse pour le navigateur : les séances sont laissées de côté", (
   assert.equal(enregistrerCache(plein, c), false);
   assert.equal(enregistrerCache(null, c), false);
 });
+
+test("stockage presque plein : les jours « Tous les cinémas » partent avant les séances", () => {
+  const stock = new Map();
+  const c = { ...cacheVide("t"), cinemas: [{ id: "C1" }], seances: { "C1_2026-12-06": { films: [] } }, jours: { "2026-12-06": { films: [], salles: [], gros: "x".repeat(500) } } };
+  const limite = { setItem(k, v) { if (v.length > 300) throw new Error("plein"); stock.set(k, v); }, removeItem(k) { stock.delete(k); } };
+  assert.equal(enregistrerCache(limite, c), true);
+  const garde = lireCache(stock.get(CLE_CACHE));
+  assert.equal(garde.jours, undefined);
+  assert.deepEqual(Object.keys(garde.seances), ["C1_2026-12-06"]);
+});

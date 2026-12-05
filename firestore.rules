@@ -5,6 +5,7 @@ rules_version = '2';
 // Seule exception, la connexion Google facultative (étape 8) : chacun lit, écrit et supprime son propre document, et rien d'autre.
 //   cinemas/{idCinema}                 fiche d'un cinéma
 //   seances/{idCinema}_{AAAA-MM-JJ}    séances d'un cinéma pour un jour (un document par cinéma et par jour, limite 1 Mo)
+//   jours/{AAAA-MM-JJ}                 toutes les salles d'un jour en un document (case « Tous les cinémas », web/logique/tous.js)
 //   etat/releve                        date et bilan des derniers relevés (« horaires mis à jour le… »)
 //   trajets/paris                      temps de trajet entre cinémas (calcul mensuel, releve/trajets.js)
 //   utilisateurs/{uid}                 copie des réglages d'un compte : { donnees: { cle: { v, t } }, majLe } (web/logique/synchro.js)
@@ -15,6 +16,7 @@ service cloud.firestore {
     match /seances/{id} { allow read: if true; allow write: if false; }
     match /etat/{id} { allow read: if true; allow write: if false; }
     match /trajets/{id} { allow read: if true; allow write: if false; }
+    match /jours/{id} { allow read: if true; allow write: if false; }
     match /utilisateurs/{uid} {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
       // mêmes clés que CLES dans web/logique/synchro.js
