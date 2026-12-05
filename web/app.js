@@ -1,7 +1,8 @@
 // Point d'entrée du site : choisir ses salles (#salles), dire quand on est libre (#dispos, étape 4), voir les séances et
 // composer sa journée en les enchaînant (#seances, étapes 3 et 6), la retrouver sur un calendrier (#calendrier, étape 7).
 // Les salles choisies, les disponibilités et les préférences d'affichage restent dans le navigateur (aucun compte).
-import { chargerCinemas, chargerSeances, chargerTous, dernierReleve, chargerTrajets, chargerDoubles, semaineComplete } from "./donnees.js";
+import { chargerCinemas, chargerSeances, chargerTous, dernierReleve, chargerTrajets, chargerDoubles, semaineComplete, chargerIndexFilms } from "./donnees.js";
+import { joursDuFilm } from "./logique/index-films.js";
 import { decoderTable, trajetsEntre, creerTableTrajets } from "./logique/trajets.js";
 import { isoJour, JOURS, plusJours } from "./logique/jours.js";
 import { lireDispos, erreurDisponibilites } from "./logique/disponibilites.js";
@@ -292,37 +293,84 @@ const optionsEnch = () => ({ trajets: etat.trajets || creerTableTrajets(), regla
 // les jours d'après le programme complet (publié le mardi) sont en pointillés : seules les séances déjà annoncées y figurent.
 let semaineCompletePubliee = null;      // mercredi de la semaine du dernier passage complet (etat/releve), lu au démarrage
 const finComplet = () => finProgrammeComplet(aujourdhui(), semaineCompletePubliee);
+// mercredi qui ouvre la semaine de cinéma d'un jour
+const mercrediDe = (iso) => plusJours(iso, -((new Date(iso + "T12:00:00").getDay() - 3 + 7) % 7));
+
+// Recherche d'un film : la barre ne garde que les jours où il a une séance visible (salles choisies ou « Tous les cinémas »,
+// « VO seulement », films vus ou programmés un autre jour masqués comme dans la liste). L'index (etat/films, web/logique/index-films.js)
+// est lu une fois, à la première lettre tapée : jamais une lecture par jour ni par salle.
+let indexFilms = null;
+let jourAvantRecherche = null;     // le jour choisi avant de chercher : on y revient quand la recherche est effacée
+function joursCherches({ sansMasques = false } = {}) {
+  if (!indexFilms || !etat.texteFilm.trim()) return null;
+  const masques = etat.revoir || sansMasques ? new Set() : idsVus(etat.vus), epingles = new Map();
+  if (!etat.revoir && !sansMasques) {
+    for (const [j, l] of Object.entries(etat.soirees)) for (const e of l || []) {
+      const f = String(e.film);
+      if (!epingles.has(f)) epingles.set(f, new Set());
+      epingles.get(f).add(j);
+    }
+  }
+  return joursDuFilm(indexFilms, { texte: etat.texteFilm, salles: etat.tous ? null : sallesTriees(), vo: etat.vo, doubles: doublesParis, masques, epingles });
+}
+function lireIndexFilms() {
+  if (indexFilms || !etat.texteFilm.trim()) return;
+  chargerIndexFilms().then(i => { if (i && !indexFilms) { indexFilms = i; afficherSeances({ sansCharger: true }); } });
+}
+
+// Renvoie true si le jour affiché a changé (recherche : le jour choisi n'a pas ce film, ou la recherche vient d'être effacée).
 function afficherJours() {
   const auj = aujourdhui();
+  const avant = etat.jour;
   if (!etat.jour || etat.jour < auj) etat.jour = auj;
   if (etat.jour > plusJours(auj, HORIZON_JOURS)) etat.jour = auj;
+  const cherches = joursCherches();
+  let proposes = joursProposes(auj);
+  if (cherches?.size) {
+    proposes = proposes.filter(j => cherches.has(j.iso));
+    if (!cherches.has(etat.jour) && proposes.length) { jourAvantRecherche ??= etat.jour; etat.jour = proposes[0].iso; }
+  } else if (!etat.texteFilm.trim() && jourAvantRecherche) {
+    if (jourAvantRecherche >= auj) etat.jour = jourAvantRecherche;
+    jourAvantRecherche = null;
+  }
   const fin = finComplet(), bande = $("jours");
   const defile = bande.scrollLeft, premiere = !bande.childElementCount;
-  bande.innerHTML = joursProposes(auj).map((j, i) => {
-    const d = new Date(j.iso + "T12:00:00");
-    const repere = i > 0 && d.getDay() === 3 ? `<span class="repere-semaine" aria-hidden="true">${d.getDate() === 1 ? "1er" : d.getDate()} ${MOIS_COURTS[d.getMonth()]}</span>` : "";
+  bande.innerHTML = proposes.map((j, i) => {
+    // un repère « 9 déc. » ouvre chaque semaine de cinéma (le mercredi), aussi quand la recherche ne garde que quelques jours
+    const merc = mercrediDe(j.iso), d = new Date(merc + "T12:00:00");
+    const repere = i > 0 && merc !== mercrediDe(proposes[i - 1].iso) ? `<span class="repere-semaine" aria-hidden="true">${d.getDate() === 1 ? "1er" : d.getDate()} ${MOIS_COURTS[d.getMonth()]}</span>` : "";
     const annonce = j.iso > fin;
     return `${repere}<button type="button" role="tab" data-jour="${j.iso}" aria-selected="${j.iso === etat.jour}"${annonce ? ` class="annonce"` : ""} title="${echapper(j.long)}${annonce ? " : séances déjà annoncées seulement" : ""}">${echapper(j.court)}</button>`;
   }).join("");
   bande.scrollLeft = defile;
   const choisi = bande.querySelector("[aria-selected=true]");
   if (premiere && choisi && choisi.offsetLeft + choisi.offsetWidth > bande.clientWidth) bande.scrollLeft = choisi.offsetLeft - 40;
+  const noteRecherche = $("note-recherche");
+  noteRecherche.hidden = !cherches || cherches.size > 0;
+  if (!noteRecherche.hidden) {
+    const masque = joursCherches({ sansMasques: true })?.size;
+    noteRecherche.textContent = masque
+      ? `« ${etat.texteFilm.trim()} » est dans tes films déjà vus, ou dans ton calendrier un autre jour : coche « Revoir les films vus » pour retrouver toutes ses séances.`
+      : `Aucune séance de « ${etat.texteFilm.trim()} » ${etat.tous ? "à Paris et autour" : "dans tes salles"} d'ici 4 semaines${etat.vo ? " en VO" : ""}.${etat.tous ? "" : " Coche « Tous les cinémas » pour chercher partout."}`;
+  }
   const note = $("note-annonce");
   note.hidden = etat.jour <= fin;
   if (!note.hidden) {
-    const mercredi = plusJours(etat.jour, -((new Date(etat.jour + "T12:00:00").getDay() - 3 + 7) % 7));
+    const mercredi = mercrediDe(etat.jour);
     note.textContent = `Le programme complet de ce jour sort le ${libelleJour(plusJours(mercredi, -1), auj).long}. D'ici là, tu vois seulement les séances déjà annoncées : avant-premières, reprises, ciné-clubs, grandes sorties.`;
   }
+  return etat.jour !== avant;
 }
 const MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 $("jours").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-jour]");
   if (!b) return;
   etat.jour = b.dataset.jour;
+  jourAvantRecherche = null;
   etat.plusIdees = false;
   afficherSeances();
 });
-$("cherche-film").addEventListener("input", (ev) => { etat.texteFilm = ev.target.value; afficherSeances({ sansCharger: true }); });
+$("cherche-film").addEventListener("input", (ev) => { etat.texteFilm = ev.target.value; lireIndexFilms(); afficherSeances({ sansCharger: true }); });
 $("hors-creneaux").addEventListener("change", (ev) => { etat.horsCreneaux = ev.target.checked; afficherSeances({ sansCharger: true }); });
 $("revoir").addEventListener("change", (ev) => { etat.revoir = ev.target.checked; afficherSeances({ sansCharger: true }); });
 $("tous").addEventListener("change", (ev) => { etat.tous = ev.target.checked; memoire.ecrire("tous", etat.tous ? "1" : "0"); afficherSeances(); });
@@ -408,7 +456,7 @@ let seancesEnch = [];        // celles qu'on peut encore voir (VO, déjà commen
 let demande = 0;
 
 async function afficherSeances({ sansCharger = false } = {}) {
-  afficherJours();
+  if (afficherJours()) sansCharger = false;     // la recherche a changé le jour affiché : ses séances sont à lire
   majCompteur();
   afficherReglages();
   $("vo").checked = etat.vo;
@@ -1057,7 +1105,7 @@ async function demarrer() {
   try { redirige = !!localStorage.getItem("cineprog._redirection"); } catch {}
   if (redirige) finirConnexionRedirigee();
   else if (connu) moduleCompte().catch(() => { compte.echec = true; majBoutonCompte(); messageCompte("Impossible de joindre ton compte pour le moment."); });
-  semaineComplete().then(s => { semaineCompletePubliee = s; afficherJours(); }).catch(() => {});
+  semaineComplete().then(s => { semaineCompletePubliee = s; if (afficherJours()) afficherSeances(); }).catch(() => {});
   const maj = await dernierReleve();
   if (maj) $("maj").textContent = `Horaires mis à jour le ${new Date(maj).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" })}.`;
 }

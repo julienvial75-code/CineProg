@@ -40,7 +40,7 @@ export function enregistrerCache(stockage, cache) {
   if (!stockage) return false;
   try { stockage.setItem(CLE_CACHE, JSON.stringify(cache)); return true; } catch {}
   if (cache.jours) try { const { jours, ...reste } = cache; stockage.setItem(CLE_CACHE, JSON.stringify(reste)); return true; } catch {}
-  try { const { jours, ...reste } = cache; stockage.setItem(CLE_CACHE, JSON.stringify({ ...reste, seances: {} })); return true; } catch {}
+  try { const { jours, index, ...reste } = cache; stockage.setItem(CLE_CACHE, JSON.stringify({ ...reste, seances: {} })); return true; } catch {}
   try { stockage.removeItem(CLE_CACHE); } catch {}
   return false;
 }

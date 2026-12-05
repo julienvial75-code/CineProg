@@ -28,7 +28,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "complet : tous les cinémas sur 8 jours (2 à 3 h) · quotidien : aujourd'hui et demain · lointain : séances annoncées jusqu'à 4 semaines (2 à 3 h) · agreger : rien lu sur AlloCiné, réécrit seulement les documents « Tous les cinémas » et le filtre VO (1 min) · essai : 3 cinémas, rien d'écrit"
+        description: "complet : tous les cinémas sur 8 jours (2 à 3 h) · quotidien : aujourd'hui et demain · lointain : séances annoncées jusqu'à 4 semaines (2 à 3 h) · agreger : rien lu sur AlloCiné, réécrit seulement les documents « Tous les cinémas », l'index de recherche et le filtre VO (1 min) · essai : 3 cinémas, rien d'écrit"
         type: choice
         options: [quotidien, complet, lointain, agreger, essai]
         default: quotidien
