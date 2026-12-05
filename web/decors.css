@@ -1,4 +1,4 @@
-/* Décors de cinéma : l'utilisateur choisit un genre (Thriller par défaut, Science-fiction, Western ou Fantasy) et tout le site le prend
+/* Décors de cinéma : l'utilisateur choisit un genre (Thriller par défaut, Science-fiction, Western, Fantasy ou Noël) et tout le site le prend
    (attribut data-genre du body, posé par decor.js et le petit script en tête de chaque page). Chaque genre est d'abord décrit
    sur la page qu'il habillait à l'origine, puis complété plus bas pour les autres pages.
    La mise en page reste celle de style.css ; les cinémas restent en rouge.
@@ -16,6 +16,7 @@
 @font-face { font-family: "Cinzel Decorative"; font-style: normal; font-weight: 700; font-display: swap; src: url("polices/CinzelDecorative-700.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "EB Garamond"; font-style: normal; font-weight: 400; font-display: swap; src: url("polices/EBGaramond-400.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "EB Garamond"; font-style: italic; font-weight: 400; font-display: swap; src: url("polices/EBGaramond-400i.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Mountains of Christmas"; font-style: normal; font-weight: 700; font-display: swap; src: url("polices/MountainsOfChristmas-700.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
 /* ================= THRILLER ================= */
 body[data-genre=thriller] {
@@ -517,3 +518,139 @@ html.ouverture body::after { content:""; position:fixed; inset:0; z-index:1000; 
 /* le logo attend le toucher qui lance l'ouverture avec le son : l'invitation respire doucement */
 .ov-attente .ov-son { animation:ov-son-entree .5s both, ov-respire 1.8s .5s ease-in-out infinite; }
 @keyframes ov-respire { 50% { opacity:.55; } }
+
+
+/* ================= NOËL =================
+   Une nuit de décembre : vert sapin profond, rouge des rubans, or des guirlandes, la neige qui tombe (scene.js).
+   Titres en Mountains of Christmas (polices/, licence Apache 2.0), textes et horaires en Bitter. Décor sombre, comme Thriller et SF. */
+body[data-genre=noel] {
+  --fond:#0d271d; --texte:#f7f1e6; --discret:#a8bfb1; --carte:rgba(19,52,38,.94); --bord:#2d5b45;
+  --accent:#ff4b52; --accent-doux:rgba(255,75,82,.15); --sur-accent:#fff8ef; --nuit:#b9c8ff; --or:#f2c94c;
+  color-scheme: dark;
+  background:
+    radial-gradient(1.5px 1.5px at 14% 18%, #ffffffb0, transparent), radial-gradient(1px 1px at 68% 9%, #ffffff90, transparent),
+    radial-gradient(1px 1px at 41% 64%, #ffffff70, transparent), radial-gradient(2px 2px at 86% 47%, #ffffff80, transparent),
+    radial-gradient(1px 1px at 25% 83%, #ffffff70, transparent), radial-gradient(1.5px 1.5px at 57% 34%, #ffffff60, transparent),
+    radial-gradient(ellipse 80% 45% at 50% -8%, rgba(242,201,76,.16), transparent 70%),
+    radial-gradient(ellipse 120% 40% at 50% 112%, rgba(255,255,255,.07), transparent 70%), #0d271d;
+  background-attachment: fixed;
+}
+/* l'en-tête : une guirlande de lumières court le long du bord ; deux séries d'ampoules s'allument tour à tour */
+[data-genre=noel] .entete { border-bottom:1px solid #f2c94c55; background:rgba(9,30,22,.95); backdrop-filter: blur(6px); }
+[data-genre=noel] .entete::before, [data-genre=noel] .entete::after { content:""; position:absolute; left:0; right:0; bottom:-5px; height:10px; pointer-events:none; }
+[data-genre=noel] .entete::before { background:
+    radial-gradient(circle, #ffd76a 0 2.2px, #ffd76a66 3px, transparent 5px) 4px 0/56px 10px repeat-x,
+    radial-gradient(circle, #5fd38d 0 2.2px, #5fd38d66 3px, transparent 5px) 32px 0/56px 10px repeat-x; }
+[data-genre=noel] .entete::after { background:
+    radial-gradient(circle, #ff4b52 0 2.2px, #ff4b5266 3px, transparent 5px) 18px 0/56px 10px repeat-x,
+    radial-gradient(circle, #9fd8ff 0 2.2px, #9fd8ff66 3px, transparent 5px) 46px 0/56px 10px repeat-x; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-genre=noel] .entete::before { animation:noel-guirlande 1.6s ease-in-out infinite; }
+  [data-genre=noel] .entete::after { animation:noel-guirlande 1.6s ease-in-out -.8s infinite; }
+}
+@keyframes noel-guirlande { 0%, 100% { opacity:1; } 50% { opacity:.2; } }
+[data-genre=noel] .marque span { font-family:"Mountains of Christmas",cursive; font-weight:700; font-size:1.3rem; letter-spacing:.01em; }
+[data-genre=noel] .marque { --marque-accent:#ff4b52; }
+[data-genre=noel] .onglets a { font-family:"Bitter",serif; font-weight:600; color:#d9e6dc; }
+[data-genre=noel] .onglets a[aria-current=page] { background:#ff4b52; color:#fff8ef; border-radius:999px; box-shadow:0 0 0 2px #f2c94c66, 0 0 14px #ff4b5266; }
+[data-genre=noel] h1 { font-family:"Mountains of Christmas",cursive; font-weight:700; font-size:2.2rem; color:#fff8ef; text-shadow:0 0 18px #f2c94c44; letter-spacing:.01em; }
+[data-genre=noel] h1::after { content:" ❄"; color:#cfe8ff; font-size:.6em; vertical-align:middle; }
+[data-genre=noel] h2 { font-family:"Mountains of Christmas",cursive; font-weight:700; font-size:1.55rem; letter-spacing:.01em; }
+[data-genre=noel] .carte h2::before, [data-genre=noel] .legal h2::before { content:"✦ "; color:#f2c94c; font-size:.7em; vertical-align:middle; }
+[data-genre=noel] .titre-page h1 { font-size:2rem; }
+[data-genre=noel] .cinema h2 { color:#ff4b52; background:#0d271d; border-bottom:2px solid #f2c94c88; text-shadow:0 0 12px #ff4b5244; }
+[data-genre=noel] .lieu, [data-genre=noel] .etapes .etape .cine, [data-genre=noel] .salle-ench { color:#ff6a70; font-weight:600; }
+[data-genre=noel] .corps h3 { font-family:"Bitter",serif; font-weight:700; font-size:1.1rem; }
+[data-genre=noel] .horaire { font-family:"Bitter",serif; font-weight:600; border-radius:7px; background:#0f3023; border-color:#2d5b45; }
+[data-genre=noel] .horaire:hover { border-color:#f2c94c; box-shadow:0 0 10px #f2c94c44; }
+[data-genre=noel] .horaire.epinglee { border-color:#ff4b52; box-shadow:0 0 12px #ff4b5266; }
+[data-genre=noel] .affiche { border-radius:4px; box-shadow:0 0 0 2px #0d271d, 0 0 0 3px #f2c94c88; }
+[data-genre=noel] .jours button, [data-genre=noel] .raccourcis-rubriques button { border-radius:999px; font-family:"Bitter",serif; font-weight:600; background:#0f3023; border-color:#2d5b45; }
+[data-genre=noel] .jours button[aria-selected=true] { background:#ff4b52; border-color:#ff4b52; color:#fff8ef; box-shadow:0 0 0 2px #0d271d, 0 0 0 3px #f2c94c; }
+[data-genre=noel] .etiquette-rubrique { border-radius:999px; font-family:"Bitter",serif; font-weight:600; }
+/* les cartes : un paquet cadeau, liseré rouge en haut et ruban doré */
+[data-genre=noel] .carte, [data-genre=noel] .journee, [data-genre=noel] .jour-cal { border-radius:10px; border-color:#2d5b45; border-top:3px solid #ff4b52; box-shadow:0 6px 22px rgba(0,0,0,.35), inset 0 1px #ffffff10; }
+[data-genre=noel] .jour-cal.auj { border-color:#f2c94c; border-top-color:#ff4b52; box-shadow:0 0 18px #f2c94c44; }
+[data-genre=noel] .jour-cal h3 { font-family:"Mountains of Christmas",cursive; font-weight:700; font-size:1.15rem; }
+[data-genre=noel] .seance-cal { background:#0d271d; border-radius:6px; }
+[data-genre=noel] .seance-cal .heure { font-family:"Bitter",serif; color:#f2c94c; }
+[data-genre=noel] .seance-cal .lieu-cal { color:#ff6a70; }
+[data-genre=noel] .groupe legend { font-family:"Mountains of Christmas",cursive; font-weight:700; font-size:1.35rem; color:#f2c94c; width:100%; display:flex; align-items:center; gap:10px; }
+[data-genre=noel] .groupe legend::after { content:""; flex:1; border-top:2px dotted #f2c94c66; }
+[data-genre=noel] .salle { border-radius:10px; background:#0f3023; border-color:#2d5b45; }
+[data-genre=noel] .salle b { font-family:"Bitter",serif; font-size:1.04rem; }
+[data-genre=noel] .salle:has(input:checked) { background:rgba(255,75,82,.13); border-color:#ff4b52; box-shadow:0 0 0 1px #f2c94c55, 0 0 14px #ff4b5233; }
+[data-genre=noel] input[type=search], [data-genre=noel] input[type=text], [data-genre=noel] input[type=time], [data-genre=noel] input[type=date], [data-genre=noel] select, [data-genre=noel] .trajets { border-radius:8px; background:#0f3023; }
+[data-genre=noel] .barre-bas { background:rgba(9,30,22,.96); border-top:1px solid #f2c94c66; box-shadow:0 -6px 20px rgba(0,0,0,.45); }
+[data-genre=noel] .ligne-dispo { border-top:1px dotted #2d5b45; }
+[data-genre=noel] .ligne-dispo .jour { font-family:"Bitter",serif; font-weight:700; }
+[data-genre=noel] .empechement { border-radius:8px; background:#0f3023; border-left:3px solid #ff4b52; }
+[data-genre=noel] .segment { border-radius:999px; border-color:#2d5b45; }
+[data-genre=noel] .segment button { font-family:"Bitter",serif; font-weight:600; background:transparent; }
+[data-genre=noel] .segment button[aria-pressed=true] { background:#ff4b52; color:#fff8ef; }
+[data-genre=noel] .bouton { border-radius:999px; font-family:"Bitter",serif; font-weight:700; background:#ff4b52; border-color:#ff4b52; color:#fff8ef; box-shadow:0 0 0 2px #f2c94c44; }
+[data-genre=noel] .secondaire { border-radius:999px; font-family:"Bitter",serif; font-weight:600; color:#f2c94c; border-color:#f2c94c88; }
+[data-genre=noel] .panneau { border-radius:12px; background:#0d271d; border:1px solid #2d5b45; border-top:3px solid #ff4b52; box-shadow:0 0 30px rgba(0,0,0,.5); }
+[data-genre=noel] .panneau-tete, [data-genre=noel] .panneau-pied { background:#0a2018; border-color:#2d5b45; }
+[data-genre=noel] .panneau-tete h2 { color:#fff8ef; }
+[data-genre=noel] .sur-titre { font-family:"Bitter",serif; color:#a8bfb1; letter-spacing:.06em; }
+[data-genre=noel] .bloc-journee { border-radius:10px; border-color:#f2c94c; background:#133426; box-shadow:0 0 22px #f2c94c22; }
+[data-genre=noel] .bloc-suite h3 { font-family:"Mountains of Christmas",cursive; font-weight:700; font-size:1.3rem; color:#f2c94c; }
+[data-genre=noel] .candidat { border-radius:8px; background:#0f3023; }
+[data-genre=noel] .candidat b { font-family:"Bitter",serif; color:#f2c94c; }
+[data-genre=noel] .barre-journee button { border-radius:999px; background:#ff4b52; color:#fff8ef; border:2px solid #f2c94c; font-family:"Bitter",serif; font-weight:700; box-shadow:0 0 22px #ff4b5266; }
+[data-genre=noel] .fermer { border-radius:999px; }
+[data-genre=noel] .legal h2 { color:#f2c94c; }
+[data-genre=noel] :is(.horaire .raison, .alerte.douce) { color:#f2b04a; }
+[data-genre=noel] .seance-cal.serre { border-left-color:#f2b04a; }
+[data-genre=noel] .etat-form.ok { color:#7fd69a; }
+[data-genre=noel] .bouton-decor { color:#f7f1e6; border-color:#f2c94c88; }
+[data-genre=noel] .bouton-compte { --marque-accent:#ff4b52; }
+[data-genre=noel] .bouton-compte.connecte { color:#f7f1e6; border-color:#f2c94c66; }
+@media (max-width: 480px) {
+  [data-genre=noel] .onglets a { font-size:.8rem; }
+  [data-genre=noel] .marque span { font-size:1.1rem; }
+  [data-genre=noel] .titre-page h1 { font-size:1.65rem; }
+  [data-genre=noel] .onglets a[aria-current=page] { box-shadow:0 0 0 1px #f2c94c66; border-radius:10px; }
+}
+@media (max-width: 400px) { [data-genre=noel] .onglets a { font-size:.76rem; } }
+
+/* Noël, scène animée (scene.js) : le sucre d'orge se balance, la boule oscille et scintille, la neige tombe sur toute la page */
+[data-genre=noel] .scene[data-scene=noel] { display:block; }
+.sd-balance-noel { transform-box:view-box; transform-origin:52px 100px; animation:sd-balance-noel 7s ease-in-out infinite; }
+@keyframes sd-balance-noel { 0%, 100% { transform:rotate(-2.5deg); } 50% { transform:rotate(2.5deg); } }
+.sd-pendule { transform-box:view-box; transform-origin:60px 0; animation:sd-pendule 4.6s ease-in-out infinite; }
+@keyframes sd-pendule { 0%, 100% { transform:rotate(4deg); } 50% { transform:rotate(-4deg); } }
+.sd-scintille { transform-box:fill-box; transform-origin:50% 50%; animation:sd-scintille 2.4s ease-in-out infinite; }
+@keyframes sd-scintille { 0%, 60%, 100% { transform:scale(.2) rotate(0); opacity:0; } 75% { transform:scale(1.1) rotate(45deg); opacity:1; } }
+.scene-decor [data-scene=noel] .droite { top:0; }
+.sd-neige { position:absolute; inset:0; }
+.sd-neige i { position:absolute; top:-14px; left:var(--x); width:var(--t); height:var(--t); border-radius:50%; background:#fff; opacity:.75;
+  box-shadow:0 0 6px #ffffffaa; animation:sd-neige var(--duree) linear var(--retard) infinite; will-change:transform; }
+.sd-neige i:nth-child(3n) { opacity:.45; }
+@keyframes sd-neige {
+  0% { transform:translate(0, 0); }
+  25% { transform:translate(calc(var(--vent) + 12px), 27vh); }
+  50% { transform:translate(calc(var(--vent) * .3), 54vh); }
+  75% { transform:translate(calc(var(--vent) + 14px), 81vh); }
+  100% { transform:translate(calc(var(--vent) * .5), calc(100vh + 20px)); }
+}
+@media (max-width: 1099px) {
+  .scene-decor [data-scene=noel] .droite { top:50px; bottom:auto; right:-4px; height:30vh; opacity:.32; }
+  .sd-neige i:nth-child(2n) { display:none; }
+}
+@media (prefers-reduced-motion: reduce) { .sd-neige { display:none; } .sd-scintille { opacity:0; } }
+
+/* Noël, écran d'ouverture (ouverture.js) : les ciseaux à papier cadeau découpent le logo le long du pointillé, sous la neige */
+body[data-genre=noel] { --ov-fond:#0b2219; --ov-texte:#fff8ef; --ov-accent:#ff4b52; --ov-halo:#f2c94c; }
+[data-genre=noel] .ouverture-ecran { background:
+  radial-gradient(1.5px 1.5px at 12% 22%, #fffc, transparent), radial-gradient(1px 1px at 78% 14%, #fffa, transparent),
+  radial-gradient(2px 2px at 64% 78%, #fffb, transparent), radial-gradient(1px 1px at 30% 70%, #fff9, transparent),
+  radial-gradient(1.5px 1.5px at 88% 56%, #fffa, transparent), radial-gradient(2px 2px at 22% 48%, #fff8, transparent),
+  radial-gradient(circle at 50% 46%, #f2c94c22, transparent 55%), var(--ov-fond); }
+[data-genre=noel] .ov-nom { font-family:"Mountains of Christmas",cursive; font-size:clamp(2.2rem, 9vmin, 3.8rem); letter-spacing:.02em; }
+[data-genre=noel] .ov-entaille { stroke:#fff8ef; }
+.ov-flocon { fill:#fff; }
+.ov-neige { position:absolute; inset:0; pointer-events:none; }
+.ov-neige i { position:absolute; top:-12px; left:var(--x); width:var(--t); height:var(--t); border-radius:50%; background:#fff; opacity:.8;
+  box-shadow:0 0 6px #fffa; animation:sd-neige var(--duree) linear var(--retard) infinite; }

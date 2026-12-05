@@ -1,15 +1,16 @@
-"""Fabrique les quatre sons de l'écran d'ouverture (web/sons/ouverture-<décor>.mp3).
+"""Fabrique les cinq sons de l'écran d'ouverture (web/sons/ouverture-<décor>.mp3).
 
 Calés sur l'animation de web/ouverture.js (instants en secondes depuis le début de l'ouverture) :
   - Thriller, Science-fiction, Fantasy : la lame descend de 0,42 s à 1,77 s, la coupe est faite vers 1,02 s ;
-  - Western : le revolver arrive vers 0,2-0,72 s, le coup part à 0,82 s.
+  - Western : le revolver arrive vers 0,2-0,72 s, le coup part à 0,82 s ;
+  - Noël : les ciseaux arrivent de 0,25 à 0,65 s, puis quatre coups (fermés à 0,76 / 0,98 / 1,20 / 1,42 s), coupe faite à 1,42 s.
 L'écran se ferme en fondu de 2,6 à 3 s : chaque son dure 3 s.
 
 D'où viennent les sons :
   - Thriller : vrais violons, échantillons de la banque GeneralUser GS v1.471 de S. Christian Collins
     (licence : utilisation libre, y compris commerciale, modification permise ; voir web/sons/LISEZMOI.txt).
     Le script la télécharge depuis le registre npm (paquet « generaluser »).
-  - Science-fiction, Western, Fantasy : entièrement synthétisés ici (aucun enregistrement extérieur).
+  - Science-fiction, Western, Fantasy, Noël : entièrement synthétisés ici (aucun enregistrement extérieur).
 
 Usage : python3 outils/sons/fabriquer_sons.py   (numpy, scipy et ffmpeg nécessaires)
 """
@@ -204,6 +205,54 @@ def fantasy():
         place(out, tinte, quand, 1.0, rng.uniform(-.7, .7))
     return fondu_final(reverb(out, 2.0, .3, 8000))
 
+# ---------------- Noël : grelots de traîneau, coups de ciseaux dans le papier cadeau, carillon (synthèse) ----------------
+def grelot(f0, gain):
+    """un petit grelot : partiels inharmoniques aigus qui s'éteignent vite, et le choc de la bille"""
+    m = int(.25 * SR); tt = t_(m)
+    x = np.zeros(m)
+    for rapport, g, dec in [(1, 1, .09), (1.47, .6, .07), (2.09, .45, .05), (2.56, .3, .04)]:
+        x += g * np.sin(2 * np.pi * f0 * rapport * tt + rng.random() * 6) * np.exp(-tt / dec)
+    x += filtre(rng.standard_normal(m), "highpass", 5000) * np.exp(-tt / .004) * .6
+    return x * np.minimum(tt / .001, 1) * gain
+
+def secousse(out, quand, force, pan):
+    """une secousse de la ceinture de grelots : une dizaine de grelots presque ensemble"""
+    for _ in range(9):
+        place(out, grelot(rng.uniform(2600, 5200), force * rng.uniform(.4, 1)), quand + rng.uniform(0, .045), 1.0, pan + rng.uniform(-.35, .35))
+
+def noel():
+    out = silence()
+    # les grelots approchent avec les ciseaux, sonnent fort à la coupe, puis s'éloignent
+    pas = .135
+    for k in range(int(2.7 / pas)):
+        q = .02 + k * pas
+        force = np.interp(q, [0, .6, 1.4, 1.6, 2.7], [.10, .22, .28, .20, .06])
+        secousse(out, q, force * (1.25 if k % 2 == 0 else .8), np.interp(q, [0, 1.4, 2.7], [-.5, 0, .5]))
+    # quatre coups de ciseaux : la lame glisse (souffle aigu qui monte), « clac » métallique, le papier qui cède
+    for i, clac in enumerate([.76, .98, 1.20, 1.42]):
+        m = int(.07 * SR); tt = t_(m)
+        glisse = filtre(rng.standard_normal(m), "bandpass", [2500, 9000]) * (tt / .07) ** 2 * .35
+        place(out, glisse, clac - .07, 1.0, .1)
+        m = int(.12 * SR); tt = t_(m)
+        choc = filtre(rng.standard_normal(m), "highpass", 3000) * np.exp(-tt / .003)
+        anneau = (np.sin(2 * np.pi * 5200 * tt) + .7 * np.sin(2 * np.pi * 7900 * tt) + .4 * np.sin(2 * np.pi * 3100 * tt)) * np.exp(-tt / .03) * .35
+        place(out, choc * .9 + anneau, clac, .9 + .1 * i, .1)
+        m = int(.09 * SR); tt = t_(m)
+        papier = filtre(rng.standard_normal(m), "bandpass", [700, 3200]) * np.exp(-tt / .025) * .5
+        place(out, papier, clac - .01, 1.0, 0)
+    # la coupe faite : carillon qui monte (sol, do, mi, sol, do), lames de célesta
+    coupe = 1.45
+    for j, f in enumerate([1568, 2093, 2637, 3136, 4186]):
+        m = int(1.3 * SR); tt = t_(m)
+        note = (np.sin(2 * np.pi * f * tt) + .25 * np.sin(2 * np.pi * f * 2.76 * tt) * np.exp(-tt / .08) + .08 * np.sin(2 * np.pi * f * 5.4 * tt) * np.exp(-tt / .04))
+        note *= np.minimum(tt / .002, 1) * np.exp(-tt / (.55 - j * .05)) * .16
+        place(out, note, coupe + j * .075, 1.0, -.4 + j * .2)
+    # et une cloche grave, douce, sous le carillon
+    m = int(1.6 * SR); tt = t_(m)
+    cloche = sum(g * np.sin(2 * np.pi * 523.25 * r * tt) * np.exp(-tt / d) for r, g, d in [(1, 1, .9), (2, .5, .6), (2.4, .35, .5), (3, .25, .4), (4.2, .15, .3)])
+    place(out, cloche * np.minimum(tt / .003, 1) * .09, coupe, 1.0, 0)
+    return fondu_final(reverb(out, 2.0, .3, 9000))
+
 def ecrire(nom, x):
     x = x / max(1e-9, np.abs(x).max()) * 0.89          # crête à -1 dB
     os.makedirs(SORTIE, exist_ok=True)
@@ -216,7 +265,7 @@ def ecrire(nom, x):
     print(dest, os.path.getsize(dest), "octets")
 
 if __name__ == "__main__":
-    voulus = sys.argv[1:] or ["thriller", "sf", "western", "fantasy"]
+    voulus = sys.argv[1:] or ["thriller", "sf", "western", "fantasy", "noel"]
     for nom in voulus:
         x = thriller(banque()) if nom == "thriller" else globals()[nom]()
         ecrire(nom, x)

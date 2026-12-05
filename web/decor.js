@@ -1,4 +1,4 @@
-// Décor du site choisi par l'utilisateur : Thriller (par défaut), Science-fiction, Western ou Fantasy.
+// Décor du site choisi par l'utilisateur : Thriller (par défaut), Science-fiction, Western, Fantasy ou Noël.
 // Tout le site prend le décor choisi (attribut data-genre du body, styles dans decors.css).
 // Le choix reste dans le navigateur (clé « cineprog.decor ») et suit le compte Google quand on est connecté (logique/synchro.js).
 // Les petites animations propres à chaque décor viennent de scene.js.
@@ -10,6 +10,7 @@ export const DECORS = [
   { id: "sf", nom: "Science-fiction" },
   { id: "western", nom: "Western" },
   { id: "fantasy", nom: "Fantasy" },
+  { id: "noel", nom: "Noël" },
 ];
 export const DECOR_DEFAUT = "thriller";
 export const decorValide = (v) => (DECORS.some(d => d.id === v) ? v : DECOR_DEFAUT);
