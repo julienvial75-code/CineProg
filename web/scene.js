@@ -1,6 +1,7 @@
 // Petites animations du décor : un objet de chaque côté de la page, propre au décor choisi.
 // Thriller : couteau qui goutte et sang qui coule du haut ; Science-fiction : deux lames d'énergie ;
-// Western : deux revolvers (l'un fume, l'autre tourne) ; Fantasy : deux épées vikings ornées.
+// Western : deux revolvers (l'un fume, l'autre tourne) ; Fantasy : deux épées vikings ornées ;
+// Noël : un sucre d'orge noué d'un ruban et une boule de sapin qui se balancent, la neige qui tombe sur toute la page.
 // Pur ornement : derrière le contenu, jamais cliquable, ignoré des lecteurs d'écran.
 // Les quatre scènes sont dans la page ; decors.css n'affiche que celle du décor en cours (body[data-genre]).
 // Animations coupées pour les personnes qui ont demandé moins d'animations (prefers-reduced-motion).
@@ -120,11 +121,69 @@ export const EPEE_VIKING = `
   </g>
 </svg>`;
 
+// ---------- Noël ----------
+// le sucre d'orge : une crosse blanche à rayures rouges en biais (motif masqué par la forme), un nœud de ruban et du houx
+const SUCRE_ORGE = `
+<svg viewBox="0 0 120 460" aria-hidden="true">
+  <defs>
+    <pattern id="sd-rayures" width="26" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(38)">
+      <rect width="26" height="26" fill="#fbf7f0"/><rect width="9" height="26" fill="#d42a32"/><rect x="11" width="2.5" height="26" fill="#2f8a52"/>
+    </pattern>
+    <mask id="sd-masque-canne"><path d="M76 448V128C76 78 30 70 28 112" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round"/></mask>
+    <linearGradient id="sd-relief-canne" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".22"/><stop offset=".4" stop-color="#fff" stop-opacity=".35"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></linearGradient>
+  </defs>
+  <g class="sd-balance-noel">
+    <rect x="0" y="40" width="120" height="420" fill="url(#sd-rayures)" mask="url(#sd-masque-canne)"/>
+    <rect x="65" y="128" width="22" height="320" fill="url(#sd-relief-canne)"/>
+    <g transform="translate(76 168)">
+      <path d="M0 0C-6 18-10 34-20 52L-12 54C-6 38-2 22 2 4Z M0 0C6 16 12 30 22 46L14 49C8 34 4 20-2 4Z" fill="#b8151f"/>
+      <path d="M0 0C-14-14-34-16-34-4C-34 8-14 6 0 0Z M0 0C14-14 34-16 34-4C34 8 14 6 0 0Z" fill="#d42a32"/>
+      <path d="M0 0C-12-8-26-10-28-4M0 0C12-8 26-10 28-4" fill="none" stroke="#ff8a8f" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>
+      <ellipse cx="0" cy="0" rx="6" ry="5" fill="#a5121b"/>
+      <g transform="translate(-10 -14) rotate(-30)"><path d="M0 0C4-6 10-6 12-12C14-6 20-4 24-8C22-2 26 4 22 6C18 4 14 8 12 12C10 6 4 6 0 0Z" fill="#2f8a52"/></g>
+      <g transform="translate(12 -16) rotate(20)"><path d="M0 0C4-6 10-6 12-12C14-6 20-4 24-8C22-2 26 4 22 6C18 4 14 8 12 12C10 6 4 6 0 0Z" fill="#256f42"/></g>
+      <g fill="#e0262f"><circle cx="-3" cy="-12" r="4"/><circle cx="4" cy="-15" r="4"/><circle cx="2" cy="-8" r="4"/></g>
+      <g fill="#fff" opacity=".7"><circle cx="-4.5" cy="-13.5" r="1.1"/><circle cx="2.5" cy="-16.5" r="1.1"/></g>
+    </g>
+  </g>
+</svg>`;
+
+// la boule du sapin, pendue à son ruban : rouge, bande dorée, reflet ; une petite étoile y scintille
+const BOULE_NOEL = `
+<svg viewBox="0 0 120 460" aria-hidden="true">
+  <defs>
+    <radialGradient id="sd-boule" cx=".38" cy=".34" r=".75"><stop offset="0" stop-color="#ff7a7f"/><stop offset=".45" stop-color="#d42a32"/><stop offset="1" stop-color="#5e0a10"/></radialGradient>
+    <linearGradient id="sd-or-noel" x1="0" x2="1"><stop offset="0" stop-color="#8a6416"/><stop offset=".5" stop-color="#f6d77c"/><stop offset="1" stop-color="#8a6416"/></linearGradient>
+    <clipPath id="sd-clip-boule"><circle cx="60" cy="292" r="48"/></clipPath>
+  </defs>
+  <g class="sd-pendule">
+    <path d="M60 0V232" stroke="#d42a32" stroke-width="3"/>
+    <path d="M60 222C50 214 44 220 50 226C54 230 58 228 60 226C62 228 66 230 70 226C76 220 70 214 60 222Z" fill="#d42a32"/>
+    <rect x="49" y="232" width="22" height="14" rx="2" fill="url(#sd-or-noel)"/>
+    <path d="M52 236V244M57 236V244M63 236V244M68 236V244" stroke="#6d4e10" stroke-width="1"/>
+    <circle cx="60" cy="292" r="48" fill="url(#sd-boule)"/>
+    <g clip-path="url(#sd-clip-boule)">
+      <path d="M8 280C40 292 80 292 112 280V300C80 312 40 312 8 300Z" fill="url(#sd-or-noel)"/>
+      <path d="M8 290C40 302 80 302 112 290" fill="none" stroke="#6d4e10" stroke-width="1" stroke-dasharray="2 4"/>
+      <g fill="#fff4cf"><path d="M30 262l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M84 326l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z"/><path d="M74 258l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z"/></g>
+    </g>
+    <ellipse cx="44" cy="270" rx="12" ry="7" transform="rotate(-35 44 270)" fill="#fff" opacity=".45"/>
+    <path class="sd-scintille" d="M88 266l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#fff8de"/>
+  </g>
+</svg>`;
+
+// la neige : des flocons qui tombent en se balançant, devant tout le fond mais derrière le contenu
+const NEIGE = `<div class="sd-neige">${Array.from({ length: 26 }, (_, i) => {
+  const x = (i * 37.3) % 100, taille = [3, 5, 4, 7, 3, 6, 4, 9][i % 8], duree = 9 + (i * 7) % 9, retard = -((i * 2.9) % 17);
+  return `<i style="--x:${x.toFixed(1)}%;--t:${taille}px;--duree:${duree}s;--retard:${retard.toFixed(1)}s;--vent:${((i % 5) - 2) * 14}px"></i>`;
+}).join("")}</div>`;
+
 const SCENES = {
   thriller: [THRILLER_COUTEAU, THRILLER_COULURES],
   sf: [lameEnergie("sd-cyan", "#3fe0ff"), lameEnergie("sd-rouge", "#ff5468")],
   western: [WESTERN_FUMEE, WESTERN_TOURNE],
   fantasy: [EPEE_VIKING, EPEE_VIKING.replace(/sd-(acier|or|reflet-epee|clip-epee)/g, "sd-$1-2")],
+  noel: [SUCRE_ORGE, BOULE_NOEL, NEIGE],
 };
 
 export function installerScene() {
@@ -132,7 +191,7 @@ export function installerScene() {
   const scene = document.createElement("div");
   scene.className = "scene-decor";
   scene.setAttribute("aria-hidden", "true");
-  scene.innerHTML = Object.entries(SCENES).map(([genre, [gauche, droite]]) =>
-    `<div class="scene" data-scene="${genre}"><div class="cote gauche">${gauche}</div><div class="cote droite">${droite}</div></div>`).join("");
+  scene.innerHTML = Object.entries(SCENES).map(([genre, [gauche, droite, fond = ""]]) =>
+    `<div class="scene" data-scene="${genre}">${fond}<div class="cote gauche">${gauche}</div><div class="cote droite">${droite}</div></div>`).join("");
   document.body.prepend(scene);
 }

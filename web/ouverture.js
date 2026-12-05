@@ -1,7 +1,8 @@
 // Écran d'ouverture : à l'arrivée sur le site, le logo s'affiche au milieu de l'écran pendant environ 3 secondes
 // et l'arme du décor choisi le coupe le long du trait pointillé (l'axe de coupe de la pellicule) :
 // Thriller : le couteau ensanglanté tranche, le sang perle ; Science-fiction : la lame d'énergie, bords incandescents ;
-// Western : le revolver tire le long du trait ; Fantasy : l'épée viking, étincelles dorées.
+// Western : le revolver tire le long du trait ; Fantasy : l'épée viking, étincelles dorées ;
+// Noël : les ciseaux à papier cadeau (anneaux en sucre d'orge) découpent le pointillé, coup après coup, sous la neige.
 //
 // À l'arrivée dans un onglet (sessionStorage « cineprog.ouverture ») et à chaque rechargement : le petit script en tête d'index.html décide et pose
 // la classe « ouverture » sur <html>, ce qui couvre la page dès le premier affichage (decors.css). Ce module joue
@@ -10,7 +11,7 @@
 // Pur ornement : aucune lecture de la base, ignoré des lecteurs d'écran. Les armes sont celles des décors (scene.js).
 //
 // Le son (web/sons/ouverture-<décor>.mp3, fabriqués par outils/sons/fabriquer_sons.py) : violons grinçants, lame
-// d'énergie, coup de revolver et ricochet, épée qui chante. Les navigateurs (Safari sur iPhone toujours, Chrome et
+// d'énergie, coup de revolver et ricochet, épée qui chante, coups de ciseaux et grelots. Les navigateurs (Safari sur iPhone toujours, Chrome et
 // Firefox le plus souvent) refusent de faire du bruit avant le premier geste de la personne sur le site. Le son est
 // toujours voulu : l'ouverture essaie de le jouer ; si c'est refusé, le logo attend, immobile, « Touchez l'écran pour
 // entrer », et ce toucher lance l'ouverture avec le son. Pendant qu'elle sonne, « Couper le son » l'arrête (cette fois-ci).
@@ -33,6 +34,26 @@ const EPEE = `<g transform="scale(.215) translate(-60 -446)">${sansClasses(inter
 // le revolver au-dessus du logo, canon pointé vers le bas le long de l'axe, bouche du canon en (0, -34)
 const BOUCHE = -34;
 const PISTOLET = `<g transform="translate(0 ${BOUCHE}) scale(.33) rotate(90) translate(-192 -36.5)">${REVOLVER.replace(/ class="sd-[^"]*"/g, "")}</g>`;
+
+// les ciseaux de Noël : pointes en bas à l'origine, pivot en (0, -16) ; chaque branche est dessinée autour du pivot
+// (origine locale) pour s'ouvrir et se fermer par une simple rotation. Lames d'acier, anneaux rayés comme un sucre d'orge.
+const PIVOT = -16, OUVERT = 17;
+const branche = (acier, sens) => `<g transform="scale(${sens} 1)">
+  <path d="M-2.3 -1C-2.3 6-1.2 12 .2 16C1 12 2.3 6 2.4 -1Z" fill="url(#${acier})" stroke="#2b2f36" stroke-width=".35"/>
+  <path d="M-.4 1V13.5" stroke="#fff" stroke-width=".5" stroke-linecap="round" opacity=".6"/>
+  <path d="M-1.8 -1.5L1.6 .6L-3.6 -11L-6.8 -9.4Z" fill="#c7262e"/>
+  <circle cx="-6.6" cy="-15" r="4.7" fill="none" stroke="#d42a32" stroke-width="2.7"/>
+  <circle cx="-6.6" cy="-15" r="4.7" fill="none" stroke="#fff8ef" stroke-width="2.7" stroke-dasharray="1.8 2.4"/>
+</g>`;
+const CISEAUX = `<defs>
+    <linearGradient id="ov-acier-a" x1="0" x2="1"><stop offset="0" stop-color="#8d949c"/><stop offset=".5" stop-color="#f2f4f6"/><stop offset="1" stop-color="#9aa1a9"/></linearGradient>
+    <linearGradient id="ov-acier-b" x1="0" x2="1"><stop offset="0" stop-color="#6c727a"/><stop offset=".5" stop-color="#c9ced4"/><stop offset="1" stop-color="#737a83"/></linearGradient>
+  </defs>
+  <g transform="translate(0 ${PIVOT})">
+    <g class="ov-branche ov-branche-b">${branche("ov-acier-b", -1)}</g>
+    <g class="ov-branche ov-branche-a">${branche("ov-acier-a", 1)}</g>
+    <circle r="1.5" fill="#f2c94c" stroke="#8a6416" stroke-width=".4"/>
+  </g>`;
 
 const LOGO = `
   <g class="ov-moitie ov-gauche"><path fill="currentColor" fill-rule="evenodd" d="M6 14h22l-6 36H6z M10 18h3v3h-3z M10 26h3v3h-3z M10 34h3v3h-3z M10 42h3v3h-3z"/><circle class="plein" cx="20" cy="32" r="5"/></g>
@@ -164,7 +185,7 @@ export function jouerOuverture(geste = false) {
     gauche.style.transform = jointes(1);
     droite.style.transform = jointes(-1);
 
-    const PLAN = { thriller: trancher, sf: trancher, fantasy: trancher, western: tirer }[genre] || trancher;
+    const PLAN = { thriller: trancher, sf: trancher, fantasy: trancher, western: tirer, noel: decouper }[genre] || trancher;
     const coupe = PLAN(genre, ecran);                       // instant (ms) où la coupe est faite
 
     // les deux moitiés s'écartent d'un coup, avec un petit rebond ; le trait pointillé et le nom apparaissent
@@ -244,6 +265,55 @@ export function jouerOuverture(geste = false) {
         { duration: hasard(1200, 1600), delay: visee + 60 + i * 110, easing: "ease-out" });
     }
     return coupe;
+  }
+
+  // ---------- Noël : les ciseaux descendent le long du pointillé et le découpent en quatre coups ----------
+  function decouper() {
+    const arme = $(".ov-arme"), entaille = $(".ov-entaille"), halo = $(".ov-halo");
+    arme.innerHTML = `<g class="ov-ciseaux" transform="scale(1.45)">${CISEAUX}</g>`;
+    // la neige tombe sur l'écran d'ouverture
+    const neige = document.createElement("div");
+    neige.className = "ov-neige";
+    neige.innerHTML = Array.from({ length: 22 }, (_, i) =>
+      `<i style="--x:${((i * 41.7) % 100).toFixed(1)}%;--t:${[3, 5, 4, 7, 3, 6][i % 6]}px;--duree:${5 + (i * 3) % 5}s;--retard:${(-((i * 1.3) % 6)).toFixed(1)}s;--vent:${((i % 5) - 2) * 12}px"></i>`).join("");
+    ecran.prepend(neige);
+    // arrivée (ouverts), puis descente régulière pendant quatre coups de ciseaux, puis départ vers le bas
+    const arrivee = 250, depart = 650, coups = 4, coup = 220, descente = coups * coup, fin = 1900;
+    const haut = -24, bas = 26;                                       // hauteur de la pointe au début et à la fin de la découpe
+    const t = (ms) => (ms - arrivee) / (fin - arrivee);
+    anime(arme, [
+      { transform: "translateY(-150px)", opacity: 0, offset: 0, easing: "cubic-bezier(.2,.8,.3,1)" },
+      { transform: `translateY(${haut}px)`, opacity: 1, offset: t(depart), easing: "linear" },
+      { transform: `translateY(${bas}px)`, opacity: 1, offset: t(depart + descente), easing: "ease-in" },
+      { transform: "translateY(95px)", opacity: 0, offset: 1 }], { duration: fin - arrivee, delay: arrivee });
+    // les branches se ferment puis se rouvrent à chaque coup (fermées à mi-coup : c'est là que le son « clac »)
+    const a = $(".ov-branche-a"), b = $(".ov-branche-b");
+    const claquer = (cote) => [{ transform: `rotate(${cote * OUVERT}deg)` }, { transform: "rotate(0deg)", offset: .5, easing: "ease-out" }, { transform: `rotate(${cote * OUVERT}deg)` }];
+    anime(a, claquer(-1), { duration: coup, iterations: coups, delay: depart, easing: "ease-in" });
+    anime(b, claquer(1), { duration: coup, iterations: coups, delay: depart, easing: "ease-in" });
+    // l'entaille suit la pointe des ciseaux
+    const part = (y) => (y - haut) / (bas - haut);
+    const trace = [{ strokeDashoffset: 60, offset: 0 }, { strokeDashoffset: 60, offset: part(-L) }, { strokeDashoffset: 0, offset: part(L) }, { strokeDashoffset: 0, offset: 1 }];
+    anime(entaille, trace, { duration: descente, delay: depart });
+    anime(halo, trace, { duration: descente, delay: depart });
+    const coupe = depart + descente * part(L);
+    [entaille, halo].forEach(e => anime(e, [{ opacity: 1 }, { opacity: 1, offset: .35 }, { opacity: 0 }], { duration: 700, delay: coupe + 60, composite: "replace" }));
+    // à la coupe : étoiles dorées et une bouffée de flocons
+    etincelles(coupe, depart + descente * part(-L), { couleurs: ["#fff4cf", "#f2c94c", "#ff6a70"], n: 14, forme: "etoile" });
+    flocons(coupe);
+    return coupe;
+  }
+
+  function flocons(coupe) {
+    const effets = $(".ov-effets");
+    for (let i = 0; i < 12; i++) {
+      const y = hasard(-L, L), cote = i % 2 ? 1 : -1;
+      const flocon = el("circle", { class: "ov-flocon", r: hasard(.6, 1.4), cx: 0, cy: 0 });
+      effets.appendChild(flocon);
+      const dx = cote * hasard(10, 30), dy = hasard(-14, 4);
+      effet(flocon, [{ transform: `translate(0px, ${y}px)`, opacity: 1 }, { transform: `translate(${dx}px, ${y + dy}px)`, opacity: 1, offset: .3 },
+        { transform: `translate(${dx * 1.3 + hasard(-4, 4)}px, ${y + dy + 34}px)`, opacity: 0 }], { duration: hasard(1100, 1500), delay: coupe + hasard(0, 140), easing: "cubic-bezier(.2,.7,.5,1)" });
+    }
   }
 
   // ---------- Effets : sang, étincelles ----------

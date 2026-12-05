@@ -7,5 +7,6 @@ ouverture-thriller.mp3  violons grinçants. Échantillons de violon de la banque
 ouverture-sf.mp3        lame d'énergie : entièrement synthétisé (aucun enregistrement extérieur).
 ouverture-western.mp3   coup de revolver, écho et ricochet : entièrement synthétisé.
 ouverture-fantasy.mp3   épée qui fend l'air et résonne, étincelles : entièrement synthétisé.
+ouverture-noel.mp3      grelots de traîneau, coups de ciseaux dans le papier cadeau, carillon : entièrement synthétisé.
 
 Les sons synthétisés appartiennent au projet MatchCut.

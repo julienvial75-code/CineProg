@@ -437,7 +437,7 @@ body:has(.panneau[open]) { overflow: hidden; }
 .pied-seances .resume { margin-bottom: 10px; min-height: 0; }
 .pied-seances .filtre-creneaux { margin: 0 0 10px; }
 
-/* --- choix du décor (decor.js) : bouton à droite de l'en-tête, menu des quatre décors --- */
+/* --- choix du décor (decor.js) : bouton à droite de l'en-tête, menu des décors --- */
 .entete .onglets { flex: 0 1 auto; margin-left: auto; min-width: 0; }
 .choix-decor { position: relative; flex: none; }
 .bouton-decor { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--bord); border-radius: 999px;
@@ -465,6 +465,9 @@ body:has(.panneau[open]) { overflow: hidden; }
 .menu-decor [data-decor=fantasy] .nom { font-family: "Cinzel", serif; font-weight: 700; font-size: 1rem; }
 .menu-decor [data-decor=fantasy] .vignette { background: radial-gradient(ellipse at 50% 0%, #fffaeb, transparent 70%), #eee2c3; border-color: #a98326; }
 .menu-decor [data-decor=fantasy] .vignette::after { background: #7d1f2c; }
+.menu-decor [data-decor=noel] .nom { font-family: "Mountains of Christmas", cursive; font-weight: 700; font-size: 1.2rem; }
+.menu-decor [data-decor=noel] .vignette { background: radial-gradient(1.5px 1.5px at 20% 30%, #fff, transparent), radial-gradient(1.5px 1.5px at 70% 22%, #fff, transparent), radial-gradient(1px 1px at 46% 58%, #fff, transparent), #0d271d; border-color: #f2c94c88; }
+.menu-decor [data-decor=noel] .vignette::after { background: repeating-linear-gradient(90deg, #ff4b52 0 6px, #fff8ef 6px 9px, #2f8a52 9px 11px, #fff8ef 11px 14px); }
 @media (max-width: 640px) {
   .libelle-decor { display: none; }
   .bouton-decor { padding: 5px; border-radius: 8px; }

@@ -2,3 +2,6 @@ Polices servies par le site lui-même (aucun appel à Google Fonts), sous licenc
 Bebas Neue, Oswald, Share Tech Mono (thriller) · Rye, Bitter (western) · Orbitron (science-fiction) ·
 Cinzel, Cinzel Decorative, EB Garamond (fantasy et générique de fin). Sous-ensemble « latin » de Google Fonts.
 Licence : https://openfontlicense.org
+
+Mountains of Christmas (décor Noël), de Tart Workshop, sous licence Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0) :
+sous-ensemble « latin », graisse 700, repris du paquet npm @fontsource/mountains-of-christmas 5.3.0.
