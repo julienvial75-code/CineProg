@@ -504,13 +504,16 @@ html.ouverture body::after { content:""; position:fixed; inset:0; z-index:1000; 
 [data-genre=fantasy] .ov-nom { font-family:"Cinzel Decorative","Cinzel",serif; }
 @media print { .ouverture-ecran, html.ouverture body::after { display:none; } }
 .ov-revolver { filter:drop-shadow(0 0 1.5px #f6e7c9aa); }
-/* bouton du son (ouverture.js) : discret, en bas de l'écran ; « Avec le son » rejoue l'ouverture, sonore */
+/* bouton du son (ouverture.js) : discret, en bas de l'écran ; « Touchez l'écran pour entrer » / « Avec le son » lancent l'ouverture, sonore */
 .ov-son { position:absolute; left:50%; bottom:max(22px, env(safe-area-inset-bottom)); transform:translateX(-50%);
   display:inline-flex; align-items:center; gap:.5em; padding:.55em 1.1em; border-radius:999px; cursor:pointer;
   font:600 .85rem/1 system-ui, sans-serif; letter-spacing:.04em; color:var(--ov-texte);
   background:color-mix(in srgb, var(--ov-texte) 10%, transparent); border:1px solid color-mix(in srgb, var(--ov-texte) 35%, transparent);
-  -webkit-tap-highlight-color:transparent; animation:ov-son-entree .5s .3s both; }
+  white-space:nowrap; -webkit-tap-highlight-color:transparent; animation:ov-son-entree .5s .3s both; }
 .ov-son[hidden] { display:none; }
 .ov-son svg { width:1.15em; height:1.15em; }
 .ov-son:hover { background:color-mix(in srgb, var(--ov-texte) 18%, transparent); }
 @keyframes ov-son-entree { from { opacity:0; transform:translate(-50%, 6px); } }
+/* le logo attend le toucher qui lance l'ouverture avec le son : l'invitation respire doucement */
+.ov-attente .ov-son { animation:ov-son-entree .5s both, ov-respire 1.8s .5s ease-in-out infinite; }
+@keyframes ov-respire { 50% { opacity:.55; } }

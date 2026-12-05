@@ -10,8 +10,9 @@
   <meta name="apple-mobile-web-app-title" content="MatchCut">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="decors.css">
-  <script>/* écran d'ouverture (ouverture.js) : une fois par onglet, ou à chaque chargement avec « ?ouverture » dans l'adresse */
-    try { if (/[?&]ouverture\b/.test(location.search) || !sessionStorage.getItem("cineprog.ouverture")) { sessionStorage.setItem("cineprog.ouverture", "1"); document.documentElement.classList.add("ouverture"); } } catch {}</script>
+  <script>/* écran d'ouverture (ouverture.js) : à l'arrivée dans un onglet, à chaque rechargement de la page, ou à chaque chargement avec « ?ouverture » dans l'adresse */
+    try { var nav = performance.getEntriesByType("navigation")[0];
+      if (/[?&]ouverture\b/.test(location.search) || (nav && nav.type === "reload") || !sessionStorage.getItem("cineprog.ouverture")) { sessionStorage.setItem("cineprog.ouverture", "1"); document.documentElement.classList.add("ouverture"); } } catch {}</script>
 </head>
 <body data-genre="thriller">
   <script>/* décor choisi par l'utilisateur (decor.js), posé dès le premier affichage ; Thriller par défaut */
