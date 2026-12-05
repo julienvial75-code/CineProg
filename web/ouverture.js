@@ -2,7 +2,8 @@
 // et l'arme du décor choisi le coupe le long du trait pointillé (l'axe de coupe de la pellicule) :
 // Thriller : le couteau ensanglanté tranche, le sang perle ; Science-fiction : la lame d'énergie, bords incandescents ;
 // Western : le revolver tire le long du trait ; Fantasy : l'épée viking, étincelles dorées ;
-// Noël : les ciseaux à papier cadeau (anneaux en sucre d'orge) découpent le pointillé, coup après coup, sous la neige.
+// Noël : les ciseaux à papier cadeau (anneaux en sucre d'orge) découpent le pointillé, coup après coup, sous la neige ;
+// Nouvel an : une fusée monte le long du pointillé en le coupant, éclate en feu d'artifice au-dessus du logo, les confettis tombent.
 //
 // À l'arrivée dans un onglet (sessionStorage « cineprog.ouverture ») et à chaque rechargement : le petit script en tête d'index.html décide et pose
 // la classe « ouverture » sur <html>, ce qui couvre la page dès le premier affichage (decors.css). Ce module joue
@@ -11,7 +12,7 @@
 // Pur ornement : aucune lecture de la base, ignoré des lecteurs d'écran. Les armes sont celles des décors (scene.js).
 //
 // Le son (web/sons/ouverture-<décor>.mp3, fabriqués par outils/sons/fabriquer_sons.py) : violons grinçants, lame
-// d'énergie, coup de revolver et ricochet, épée qui chante, coups de ciseaux et grelots. Les navigateurs (Safari sur iPhone toujours, Chrome et
+// d'énergie, coup de revolver et ricochet, épée qui chante, coups de ciseaux et grelots, fusée qui siffle et feu d'artifice. Les navigateurs (Safari sur iPhone toujours, Chrome et
 // Firefox le plus souvent) refusent de faire du bruit avant le premier geste de la personne sur le site. Le son est
 // toujours voulu : l'ouverture essaie de le jouer ; si c'est refusé, le logo attend, immobile, « Touchez l'écran pour
 // entrer », et ce toucher lance l'ouverture avec le son. Pendant qu'elle sonne, « Couper le son » l'arrête (cette fois-ci).
@@ -53,6 +54,17 @@ const CISEAUX = `<defs>
     <g class="ov-branche ov-branche-b">${branche("ov-acier-b", -1)}</g>
     <g class="ov-branche ov-branche-a">${branche("ov-acier-a", 1)}</g>
     <circle r="1.5" fill="#f2c94c" stroke="#8a6416" stroke-width=".4"/>
+  </g>`;
+
+// la fusée du Nouvel an : nez en haut, à l'origine le bas de la fusée ; corps rayé or et rose, ailerons, mèche qui crache des étincelles
+const FUSEE = `<g class="ov-fusee">
+    <path class="ov-flamme" d="M-2.6 1C-2 6 0 11 0 11C0 11 2 6 2.6 1Z" fill="#ffcf4a"/>
+    <path class="ov-flamme" d="M-1.4 1C-1 4 0 7 0 7C0 7 1 4 1.4 1Z" fill="#fff"/>
+    <path d="M-3 -3L-6 2L-3 1Z M3 -3L6 2L3 1Z" fill="#ff4fa3"/>
+    <rect x="-3" y="-15" width="6" height="16" rx="1" fill="#f4f1ff"/>
+    <path d="M-3 -12h6v3h-6z M-3 -6h6v3h-6z" fill="#ff4fa3"/>
+    <path d="M-3 -15L0 -21L3 -15Z" fill="#ffcf4a"/>
+    <path d="M-1.6 -14V0" stroke="#fff" stroke-width=".8" opacity=".7"/>
   </g>`;
 
 const LOGO = `
@@ -185,7 +197,7 @@ export function jouerOuverture(geste = false) {
     gauche.style.transform = jointes(1);
     droite.style.transform = jointes(-1);
 
-    const PLAN = { thriller: trancher, sf: trancher, fantasy: trancher, western: tirer, noel: decouper }[genre] || trancher;
+    const PLAN = { thriller: trancher, sf: trancher, fantasy: trancher, western: tirer, noel: decouper, nouvelan: lancerFusee }[genre] || trancher;
     const coupe = PLAN(genre, ecran);                       // instant (ms) où la coupe est faite
 
     // les deux moitiés s'écartent d'un coup, avec un petit rebond ; le trait pointillé et le nom apparaissent
@@ -313,6 +325,56 @@ export function jouerOuverture(geste = false) {
       const dx = cote * hasard(10, 30), dy = hasard(-14, 4);
       effet(flocon, [{ transform: `translate(0px, ${y}px)`, opacity: 1 }, { transform: `translate(${dx}px, ${y + dy}px)`, opacity: 1, offset: .3 },
         { transform: `translate(${dx * 1.3 + hasard(-4, 4)}px, ${y + dy + 34}px)`, opacity: 0 }], { duration: hasard(1100, 1500), delay: coupe + hasard(0, 140), easing: "cubic-bezier(.2,.7,.5,1)" });
+    }
+  }
+
+  // ---------- Nouvel an : la fusée monte le long du pointillé, le coupe de bas en haut et éclate au-dessus du logo ----------
+  function lancerFusee() {
+    const arme = $(".ov-arme"), entaille = $(".ov-entaille"), halo = $(".ov-halo");
+    arme.innerHTML = `<g transform="scale(1.25)">${FUSEE}</g>`;
+    const NEZ = 26;                                                   // le nez est 26 au-dessus du bas de la fusée
+    const depart = 380, duree = 760, bas = 170, haut = -30;          // la fusée part du bas de l'écran ; elle éclate le nez à 56 au-dessus du centre
+    const part = (y) => (bas - y) / (bas - haut);                     // fraction du trajet où le bas de la fusée est à la hauteur y
+    anime(arme, [{ transform: `translateY(${bas}px)`, opacity: 1 }, { transform: `translateY(${haut}px)`, opacity: 1, offset: .97 }, { transform: `translateY(${haut - 2}px)`, opacity: 0 }],
+      { duration: duree, delay: depart, easing: "linear" });
+    arme.querySelectorAll(".ov-flamme").forEach((f, i) =>
+      anime(f, [{ transform: "scaleY(1)" }, { transform: "scaleY(1.5)" }, { transform: "scaleY(.8)" }], { duration: 90, iterations: Infinity, delay: i * 40 }));
+    // l'entaille se trace de bas en haut, derrière le nez de la fusée
+    const debutCoupe = part(L + NEZ), finCoupe = part(-L + NEZ);       // le nez passe le bas puis le haut de l'entaille
+    const trace = [{ strokeDashoffset: -60, offset: 0 }, { strokeDashoffset: -60, offset: debutCoupe }, { strokeDashoffset: 0, offset: finCoupe }, { strokeDashoffset: 0, offset: 1 }];
+    anime(entaille, trace, { duration: duree, delay: depart });
+    anime(halo, trace, { duration: duree, delay: depart });
+    const coupe = depart + duree * finCoupe;
+    [entaille, halo].forEach(e => anime(e, [{ opacity: 1 }, { opacity: 1, offset: .35 }, { opacity: 0 }], { duration: 650, delay: coupe + 60, composite: "replace" }));
+    // une traînée d'étincelles derrière la fusée
+    etincelles(depart + duree * debutCoupe, depart + duree * finCoupe, { couleurs: ["#fff6d6", "#ffcf4a", "#ff9a3c"], n: 12, forme: "trait" });
+    // l'éclatement : deux couronnes de rayons, puis une pluie d'or qui retombe ; enfin les confettis sur tout l'écran
+    const eclat = depart + duree * .97;
+    bouquet(haut - NEZ, eclat, 18, 38, ["#ffcf4a", "#ff4fa3", "#46d9ff", "#b69bff"]);
+    bouquet(haut - NEZ, eclat + 120, 12, 22, ["#fff", "#ffcf4a"]);
+    const confettis = document.createElement("div");
+    confettis.className = "ov-confettis";
+    const couleurs = ["#ffcf4a", "#ff4fa3", "#46d9ff", "#b69bff", "#f4f1ff"];
+    confettis.innerHTML = Array.from({ length: 34 }, (_, i) =>
+      `<i style="--x:${((i * 29.7) % 100).toFixed(1)}%;--c:${couleurs[i % 5]};--duree:${(2.4 + (i % 5) * .35).toFixed(2)}s;--retard:${((eclat + 80 + (i % 7) * 60) / 1000).toFixed(2)}s;--vent:${((i % 5) - 2) * 14}px;--tours:${2 + i % 3}"></i>`).join("");
+    ecran.prepend(confettis);
+    return coupe;
+  }
+
+  // un bouquet de feu d'artifice centré en (0, y) : des rayons qui filent et s'éteignent, et des points qui retombent
+  function bouquet(y, quand, n, rayon, couleurs) {
+    const effets = $(".ov-effets");
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + hasard(-.08, .08), r = rayon * hasard(.8, 1.1), c = couleurs[i % couleurs.length];
+      const x2 = Math.cos(a) * r, y2 = Math.sin(a) * r;
+      const rayonTrait = el("line", { x1: 0, y1: 0, x2: Math.cos(a) * 5, y2: Math.sin(a) * 5, stroke: c, "stroke-width": 1.1, "stroke-linecap": "round" });
+      effets.appendChild(rayonTrait);
+      effet(rayonTrait, [{ transform: `translate(0px, ${y}px)`, opacity: 1 }, { transform: `translate(${x2 * .8}px, ${y + y2 * .8}px)`, opacity: 1, offset: .55 },
+        { transform: `translate(${x2}px, ${y + y2 + 6}px)`, opacity: 0 }], { duration: hasard(800, 1100), delay: quand, easing: "cubic-bezier(.1,.8,.3,1)" });
+      const point = el("circle", { r: .9, cx: 0, cy: 0, fill: c });
+      effets.appendChild(point);
+      effet(point, [{ transform: `translate(${x2}px, ${y + y2}px)`, opacity: 1 }, { transform: `translate(${x2 * 1.1}px, ${y + y2 + 30}px)`, opacity: 0 }],
+        { duration: hasard(900, 1300), delay: quand + 500, easing: "ease-in" });
     }
   }
 

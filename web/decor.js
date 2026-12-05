@@ -1,9 +1,12 @@
 // Décor du site choisi par l'utilisateur : Thriller (par défaut), Science-fiction, Western, Fantasy ou Noël.
+// Décors de saison (logique/saison.js) : Noël imposé à tous du 1er au 25 décembre, Nouvel an du 1er au 7 janvier ;
+// pendant ce temps les autres décors sont grisés dans le menu, et le choix enregistré reste intact pour après.
 // Tout le site prend le décor choisi (attribut data-genre du body, styles dans decors.css).
 // Le choix reste dans le navigateur (clé « cineprog.decor ») et suit le compte Google quand on est connecté (logique/synchro.js).
 // Les petites animations propres à chaque décor viennent de scene.js.
 // Le décor est posé dès le premier affichage par un petit script dans chaque page ; ce module ajoute le sélecteur de l'en-tête.
 import { installerScene } from "./scene.js";
+import { saisonDu, decorAffiche, DECORS_DE_SAISON } from "./logique/saison.js";
 
 export const DECORS = [
   { id: "thriller", nom: "Thriller" },
@@ -11,14 +14,25 @@ export const DECORS = [
   { id: "western", nom: "Western" },
   { id: "fantasy", nom: "Fantasy" },
   { id: "noel", nom: "Noël" },
+  { id: "nouvelan", nom: "Nouvel an" },   // seulement du 1er au 7 janvier
 ];
 export const DECOR_DEFAUT = "thriller";
-export const decorValide = (v) => (DECORS.some(d => d.id === v) ? v : DECOR_DEFAUT);
+export const decorValide = (v, date = new Date()) => decorAffiche(v, { valides: DECORS.map(d => d.id), defaut: DECOR_DEFAUT, date });
 
+// pose le décor (celui de la saison s'il y en a une) et met le menu à jour : décors de saison cachés hors saison,
+// autres décors grisés pendant une saison
 export function appliquerDecor(v) {
-  const id = decorValide(v);
+  const id = decorValide(v), saison = saisonDu();
   document.body.dataset.genre = id;
-  document.querySelectorAll(".menu-decor [data-decor]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.decor === id)));
+  document.querySelectorAll(".menu-decor [data-decor]").forEach(b => {
+    b.setAttribute("aria-checked", String(b.dataset.decor === id));
+    b.hidden = DECORS_DE_SAISON.includes(b.dataset.decor) && saison?.decor !== b.dataset.decor;
+    const grise = !!saison && b.dataset.decor !== saison.decor;
+    b.setAttribute("aria-disabled", String(grise));
+    b.title = grise ? "De retour après les fêtes" : "";
+  });
+  const note = document.querySelector(".menu-decor .saison-decor");
+  if (note) { note.textContent = saison?.annonce || ""; note.hidden = !saison; }
   return id;
 }
 
@@ -47,6 +61,7 @@ export function installerChoixDecor({ lire = lireParDefaut, ecrire = ecrireParDe
     </button>
     <div class="menu-decor" id="menu-decor" role="menu" aria-label="Décor du site" hidden>
       <p class="titre-menu-decor">Décor du site</p>
+      <p class="saison-decor" hidden></p>
       ${DECORS.map(d => `<button type="button" role="menuitemradio" data-decor="${d.id}" aria-checked="false"><span class="vignette" aria-hidden="true"></span><span class="nom">${d.nom}</span></button>`).join("")}
     </div>`;
   entete.appendChild(boite);
@@ -60,12 +75,13 @@ export function installerChoixDecor({ lire = lireParDefaut, ecrire = ecrireParDe
   menu.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-decor]");
     if (!b) return;
+    if (saisonDu()) { ouvrir(false); bouton.focus(); return; }   // pendant les fêtes, le décor est imposé : on ne change pas le choix enregistré
     ecrire(appliquerDecor(b.dataset.decor));
     ouvrir(false);
     bouton.focus();
   });
   menu.addEventListener("keydown", (ev) => {
-    const items = [...menu.querySelectorAll("[data-decor]")], i = items.indexOf(document.activeElement);
+    const items = [...menu.querySelectorAll("[data-decor]:not([hidden])")], i = items.indexOf(document.activeElement);
     if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
       ev.preventDefault();
       items[(i + (ev.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
