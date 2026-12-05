@@ -4,6 +4,7 @@
 #  - Jours lointains le mercredi et le samedi à 11 h 37 : tous les cinémas, de la fin de la semaine publiée jusqu'à 4 semaines
 #    (avant-premières, reprises, ciné-clubs déjà annoncés). Les jours « rien jusqu'au … » d'AlloCiné sont sautés.
 #  - Vérification chaque matin à 5 h 17 : aujourd'hui et demain (séances ajoutées ou annulées), plus les jours à relire.
+#    Rattrapages à 10 h 17, 12 h 47, 15 h 17 et 17 h 47 ; jours lointains rattrapés le jeudi et le dimanche à 13 h 37.
 #  - Le planificateur de GitHub retarde ou saute parfois des passages (vu sur Séquence-Plan) : chaque passage a des
 #    rattrapages plus tard, qui s'arrêtent aussitôt si le travail est déjà fait (SAUTER_SI_FAIT).
 #  - Sur une pull request qui touche releve/ : un essai sur 3 cinémas, sans rien écrire, pour vérifier qu'AlloCiné répond.
@@ -14,10 +15,14 @@ on:
   schedule:
     - cron: "17 4 * * *"     # vérification quotidienne
     - cron: "17 9 * * *"     # rattrapage de la vérification quotidienne (après 9 h UTC : le quota gratuit de Firebase repart à 8 h UTC)
+    - cron: "47 11 * * *"    # autres rattrapages : le 5 décembre 2026, GitHub n'a lancé aucun des passages du matin
+    - cron: "17 14 * * *"
+    - cron: "47 16 * * *"
     - cron: "7 8 * * 2"      # passage complet du mardi
     - cron: "7 13 * * 2"     # rattrapage du passage complet
     - cron: "7 5 * * 3"      # second rattrapage, mercredi matin
     - cron: "37 10 * * 3,6"  # jours lointains (jusqu'à 4 semaines), mercredi et samedi
+    - cron: "37 12 * * 4,0"  # rattrapage des jours lointains, jeudi et dimanche (s'arrête si le passage de la veille a eu lieu)
   pull_request:
     paths: ["releve/**", ".github/workflows/releve.yml"]
   workflow_dispatch:
@@ -59,8 +64,10 @@ jobs:
         run: |
           case "$EVENEMENT|$CRON" in
             "schedule|17 4 * * *") echo "mode=quotidien" >> "$GITHUB_OUTPUT"; echo "sauter=0" >> "$GITHUB_OUTPUT" ;;
-            "schedule|17 9 * * *") echo "mode=quotidien" >> "$GITHUB_OUTPUT"; echo "sauter=1" >> "$GITHUB_OUTPUT" ;;
-            "schedule|37 10 * * 3,6") echo "mode=lointain" >> "$GITHUB_OUTPUT"; echo "sauter=1" >> "$GITHUB_OUTPUT" ;;
+            "schedule|17 9 * * *"|"schedule|47 11 * * *"|"schedule|17 14 * * *"|"schedule|47 16 * * *")
+                                   echo "mode=quotidien" >> "$GITHUB_OUTPUT"; echo "sauter=1" >> "$GITHUB_OUTPUT" ;;
+            "schedule|37 10 * * 3,6"|"schedule|37 12 * * 4,0")
+                                   echo "mode=lointain" >> "$GITHUB_OUTPUT"; echo "sauter=1" >> "$GITHUB_OUTPUT" ;;
             "schedule|7 8 * * 2")  echo "mode=complet"   >> "$GITHUB_OUTPUT"; echo "sauter=1" >> "$GITHUB_OUTPUT" ;;
             "schedule|"*)          echo "mode=complet"   >> "$GITHUB_OUTPUT"; echo "sauter=1" >> "$GITHUB_OUTPUT" ;;
             "pull_request|"*)      echo "mode=essai"     >> "$GITHUB_OUTPUT"; echo "sauter=0" >> "$GITHUB_OUTPUT" ;;

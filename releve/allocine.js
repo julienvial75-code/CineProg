@@ -96,10 +96,12 @@ export function convertirFilm(x, jour) {
     if (jour && !debut.startsWith(jour) && !nuit) continue;
     const h = debut.slice(11, 16);
     const v = version(s.diffusionVersion);
-    const cle = `${h}|${v}`;
+    const f = formatSeance(s);
+    // même heure, même version, mais autre format (IMAX à côté d'une salle normale) : deux séances distinctes
+    const cle = `${h}|${v}|${f}`;
     if (vues.has(cle)) continue;
     vues.add(cle);
-    const r = codeReservation(s), f = formatSeance(s);
+    const r = codeReservation(s);
     // ap : avant-première ou séance spéciale (« isPreview » d'AlloCiné)
     seances.push({ h, ...(nuit ? { n: 1 } : {}), ...(v ? { v } : {}), ...(r ? { r } : {}), ...(f ? { f } : {}), ...(s.isPreview ? { ap: 1 } : {}) });
   }

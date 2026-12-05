@@ -440,6 +440,9 @@ async function afficherSeances({ sansCharger = false } = {}) {
 
   // --- la liste : disponibilités (séances hors créneaux retirées, ou barrées à la demande), recherche ---
   const filtrees = filtrerSeances(nonVues, { vo: etat.vo, doublesConnus: doublesParis, texte: etat.texteFilm, maintenant });
+  // séances en VF écartées par « VO seulement » : comptées dans le résumé, pour qu'on sache qu'elles existent
+  const nbVF = etat.vo ? filtrerSeances(nonVues, { doublesConnus: doublesParis, texte: etat.texteFilm, maintenant }).length - filtrees.length : 0;
+  const texteVF = nbVF ? ` ${nbVF} séance${nbVF > 1 ? "s" : ""} en VF ${nbVF > 1 ? "masquées" : "masquée"} par « VO seulement ».` : "";
   const passees = maintenant != null ? filtrerSeances(nonVues, { vo: etat.vo, doublesConnus: doublesParis, texte: etat.texteFilm }).length - filtrees.length : 0;
   const creneaux = { dispos: etat.dispos, empechements: etat.empechements };
   const notees = filtrees.map(s => ({ ...s, raison: raisonHorsCreneau(s, creneaux) }));
@@ -454,7 +457,7 @@ async function afficherSeances({ sansCharger = false } = {}) {
   const nbFilms = new Set(gardees.map(s => s.film)).size;
   const sansTrajets = !etat.trajets && salles.length > 1;
   $("resume").textContent = gardees.length
-    ? `${libelleJour(etat.jour, auj).long} : ${nbFilms} film${nbFilms > 1 ? "s" : ""}, ${gardees.length} séance${gardees.length > 1 ? "s" : ""} dans tes ${salles.length > 1 ? `${salles.length} salles` : "salle"}${passees ? ` (${passees} déjà commencée${passees > 1 ? "s" : ""}, masquée${passees > 1 ? "s" : ""})` : ""}.${sansTrajets ? " Temps de trajet indisponibles : seuls les enchaînements dans une même salle sont proposés." : ""}${texteMasques}`
+    ? `${libelleJour(etat.jour, auj).long} : ${nbFilms} film${nbFilms > 1 ? "s" : ""}, ${gardees.length} séance${gardees.length > 1 ? "s" : ""} dans tes ${salles.length > 1 ? `${salles.length} salles` : "salle"}${passees ? ` (${passees} déjà commencée${passees > 1 ? "s" : ""}, masquée${passees > 1 ? "s" : ""})` : ""}.${sansTrajets ? " Temps de trajet indisponibles : seuls les enchaînements dans une même salle sont proposés." : ""}${texteMasques}${texteVF}`
     : "";
 
   const chaine = chaineDuJour();
@@ -464,7 +467,7 @@ async function afficherSeances({ sansCharger = false } = {}) {
   if (!gardees.length) {
     const pourquoi = etat.texteFilm ? `Aucun film ne correspond à « ${echapper(etat.texteFilm)} » ce jour-là.`
       : nbHors ? "Aucune séance ne tient dans tes créneaux ce jour-là. Coche « Quand je ne suis pas libre » pour les voir quand même."
-      : etat.vo && toutes.length ? "Aucune séance en VO ce jour-là dans tes salles."
+      : etat.vo && toutes.length ? `Aucune séance en VO ce jour-là dans tes salles.${nbVF ? ` Décoche « VO seulement » pour voir ${nbVF > 1 ? `les ${nbVF} séances` : "la séance"} en VF.` : ""}`
       : passees ? "Les séances d'aujourd'hui sont terminées. Regarde demain !"
       : toutes.length ? "Tu as déjà vu ou programmé tous les films de ce jour-là. Coche « Revoir les films vus » pour les retrouver."
       : etat.jour > finComplet() ? "Aucune séance annoncée pour l'instant ce jour-là dans tes salles. Reviens après le mardi qui précède : le programme complet sera là."

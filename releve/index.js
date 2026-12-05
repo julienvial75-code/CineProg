@@ -264,7 +264,9 @@ if (MODE === "complet") {
 if (MODE === "lointain") {
   if (process.env.SAUTER_SI_FAIT === "1" && etatRef) {
     const etat = (await etatRef.get()).data() || {};
-    if (etat.lointain?.jour === aujourdhui && etat.lointain?.termine) { noter(`Jours lointains déjà relevés aujourd'hui (${etat.lointain.fin}). Rien à faire.`); finir(0); }
+    // rattrapage du jeudi ou du dimanche : rien à faire si le passage de la veille (ou du jour) a eu lieu
+    const veille = new Date(aujourdhui + "T12:00:00Z"); veille.setUTCDate(veille.getUTCDate() - 1);
+    if (etat.lointain?.jour >= veille.toISOString().slice(0, 10) && etat.lointain?.termine) { noter(`Jours lointains déjà relevés le ${etat.lointain.jour} (${etat.lointain.fin}). Rien à faire.`); finir(0); }
   }
   const jours = joursLointain(aujourdhui);
   // essai à blanc sur quelques cinémas (pull request) : LOINTAIN_CINEMAS=C0159,C2954…

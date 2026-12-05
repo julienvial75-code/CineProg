@@ -68,6 +68,9 @@ test("un film AlloCiné devient un film MatchCut, séances du jour et de la nuit
     s: [{ h: "14:00", v: "VO", r: "u:42" }, { h: "16:00", v: "VF" }, { h: "21:30", v: "VO" }, { h: "00:15", n: 1, v: "VO" }],
   });
   assert.deepEqual(convertirFilm(film("AP", { original: [{ ...seance("2026-12-09T20:00:00"), isPreview: true, tags: ["Format.Projection.Imax"] }] }), "2026-12-09").s, [{ h: "20:00", v: "VO", f: "IMAX", ap: 1 }]);
+  // même heure et même version dans deux salles de formats différents (IMAX et normale) : deux séances ; vrai doublon : une
+  assert.deepEqual(convertirFilm(film("Deux salles", { original: [seance("2026-12-09T20:00:00"), { ...seance("2026-12-09T20:00:00"), tags: ["Format.Projection.Imax"] }, seance("2026-12-09T20:00:00")] }), "2026-12-09").s,
+    [{ h: "20:00", v: "VO" }, { h: "20:00", v: "VO", f: "IMAX" }]);
   assert.equal(convertirFilm(film("Sans séance", { original: [] }), "2026-12-09"), null);
   assert.equal(convertirFilm(film("Titre", { local: [seance("2026-12-09T20:00:00", "LOCAL")] }, { originalTitle: "Original" }), "2026-12-09").to, "Original");
 });
