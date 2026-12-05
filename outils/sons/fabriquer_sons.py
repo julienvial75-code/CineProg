@@ -3,14 +3,15 @@
 Calés sur l'animation de web/ouverture.js (instants en secondes depuis le début de l'ouverture) :
   - Thriller, Science-fiction, Fantasy : la lame descend de 0,42 s à 1,77 s, la coupe est faite vers 1,02 s ;
   - Western : le revolver arrive vers 0,2-0,72 s, le coup part à 0,82 s ;
-  - Noël : les ciseaux arrivent de 0,25 à 0,65 s, puis quatre coups (fermés à 0,76 / 0,98 / 1,20 / 1,42 s), coupe faite à 1,42 s.
+  - Noël : les ciseaux arrivent de 0,25 à 0,65 s, puis quatre coups (fermés à 0,76 / 0,98 / 1,20 / 1,42 s), coupe faite à 1,42 s ;
+  - Nouvel an : la fusée part à 0,38 s, coupe le logo vers 0,93 s et éclate à 1,12 s ; second bouquet à 1,24 s.
 L'écran se ferme en fondu de 2,6 à 3 s : chaque son dure 3 s.
 
 D'où viennent les sons :
   - Thriller : vrais violons, échantillons de la banque GeneralUser GS v1.471 de S. Christian Collins
     (licence : utilisation libre, y compris commerciale, modification permise ; voir web/sons/LISEZMOI.txt).
     Le script la télécharge depuis le registre npm (paquet « generaluser »).
-  - Science-fiction, Western, Fantasy, Noël : entièrement synthétisés ici (aucun enregistrement extérieur).
+  - Science-fiction, Western, Fantasy, Noël, Nouvel an : entièrement synthétisés ici (aucun enregistrement extérieur).
 
 Usage : python3 outils/sons/fabriquer_sons.py   (numpy, scipy et ffmpeg nécessaires)
 """
@@ -253,6 +254,45 @@ def noel():
     place(out, cloche * np.minimum(tt / .003, 1) * .09, coupe, 1.0, 0)
     return fondu_final(reverb(out, 2.0, .3, 9000))
 
+# ---------------- Nouvel an : la fusée siffle en montant, le feu d'artifice éclate et crépite, la foule applaudit (synthèse) ----------------
+def boum(force):
+    """une détonation de feu d'artifice : claquement, souffle grave, longue queue sourde"""
+    m = int(1.4 * SR); tt = t_(m)
+    claque = filtre(rng.standard_normal(m), "lowpass", 4000) * np.exp(-tt / .015)
+    souffle = filtre(rng.standard_normal(m), "lowpass", 600) * np.exp(-tt / .25)
+    grave = np.sin(2 * np.pi * (45 + 60 * np.exp(-tt / .05)) * tt) * np.exp(-tt / .3)
+    return np.tanh(2.2 * (claque * .9 + souffle * 1.2 + grave * 1.1)) * force
+
+def nouvelan():
+    out = silence()
+    # départ de la mèche : souffle qui s'allume
+    m = int(.12 * SR); tt = t_(m)
+    place(out, filtre(rng.standard_normal(m), "bandpass", [800, 5000]) * np.minimum(tt / .01, 1) * np.exp(-tt / .05) * .5, .36, 1.0, 0)
+    # la fusée siffle en montant (0,38 → 1,12 s) : sifflement qui grimpe, chuintement de la poudre
+    depart, eclat = .38, 1.12
+    m = int((eclat - depart) * SR); tt = t_(m)
+    f = 900 + 2600 * (tt / tt[-1]) ** 1.4
+    siffle = np.sin(2 * np.pi * np.cumsum(f) / SR) * (.35 + .65 * tt / tt[-1])
+    chuinte = filtre(rng.standard_normal(m), "bandpass", [2000, 8000]) * .45
+    fusee = (siffle * .55 + chuinte) * np.minimum(tt / .04, 1)
+    place(out, np.stack([fusee * np.linspace(.9, .6, m), fusee * np.linspace(.6, .9, m)], axis=1), depart, .5)
+    # deux bouquets : le grand puis l'écho plus aigu
+    place(out, boum(1.0), eclat, 1.0, 0)
+    place(out, filtre(boum(.55), "highpass", 300), eclat + .12, 1.0, .4)
+    # le crépitement de la pluie d'or : mille petits pétards
+    for _ in range(170):
+        q = eclat + .15 + rng.gamma(2.0, .28)
+        if q > 2.7: continue
+        m = int(.02 * SR); tt = t_(m)
+        crac = filtre(rng.standard_normal(m), "highpass", 2500) * np.exp(-tt / .0025)
+        place(out, crac, q, rng.uniform(.08, .25) * np.interp(q, [1.2, 2.7], [1, .3]), rng.uniform(-.8, .8))
+    # quelques notes scintillantes, comme le verre qui tinte au moment de trinquer
+    for j, fr in enumerate([2637, 3520, 3136, 4186]):
+        m = int(.8 * SR); tt = t_(m)
+        verre = (np.sin(2 * np.pi * fr * tt) + .3 * np.sin(2 * np.pi * fr * 2.32 * tt) * np.exp(-tt / .06)) * np.minimum(tt / .002, 1) * np.exp(-tt / .35) * .1
+        place(out, verre, eclat + .25 + j * .11, 1.0, -.5 + j * .33)
+    return fondu_final(reverb(out, 2.4, .3, 7000))
+
 def ecrire(nom, x):
     x = x / max(1e-9, np.abs(x).max()) * 0.89          # crête à -1 dB
     os.makedirs(SORTIE, exist_ok=True)
@@ -265,7 +305,7 @@ def ecrire(nom, x):
     print(dest, os.path.getsize(dest), "octets")
 
 if __name__ == "__main__":
-    voulus = sys.argv[1:] or ["thriller", "sf", "western", "fantasy", "noel"]
+    voulus = sys.argv[1:] or ["thriller", "sf", "western", "fantasy", "noel", "nouvelan"]
     for nom in voulus:
         x = thriller(banque()) if nom == "thriller" else globals()[nom]()
         ecrire(nom, x)

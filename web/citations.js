@@ -2,10 +2,10 @@
 // Une citation discrète sous le titre de la page, tirée au hasard à l'ouverture du site ; le titre du film reste caché
 // jusqu'à ce qu'on touche la citation (petite devinette). Toucher à nouveau le cache.
 // Le tirage suit le décor choisi : trois fois sur quatre une citation d'un film du décor (Thriller, Science-fiction,
-// Western, Fantasy, Noël), sinon un classique. Changer de décor tire une nouvelle citation dans le nouveau décor.
+// Western, Fantasy, Noël, Nouvel an), sinon un classique. Changer de décor tire une nouvelle citation dans le nouveau décor.
 //
 // POUR AJOUTER UNE CITATION : copier une ligne ci-dessous et changer le film, le texte et les décors.
-// decors : un ou plusieurs de "thriller", "sf", "western", "fantasy", "noel" ; sans decors, la citation va dans tous les décors.
+// decors : un ou plusieurs de "thriller", "sf", "western", "fantasy", "noel", "nouvelan" ; sans decors, la citation va dans tous les décors.
 // Garder les guillemets droits " " autour de chaque texte et la virgule en fin de ligne.
 export const CITATIONS = [
   // Thriller
@@ -37,7 +37,7 @@ export const CITATIONS = [
   { film: "The Usual Suspects", texte: "The greatest trick the Devil ever pulled was convincing the world he didn't exist.", decors: ["thriller"] },
   { film: "No Country for Old Men", texte: "What's the most you ever lost on a coin toss?", decors: ["thriller", "western"] },
   { film: "Psycho", texte: "A boy's best friend is his mother.", decors: ["thriller"] },
-  { film: "The Godfather Part II", texte: "I know it was you, Fredo. You broke my heart. You broke my heart!", decors: ["thriller"] },
+  { film: "The Godfather Part II", texte: "I know it was you, Fredo. You broke my heart. You broke my heart!", decors: ["thriller", "nouvelan"] },
   { film: "The Godfather", texte: "Leave the gun. Take the cannoli.", decors: ["thriller"] },
   { film: "Pulp Fiction", texte: "They call it a Royale with cheese.", decors: ["thriller"] },
   { film: "Reservoir Dogs", texte: "Are you gonna bark all day, little doggy, or are you gonna bite?", decors: ["thriller"] },
@@ -181,6 +181,15 @@ export const CITATIONS = [
   { film: "Miracle on 34th Street", texte: "Christmas isn't just a day, it's a frame of mind.", decors: ["noel"] },
   { film: "How the Grinch Stole Christmas", texte: "Maybe Christmas, the Grinch thought, doesn't come from a store.", decors: ["noel"] },
   { film: "Die Hard 2", texte: "How can the same shit happen to the same guy twice?", decors: ["noel", "thriller"] },
+  // Nouvel an (du 1er au 7 janvier seulement) : films dont une scène se passe le soir du réveillon
+  { film: "When Harry Met Sally...", texte: "When you realize you want to spend the rest of your life with somebody, you want the rest of your life to start as soon as possible.", decors: ["nouvelan"] },
+  { film: "The Apartment", texte: "Shut up and deal.", decors: ["nouvelan"] },
+  { film: "Bridget Jones's Diary", texte: "I like you very much. Just as you are.", decors: ["nouvelan"] },
+  { film: "About Time", texte: "We're all traveling through time together, every day of our lives.", decors: ["nouvelan"] },
+  { film: "The Hudsucker Proxy", texte: "You know, for kids!", decors: ["nouvelan"] },
+  { film: "Trading Places", texte: "Looking good, Billy Ray! Feeling good, Louis!", decors: ["nouvelan"] },
+  { film: "Phantom Thread", texte: "Kiss me, my girl, before I'm sick.", decors: ["nouvelan"] },
+  { film: "Strange Days", texte: "The issue's not whether you're paranoid, the issue is whether you're paranoid enough.", decors: ["nouvelan"] },
   // Classiques : dans tous les décors
   { film: "Casablanca", texte: "Louis, I think this is the beginning of a beautiful friendship." },
   { film: "Forrest Gump", texte: "My mom always said life was like a box of chocolates. You never know what you're gonna get." },
@@ -211,7 +220,7 @@ export const CITATIONS = [
   { film: "On the Waterfront", texte: "I coulda been a contender." },
   { film: "Rocky Balboa", texte: "It ain't about how hard you hit. It's about how hard you can get hit and keep moving forward." },
   { film: "The Graduate", texte: "Mrs. Robinson, you're trying to seduce me. Aren't you?" },
-  { film: "When Harry Met Sally...", texte: "I'll have what she's having." },
+  { film: "When Harry Met Sally...", texte: "I'll have what she's having.", decors: ["nouvelan"] },
   { film: "Dirty Dancing", texte: "Nobody puts Baby in a corner." },
   { film: "Ferris Bueller's Day Off", texte: "Life moves pretty fast. If you don't stop and look around once in a while, you could miss it." },
   { film: "Groundhog Day", texte: "What if there is no tomorrow? There wasn't one today." },
