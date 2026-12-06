@@ -33,6 +33,29 @@ export function rechercherCinemas(cinemas, texte) {
   });
 }
 
+// Cinémas nommés dans le champ de recherche de la page Séances (demande de Julien, 6 décembre 2026 : taper « Champo » mène à
+// la programmation du Champo). Chaque mot utile doit commencer un mot du nom (« max lind » → Max Linder Panorama) ; les petits
+// mots (« le », « les », « du »…) ne comptent pas, et il faut au moins 3 lettres en tout, pour qu'un titre en cours de frappe
+// n'attire pas la moitié des salles. Renvoie les identifiants trouvés.
+const MOTS_VIDES = new Set(["l", "le", "la", "les", "de", "du", "des", "d", "cinema", "cine"]);
+export function cinemasCherches(cinemas, texte) {
+  const mots = simplifier(texte).split(" ").filter(m => m && !MOTS_VIDES.has(m));
+  if (mots.join("").length < 3) return [];
+  return cinemas.filter(c => {
+    const nom = simplifier(c.nom).split(" ");
+    return mots.every(m => nom.some(n => n.startsWith(m)));
+  }).map(c => c.id);
+}
+
+// Nom court d'un cinéma, pour les pastilles de la vue par salle : sans ce qui suit un tiret, ni « Cinéma », ni l'article
+// (« Le Champo - Espace Jacques Tati » → « Champo », « Cinéma du Panthéon » → « Panthéon »).
+export function nomCourt(nom) {
+  let n = String(nom || "").split(/\s+[-–—]\s+/)[0].trim();
+  n = n.replace(/^(le |la |les )?cin[ée]ma (du |de la |des |de l'|d')?/i, "").replace(/^(le |la |les |l')/i, "").trim();
+  n = n || String(nom || "");
+  return n.charAt(0).toUpperCase() + n.slice(1);
+}
+
 // Commune d'un cinéma hors de Paris, lue dans son adresse (« 12 place Jean-Jaurès 93100 Montreuil » → « Montreuil ») ;
 // null pour une salle de Paris.
 export function communeDe(c) {
@@ -106,14 +129,15 @@ export function seancesAPlat(docs) {
 //   vo : seulement la version originale : écarte la VF des films aussi proposés en VO (voir versions.js) ;
 //     doublesConnus : films doublés relevés dans tout Paris (etat/versions), ajoutés à ceux vus dans ces séances ;
 //   texte : titre (ou titre original) qui contient ces mots ;
+//   cinemas : cinémas nommés par ce même texte (cinemasCherches) : toutes leurs séances passent aussi ;
 //   maintenant : minutes depuis minuit, pour le jour même : retire les séances commencées depuis plus de 10 min
 //   (on peut encore arriver pendant les pubs).
-export function filtrerSeances(seances, { vo = false, doublesConnus = null, texte = "", maintenant = null, retardTolere = REGLAGES_DEFAUT.retardTolere } = {}) {
+export function filtrerSeances(seances, { vo = false, doublesConnus = null, texte = "", cinemas = null, maintenant = null, retardTolere = REGLAGES_DEFAUT.retardTolere } = {}) {
   const q = simplifier(texte);
   const doubles = vo ? new Set([...filmsDoubles(seances), ...(doublesConnus || [])].map(String)) : null;
   return seances.filter(s => {
     if (vo && !passeFiltreVO(s, doubles)) return false;
-    if (q && !simplifier(`${s.titre} ${s.titreOriginal || ""}`).includes(q)) return false;
+    if (q && !cinemas?.has(s.cinema) && !simplifier(`${s.titre} ${s.titreOriginal || ""}`).includes(q)) return false;
     if (maintenant != null && minutesSeance(s) + retardTolere < maintenant) return false;
     return true;
   });
