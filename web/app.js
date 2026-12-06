@@ -14,7 +14,7 @@ import { CLES, fusionner, exportDonnees } from "./logique/synchro.js";
 import { lireEpingles, versEpingle, cleEpingle, estEpinglee, basculerEpingle, filmsProgrammesAilleurs, nbAVenir, seancesDuJour, semainesCalendrier, fichierIcs, MAX_PAR_JOUR } from "./logique/calendrier.js";
 import {
   rechercherCinemas, parArrondissement, joursProposes, libelleJour, finProgrammeComplet, HORIZON_JOURS, seancesAPlat, filtrerSeances, parFilm, parCinema,
-  lireSalles, lieuCinema, raisonHorsCreneau,
+  lireSalles, lieuCinema, raisonHorsCreneau, cinemasCherches, nomCourt,
 } from "./logique/programme.js";
 import { parRubrique, rubriqueFilm } from "./logique/rubriques.js";
 import { installerChoixDecor, appliquerDecor } from "./decor.js";
@@ -98,6 +98,19 @@ const majCompteur = () => {
 const nomCinema = (id) => etat.parId.get(id)?.nom || id;
 // les salles choisies, dans l'ordre alphabétique (ordre d'affichage des séances)
 const sallesTriees = () => [...etat.salles].sort((a, b) => nomCinema(a).localeCompare(nomCinema(b), "fr"));
+// Cinémas nommés dans le champ de recherche de la page Séances (« Champo », « max linder ») : leurs séances s'affichent, même
+// hors de tes salles (logique/programme.js, cinemasCherches). Mémorisé par texte : appelé pour chaque jour de la barre.
+let cacheCherches = { texte: null, n: 0, ids: new Set() };
+function cinemasDuTexte() {
+  if (cacheCherches.texte !== etat.texteFilm || cacheCherches.n !== etat.cinemas.length) {
+    const choisies = new Set(etat.salles);
+    const ids = cinemasCherches(etat.cinemas.filter(c => c.actif || choisies.has(c.id)), etat.texteFilm);
+    cacheCherches = { texte: etat.texteFilm, n: etat.cinemas.length, ids: new Set(ids) };
+  }
+  return cacheCherches.ids;
+}
+// cinémas nommés qui ne sont pas dans tes salles : leurs séances sont à lire en plus
+const cinemasEnPlus = () => [...cinemasDuTexte()].filter(id => !etat.salles.includes(id));
 
 // ============================== navigation ==============================
 // Décor du site choisi par l'utilisateur (decor.js), le même sur toutes les pages ; il suit le compte comme les autres réglages.
@@ -318,9 +331,9 @@ function lireIndexFilms() {
 // Séances d'un jour qui passent les mêmes filtres que la liste (afficherSeances) : séances « gardées ».
 function seancesGardees(seances, jour) {
   const masques = idsMasques(jour);
-  const choisies = etat.tous ? null : new Set(etat.salles);
+  const choisies = etat.tous ? null : new Set([...etat.salles, ...cinemasDuTexte()]);
   const l = seances.filter(s => (!choisies || choisies.has(s.cinema)) && !masques.has(String(s.film)));
-  const filtrees = filtrerSeances(l, { vo: etat.vo, doublesConnus: doublesParis, texte: etat.texteFilm, maintenant: jour === aujourdhui() ? maintenantMinutes() : null });
+  const filtrees = filtrerSeances(l, { vo: etat.vo, doublesConnus: doublesParis, texte: etat.texteFilm, cinemas: cinemasDuTexte(), maintenant: jour === aujourdhui() ? maintenantMinutes() : null });
   if (etat.horsCreneaux) return filtrees;
   const creneaux = { dispos: etat.dispos, empechements: etat.empechements };
   return filtrees.filter(s => !raisonHorsCreneau(s, creneaux));
@@ -375,7 +388,15 @@ $("jours").addEventListener("click", (ev) => {
   etat.plusIdees = false;
   afficherSeances();
 });
-$("cherche-film").addEventListener("input", (ev) => { etat.texteFilm = ev.target.value; afficherSeances({ sansCharger: true }); });
+// Un nom de cinéma hors de tes salles : ses séances sont lues (une fois par jour, gardées dans la copie locale), après une courte
+// pause dans la frappe pour ne pas lire une salle par lettre tapée.
+let minuteurCherche = null;
+$("cherche-film").addEventListener("input", (ev) => {
+  etat.texteFilm = ev.target.value;
+  clearTimeout(minuteurCherche);
+  if (etat.tous || cinemasEnPlus().join(",") === enPlusCharges) { afficherSeances({ sansCharger: true }); return; }
+  minuteurCherche = setTimeout(() => afficherSeances(), 350);
+});
 $("hors-creneaux").addEventListener("change", (ev) => { etat.horsCreneaux = ev.target.checked; afficherSeances({ sansCharger: true }); });
 $("revoir").addEventListener("change", (ev) => { etat.revoir = ev.target.checked; afficherSeances({ sansCharger: true }); });
 $("tous").addEventListener("change", (ev) => { etat.tous = ev.target.checked; memoire.ecrire("tous", etat.tous ? "1" : "0"); afficherSeances(); });
@@ -459,6 +480,7 @@ let sallesVues = [];         // salles affichées : les salles choisies, ou cell
 let doublesParis = new Set(); // films proposés aussi en VO dans Paris (filtre VO : seule leur VF est écartée)
 let seancesEnch = [];        // celles qu'on peut encore voir (VO, déjà commencées, films vus écartés) : base des enchaînements
 let demande = 0;
+let enPlusCharges = "";      // cinémas nommés dans la recherche, hors de tes salles, dont les séances sont lues (« C0073,C0020 »)
 
 async function afficherSeances({ sansCharger = false } = {}) {
   lireIndexFilms();
@@ -468,7 +490,9 @@ async function afficherSeances({ sansCharger = false } = {}) {
   $("vo").checked = etat.vo;
   $("tous").checked = etat.tous;
   document.querySelectorAll("[data-vue]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.vue === etat.vue)));
-  let salles = etat.tous ? sallesVues : sallesTriees();
+  const enPlus = etat.tous ? [] : cinemasEnPlus();
+  if (enPlus.join(",") !== enPlusCharges) sansCharger = false;     // un cinéma nommé de plus (ou de moins) : ses séances sont à lire
+  let salles = etat.tous ? sallesVues : [...sallesTriees(), ...enPlus].sort((a, b) => nomCinema(a).localeCompare(nomCinema(b), "fr"));
   if (!etat.tous && !salles.length) {
     $("resume").textContent = ""; $("soiree").innerHTML = ""; $("filtre-creneaux").hidden = true;
     $("aide-liste").hidden = $("vus").hidden = $("barre-journee").hidden = true;
@@ -480,8 +504,14 @@ async function afficherSeances({ sansCharger = false } = {}) {
     $("resume").textContent = "";
     $("programme").innerHTML = `<p class="vide">Chargement des séances…</p>`;
     try {
-      const [docs, , doubles] = await Promise.all([etat.tous ? chargerTous(etat.jour) : chargerSeances(salles, etat.jour), tableTrajets(), chargerDoubles()]);
+      // plus de 3 salles nommées en plus de tes salles (« UGC ») : le document du jour de « Tous les cinémas » (1 lecture)
+      // coûte moins qu'une lecture par salle
+      const lire = etat.tous ? chargerTous(etat.jour) : enPlus.length > 3
+        ? chargerTous(etat.jour).then(l => { const voulues = new Set(salles); return l ? l.filter(d => voulues.has(d.cinema)) : chargerSeances(salles, etat.jour); })
+        : chargerSeances(salles, etat.jour);
+      const [docs, , doubles] = await Promise.all([lire, tableTrajets(), chargerDoubles()]);
       if (n !== demande) return;          // un autre jour a été choisi entre-temps
+      enPlusCharges = enPlus.join(",");
       if (!docs) {                        // « Tous les cinémas » : document du jour pas encore écrit par le relevé
         toutes = []; sallesVues = [];
         $("resume").textContent = ""; $("soiree").innerHTML = "";
@@ -509,11 +539,11 @@ async function afficherSeances({ sansCharger = false } = {}) {
   const texteMasques = dessinerVus();
 
   // --- la liste : disponibilités (séances hors créneaux retirées, ou barrées à la demande), recherche ---
-  const filtrees = filtrerSeances(nonVues, { vo: etat.vo, doublesConnus: doublesParis, texte: etat.texteFilm, maintenant });
+  const filtrees = filtrerSeances(nonVues, { vo: etat.vo, doublesConnus: doublesParis, texte: etat.texteFilm, cinemas: cinemasDuTexte(), maintenant });
   // séances en VF écartées par « VO seulement » : comptées dans le résumé, pour qu'on sache qu'elles existent
-  const nbVF = etat.vo ? filtrerSeances(nonVues, { doublesConnus: doublesParis, texte: etat.texteFilm, maintenant }).length - filtrees.length : 0;
+  const nbVF = etat.vo ? filtrerSeances(nonVues, { doublesConnus: doublesParis, texte: etat.texteFilm, cinemas: cinemasDuTexte(), maintenant }).length - filtrees.length : 0;
   const texteVF = nbVF ? ` ${nbVF} séance${nbVF > 1 ? "s" : ""} en VF ${nbVF > 1 ? "masquées" : "masquée"} par « VO seulement ».` : "";
-  const passees = maintenant != null ? filtrerSeances(nonVues, { vo: etat.vo, doublesConnus: doublesParis, texte: etat.texteFilm }).length - filtrees.length : 0;
+  const passees = maintenant != null ? filtrerSeances(nonVues, { vo: etat.vo, doublesConnus: doublesParis, texte: etat.texteFilm, cinemas: cinemasDuTexte() }).length - filtrees.length : 0;
   const creneaux = { dispos: etat.dispos, empechements: etat.empechements };
   const notees = filtrees.map(s => ({ ...s, raison: raisonHorsCreneau(s, creneaux) }));
   const nbHors = notees.filter(s => s.raison).length;
@@ -529,8 +559,13 @@ async function afficherSeances({ sansCharger = false } = {}) {
   const cherche = !!etat.texteFilm.trim();
   const nbAvec = new Set(gardees.map(s => s.cinema)).size;
   const sansTrajets = !etat.trajets && salles.length > 1;
+  // un ou deux cinémas nommés dans la recherche, seuls à rester : on dit lesquels (« au cinéma Le Champo, hors de tes salles »)
+  const avec = [...new Set(gardees.map(s => s.cinema))];
+  const nommes = cherche && avec.length <= 2 && avec.every(id => cinemasDuTexte().has(id)) ? avec : null;
+  const horsSalles = nommes && !etat.tous && nommes.some(id => !etat.salles.includes(id));
+  const ouNommes = nommes && `${nommes.length > 1 ? "aux cinémas" : "au cinéma"} ${nommes.map(nomCinema).join(" et ")}${horsSalles ? `, hors de tes salles` : ""}`;
   $("resume").textContent = gardees.length
-    ? `${libelleJour(etat.jour, auj).long} : ${nbFilms} film${nbFilms > 1 ? "s" : ""}, ${gardees.length} séance${gardees.length > 1 ? "s" : ""} ${etat.tous ? `dans ${cherche ? nbAvec : salles.length} cinéma${(cherche ? nbAvec : salles.length) > 1 ? "s" : ""} de Paris et d'à côté` : cherche && nbAvec < salles.length ? `dans ${nbAvec} de tes ${salles.length} salles` : `dans tes ${salles.length > 1 ? `${salles.length} salles` : "salle"}`}${passees ? ` (${passees} déjà commencée${passees > 1 ? "s" : ""}, masquée${passees > 1 ? "s" : ""})` : ""}.${sansTrajets ? " Temps de trajet indisponibles : seuls les enchaînements dans une même salle sont proposés." : ""}${texteMasques}${texteVF}`
+    ? `${libelleJour(etat.jour, auj).long} : ${nbFilms} film${nbFilms > 1 ? "s" : ""}, ${gardees.length} séance${gardees.length > 1 ? "s" : ""} ${ouNommes ? ouNommes : cherche && !etat.tous && cinemasEnPlus().length ? `dans ${nbAvec} cinéma${nbAvec > 1 ? "s" : ""}` : etat.tous ? `dans ${cherche ? nbAvec : salles.length} cinéma${(cherche ? nbAvec : salles.length) > 1 ? "s" : ""} de Paris et d'à côté` : cherche && nbAvec < salles.length ? `dans ${nbAvec} de tes ${salles.length} salles` : `dans tes ${salles.length > 1 ? `${salles.length} salles` : "salle"}`}${passees ? ` (${passees} déjà commencée${passees > 1 ? "s" : ""}, masquée${passees > 1 ? "s" : ""})` : ""}.${sansTrajets ? " Temps de trajet indisponibles : seuls les enchaînements dans une même salle sont proposés." : ""}${texteMasques}${texteVF}`
     : "";
 
   const chaine = chaineDuJour();
@@ -538,7 +573,8 @@ async function afficherSeances({ sansCharger = false } = {}) {
   majBarreJournee(chaine);
   $("aide-liste").hidden = !gardees.length || chaine.length > 0;
   if (!gardees.length) {
-    const pourquoi = etat.texteFilm ? `Aucun film ne correspond à « ${echapper(etat.texteFilm)} » ce jour-là.`
+    const pourquoi = etat.texteFilm && cinemasDuTexte().size ? `Pas de séance ce jour-là ${[...cinemasDuTexte()].length > 1 ? "dans les cinémas" : "au cinéma"} ${echapper([...cinemasDuTexte()].slice(0, 3).map(nomCinema).join(", "))}${cinemasDuTexte().size > 3 ? "…" : ""} avec ces réglages.`
+      : etat.texteFilm ? `Aucun film ni cinéma ne correspond à « ${echapper(etat.texteFilm)} » ce jour-là.`
       : nbHors ? "Aucune séance ne tient dans tes créneaux ce jour-là. Coche « Quand je ne suis pas libre » pour les voir quand même."
       : etat.vo && toutes.length ? `Aucune séance en VO ce jour-là ${ou}.${nbVF ? ` Décoche « VO seulement » pour voir ${nbVF > 1 ? `les ${nbVF} séances` : "la séance"} en VF.` : ""}`
       : passees ? "Les séances d'aujourd'hui sont terminées. Regarde demain !"
@@ -584,11 +620,17 @@ function vueParFilm(seances, salles, chaine) {
 // étiquette de la rubrique d'un film, dans la vue par salle (« En salles en ce moment » n'en a pas)
 const ETIQUETTES = { nouveautes: "Nouveauté", "avant-premieres": "Avant-première", reprises: "Reprise" };
 const etiquetteRubrique = (f) => { const e = ETIQUETTES[rubriqueFilm(f, etat.jour)]; return e ? `<span class="etiquette-rubrique">${e}</span> ` : ""; };
+// Vue par salle : une barre de pastilles (noms courts), collée en haut de l'écran au défilement, mène d'un cinéma à l'autre
+// (demande de Julien, 6 décembre 2026) ; elle défile de côté quand les salles ne tiennent pas sur une ligne et suit la salle
+// visible. Les autres cinémas se trouvent par la recherche.
 function vueParSalle(seances, salles, chaine) {
-  return parCinema(seances, salles, { sansVides: !!etat.texteFilm.trim() }).map(c => {
+  const liste = parCinema(seances, salles, { sansVides: !!etat.texteFilm.trim() });
+  const barre = liste.length > 1 ? `<nav class="pastilles-salles" id="pastilles-salles" aria-label="Aller à un cinéma">${liste.map((c, i) =>
+    `<button type="button" data-aller="salle-${i}"${i === 0 ? ` aria-current="true"` : ""} title="${echapper(nomCinema(c.cinema))}">${echapper(nomCourt(nomCinema(c.cinema)))}${c.films.length ? "" : ` <small>0</small>`}</button>`).join("")}</nav>` : "";
+  return barre + liste.map((c, i) => {
     const cine = etat.parId.get(c.cinema);
     return `
-    <section class="cinema">
+    <section class="cinema${barre ? " avec-pastilles" : ""}" id="salle-${i}">
       <h2>${echapper(nomCinema(c.cinema))} <small>${echapper(lieuCinema(cine))}</small></h2>
       ${c.films.length ? c.films.map(f => `
         <article class="film compact">
@@ -651,6 +693,23 @@ $("raccourcis").addEventListener("click", (ev) => {
   const aller = ev.target.closest("[data-aller]");
   if (aller) $(aller.dataset.aller)?.scrollIntoView({ behavior: "smooth", block: "start" });
 });
+// la pastille de la salle visible (dont le titre est collé sous la barre) est mise en avant, et ramenée dans la barre
+let suiviPastilles = 0;
+function suivrePastilles() {
+  const barre = $("pastilles-salles");
+  if (!barre || $("vue-seances").hidden) return;
+  const limite = barre.getBoundingClientRect().bottom + 60;
+  const sections = [...document.querySelectorAll("#programme section.cinema")];
+  let i = 0;
+  sections.forEach((sec, k) => { if (sec.getBoundingClientRect().top <= limite) i = k; });
+  // tout en bas de la page, la dernière salle
+  if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) i = sections.length - 1;
+  const boutons = barre.querySelectorAll("button");
+  boutons.forEach((b, k) => b.toggleAttribute("aria-current", k === i));
+  const b = boutons[i];
+  if (b && (b.offsetLeft < barre.scrollLeft || b.offsetLeft + b.offsetWidth > barre.scrollLeft + barre.clientWidth)) barre.scrollLeft = b.offsetLeft - 24;
+}
+window.addEventListener("scroll", () => { if (!suiviPastilles) suiviPastilles = requestAnimationFrame(() => { suiviPastilles = 0; suivrePastilles(); }); }, { passive: true });
 $("programme").addEventListener("click", (ev) => {
   const aller = ev.target.closest("[data-aller]");
   if (aller) { $(aller.dataset.aller)?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }

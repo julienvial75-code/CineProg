@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   simplifier, libelleArrondissement, rechercherCinemas, parArrondissement, joursProposes, finProgrammeComplet, seancesAPlat, filtrerSeances,
-  parFilm, parCinema, lireSalles, minutesSeance, lieuCinema, communeDe,
+  parFilm, parCinema, lireSalles, minutesSeance, lieuCinema, communeDe, cinemasCherches, nomCourt,
 } from "../web/logique/programme.js";
 import { filmsDoubles } from "../web/logique/versions.js";
 import { depuisFirestore, champs } from "../web/donnees.js";
@@ -138,4 +138,44 @@ test("filtre VO : un film seulement en VF est français, il reste ; la VF d'un f
   assert.equal(filtrerSeances(s, { vo: false }).length, s.length);
   // aussi à partir des documents de séances (relevé)
   assert.deepEqual([...filmsDoubles(DOCS)], ["1", "3"]);
+});
+
+test("recherche d'un cinéma par son nom dans le champ de la page Séances", () => {
+  const C = [
+    { id: "A", nom: "Le Champo - Espace Jacques Tati" }, { id: "B", nom: "Max Linder Panorama" },
+    { id: "C", nom: "Le Grand Rex" }, { id: "D", nom: "Les 7 Parnassiens" }, { id: "E", nom: "Cinéma du Panthéon" },
+  ];
+  assert.deepEqual(cinemasCherches(C, "champo"), ["A"]);
+  assert.deepEqual(cinemasCherches(C, "Le Champo"), ["A"]);
+  assert.deepEqual(cinemasCherches(C, "max lind"), ["B"]);
+  assert.deepEqual(cinemasCherches(C, "pan"), ["B", "E"]);          // début de mot : Panorama, Panthéon
+  assert.deepEqual(cinemasCherches(C, "pantheon"), ["E"]);
+  // trop court, ou seulement des petits mots : aucun cinéma
+  assert.deepEqual(cinemasCherches(C, "le"), []);
+  assert.deepEqual(cinemasCherches(C, "les"), []);
+  assert.deepEqual(cinemasCherches(C, "ma"), []);
+  // un titre de film ne doit pas attirer de salle
+  assert.deepEqual(cinemasCherches(C, "Vertigo"), []);
+  assert.deepEqual(cinemasCherches(C, "rex"), ["C"]);
+});
+
+test("filtre de recherche : titre du film ou cinéma nommé", () => {
+  const s = seancesAPlat(DOCS);
+  assert.deepEqual(filtrerSeances(s, { texte: "zodiac" }).map(x => x.film), ["3"]);
+  // « Zodiac » ou toutes les séances de C0073
+  const l = filtrerSeances(s, { texte: "zodiac", cinemas: new Set(["C0073"]) });
+  assert.deepEqual([...new Set(l.map(x => x.cinema))].sort(), ["C0073", "C0159"]);
+  assert.equal(l.length, 4);
+  // sans texte, la liste des cinémas n'écarte rien
+  assert.equal(filtrerSeances(s, { cinemas: new Set(["C0073"]) }).length, 5);
+});
+
+test("nom court d'un cinéma (pastilles de la vue par salle)", () => {
+  assert.equal(nomCourt("Le Champo - Espace Jacques Tati"), "Champo");
+  assert.equal(nomCourt("Cinéma du Panthéon"), "Panthéon");
+  assert.equal(nomCourt("MK2 Bastille (côté Beaumarchais)"), "MK2 Bastille (côté Beaumarchais)");
+  assert.equal(nomCourt("L'Arlequin"), "Arlequin");
+  assert.equal(nomCourt("Le Grand Rex"), "Grand Rex");
+  assert.equal(nomCourt("Les 7 Parnassiens"), "7 Parnassiens");
+  assert.equal(nomCourt("Pathé Quai d'Ivry - IMAX"), "Pathé Quai d'Ivry");
 });
