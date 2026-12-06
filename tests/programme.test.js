@@ -98,6 +98,14 @@ test("vue par salle : toutes les salles choisies, même sans séance", () => {
   assert.deepEqual(c[2].films, []);
 });
 
+test("vue par salle, recherche d'un film : seuls les cinémas qui le passent", () => {
+  const amelie = seancesAPlat(DOCS).filter(s => s.titre === "Amélie");
+  const c = parCinema(amelie, ["C0073", "C0159", "C0020"], { sansVides: true });
+  assert.ok(c.length && c.length < 3);
+  assert.ok(c.every(x => x.films.length === 1 && x.films[0].titre === "Amélie"));
+  assert.deepEqual(parCinema([], ["C0073"], { sansVides: true }), []);
+});
+
 test("salles gardées dans le navigateur : lecture prudente", () => {
   assert.deepEqual(lireSalles('["C0159","C0073","C0159"]'), ["C0159", "C0073"]);
   assert.deepEqual(lireSalles("pas du json"), []);

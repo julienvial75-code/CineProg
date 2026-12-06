@@ -137,8 +137,9 @@ export function parFilm(seances, ordreCinemas = []) {
   }));
 }
 
-// Vue « par salle » : [{ cinema, films: [{ ...film, seances }] }] dans l'ordre donné, films par titre ; les salles sans séance restent (films vide).
-export function parCinema(seances, ordreCinemas = []) {
+// Vue « par salle » : [{ cinema, films: [{ ...film, seances }] }] dans l'ordre donné, films par titre ; les salles sans séance restent (films vide),
+// sauf avec sansVides (recherche d'un film : seuls les cinémas qui le passent sont montrés).
+export function parCinema(seances, ordreCinemas = [], { sansVides = false } = {}) {
   const res = new Map(ordreCinemas.map(c => [c, new Map()]));
   for (const s of seances) {
     if (!res.has(s.cinema)) res.set(s.cinema, new Map());
@@ -146,7 +147,7 @@ export function parCinema(seances, ordreCinemas = []) {
     if (!films.has(s.film)) films.set(s.film, { ...infosFilm(s), seances: [] });
     films.get(s.film).seances.push(s);
   }
-  return [...res.entries()].map(([cinema, films]) => ({
+  return [...res.entries()].filter(([, films]) => !sansVides || films.size).map(([cinema, films]) => ({
     cinema, films: [...films.values()].sort((a, b) => a.titre.localeCompare(b.titre, "fr")).map(f => ({ ...f, seances: f.seances.sort(parHeure) })),
   }));
 }

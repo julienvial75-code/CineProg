@@ -525,9 +525,12 @@ async function afficherSeances({ sansCharger = false } = {}) {
     ? `${nbHors} séance${nbHors > 1 ? "s" : ""} hors de tes créneaux ${etat.horsCreneaux ? `${nbHors > 1 ? "sont barrées" : "est barrée"}` : `${nbHors > 1 ? "sont masquées" : "est masquée"}`}.`
     : "Toutes les séances de ce jour tiennent dans tes créneaux."} <a href="#dispos">Mes dispos</a>` : "";
   const nbFilms = new Set(gardees.map(s => s.film)).size;
+  // recherche d'un film : seuls les cinémas qui le passent ce jour-là (avec les autres filtres) sont comptés et montrés
+  const cherche = !!etat.texteFilm.trim();
+  const nbAvec = new Set(gardees.map(s => s.cinema)).size;
   const sansTrajets = !etat.trajets && salles.length > 1;
   $("resume").textContent = gardees.length
-    ? `${libelleJour(etat.jour, auj).long} : ${nbFilms} film${nbFilms > 1 ? "s" : ""}, ${gardees.length} séance${gardees.length > 1 ? "s" : ""} ${etat.tous ? `dans ${salles.length} cinéma${salles.length > 1 ? "s" : ""} de Paris et d'à côté` : `dans tes ${salles.length > 1 ? `${salles.length} salles` : "salle"}`}${passees ? ` (${passees} déjà commencée${passees > 1 ? "s" : ""}, masquée${passees > 1 ? "s" : ""})` : ""}.${sansTrajets ? " Temps de trajet indisponibles : seuls les enchaînements dans une même salle sont proposés." : ""}${texteMasques}${texteVF}`
+    ? `${libelleJour(etat.jour, auj).long} : ${nbFilms} film${nbFilms > 1 ? "s" : ""}, ${gardees.length} séance${gardees.length > 1 ? "s" : ""} ${etat.tous ? `dans ${cherche ? nbAvec : salles.length} cinéma${(cherche ? nbAvec : salles.length) > 1 ? "s" : ""} de Paris et d'à côté` : cherche && nbAvec < salles.length ? `dans ${nbAvec} de tes ${salles.length} salles` : `dans tes ${salles.length > 1 ? `${salles.length} salles` : "salle"}`}${passees ? ` (${passees} déjà commencée${passees > 1 ? "s" : ""}, masquée${passees > 1 ? "s" : ""})` : ""}.${sansTrajets ? " Temps de trajet indisponibles : seuls les enchaînements dans une même salle sont proposés." : ""}${texteMasques}${texteVF}`
     : "";
 
   const chaine = chaineDuJour();
@@ -582,7 +585,7 @@ function vueParFilm(seances, salles, chaine) {
 const ETIQUETTES = { nouveautes: "Nouveauté", "avant-premieres": "Avant-première", reprises: "Reprise" };
 const etiquetteRubrique = (f) => { const e = ETIQUETTES[rubriqueFilm(f, etat.jour)]; return e ? `<span class="etiquette-rubrique">${e}</span> ` : ""; };
 function vueParSalle(seances, salles, chaine) {
-  return parCinema(seances, salles).map(c => {
+  return parCinema(seances, salles, { sansVides: !!etat.texteFilm.trim() }).map(c => {
     const cine = etat.parId.get(c.cinema);
     return `
     <section class="cinema">
