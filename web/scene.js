@@ -4,7 +4,7 @@
 // Noël : un sucre d'orge noué d'un ruban et une boule de sapin qui se balancent, la neige qui tombe sur toute la page ;
 // Nouvel an (1er-7 janvier) : un cotillon d'où jaillissent des serpentins, une coupe de champagne qui pétille,
 // des feux d'artifice qui éclatent et des confettis qui tombent sur toute la page ;
-// Lumière 1895 (28 décembre, anniversaire du cinéma) : le Cinématographe Lumière sur son trépied, manivelle qui tourne et
+// Lumière 1895 (du 28 au 31 décembre, anniversaire du cinéma) : le Cinématographe Lumière sur son trépied, manivelle qui tourne et
 // faisceau qui tremble ; une bobine qui déroule sa pellicule, dont les images montrent l'arrivée d'un train ; sur toute la
 // page, le grain et les rayures d'un vieux film qui papillote.
 // Pur ornement : derrière le contenu, jamais cliquable, ignoré des lecteurs d'écran.

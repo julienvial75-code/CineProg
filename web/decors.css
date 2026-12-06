@@ -714,7 +714,7 @@ body[data-genre=nouvelan] {
 @media (max-width: 400px) { [data-genre=nouvelan] .onglets a { font-size:.76rem; } }
 
 /* ================= LUMIÈRE 1895 (anniversaire du cinéma) =================
-   Seulement le 28 décembre, pour tout le monde (logique/saison.js) : le jour de la première séance payante du Cinématographe
+   Du 28 au 31 décembre, pour tout le monde (logique/saison.js) : le jour de la première séance payante du Cinématographe
    Lumière, au Salon indien du Grand Café (Paris, 28 décembre 1895). Une salle obscure de 1895 : film sépia qui tremble et
    grésille, faisceau du projecteur, perforations de la pellicule sous l'en-tête, cartons de film muet (doubles filets dorés),
    rouge du velours. Titres en IM Fell English SC (polices/, licence OFL), lettres d'imprimerie d'autrefois ; textes en Bitter. Décor sombre. */

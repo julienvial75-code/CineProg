@@ -16,8 +16,7 @@ test("Noël pour tout le monde du 1er au 25 décembre", () => {
 });
 
 test("Nouvel an pour tout le monde du 1er au 7 janvier, puis chacun retrouve son choix", () => {
-  assert.equal(saisonDu(jour(2026, 12, 31, 23)), null);
-  assert.equal(decorAffiche("sf", opts(jour(2027, 1, 1, 0))), "nouvelan");
+    assert.equal(decorAffiche("sf", opts(jour(2027, 1, 1, 0))), "nouvelan");
   assert.equal(decorAffiche("sf", opts(jour(2027, 1, 7, 23))), "nouvelan");
   assert.equal(decorAffiche("sf", opts(jour(2027, 1, 8))), "sf");
   assert.equal(decorAffiche("noel", opts(jour(2026, 12, 27))), "noel", "Noël reste au choix après le 25");
@@ -29,12 +28,14 @@ test("le décor Nouvel an n'existe pas hors de sa semaine", () => {
   assert.equal(decorAffiche("inconnu", opts(jour(2027, 6, 1))), "thriller");
 });
 
-test("anniversaire du cinéma : décor Lumière pour tout le monde le 28 décembre seulement, avec son âge de l'année", () => {
+test("anniversaire du cinéma : décor Lumière pour tout le monde du 28 au 31 décembre, avec son âge de l'année", () => {
   assert.equal(saisonDu(jour(2026, 12, 27, 23)), null);
   assert.equal(decorAffiche("western", opts(jour(2026, 12, 28, 0))), "lumiere");
   assert.equal(decorAffiche("western", opts(jour(2026, 12, 28, 23))), "lumiere");
-  assert.equal(decorAffiche("western", opts(jour(2026, 12, 29))), "western");
-  assert.equal(decorAffiche("lumiere", opts(jour(2026, 12, 29))), "thriller", "le décor Lumière n'existe pas hors de son jour");
+  assert.equal(decorAffiche("western", opts(jour(2026, 12, 31, 23))), "lumiere");
+  assert.equal(decorAffiche("western", opts(jour(2027, 1, 1, 0))), "nouvelan");
+  assert.equal(decorAffiche("lumiere", opts(jour(2027, 1, 8))), "thriller", "le décor Lumière n'existe pas hors de ses jours");
+  assert.doesNotMatch(annonceDe(saisonDu(jour(2026, 12, 30)), jour(2026, 12, 30)), /aujourd'hui/);
   assert.equal(ageDuCinema(jour(2026, 12, 28)), 131);
   assert.equal(ageDuCinema(jour(2027, 12, 28)), 132);
   assert.match(annonceDe(saisonDu(jour(2026, 12, 28)), jour(2026, 12, 28)), /131 ans/);

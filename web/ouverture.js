@@ -4,7 +4,7 @@
 // Western : le revolver tire le long du trait ; Fantasy : l'épée viking, étincelles dorées ;
 // Noël : les ciseaux à papier cadeau (anneaux en sucre d'orge) découpent le pointillé, coup après coup, sous la neige ;
 // Nouvel an : une fusée monte le long du pointillé en le coupant, éclate en feu d'artifice au-dessus du logo, les confettis tombent ;
-// Lumière 1895 (28 décembre, anniversaire du cinéma) : un film sépia qui tremble ; le train arrive en gare du fond de l'image,
+// Lumière 1895 (du 28 au 31 décembre, anniversaire du cinéma) : un film sépia qui tremble ; le train arrive en gare du fond de l'image,
 // fonce sur nous le long des rails et passe en coupant le logo ; puis un carton de film muet : « Le cinéma a … ans ».
 //
 // À l'arrivée dans un onglet (sessionStorage « cineprog.ouverture ») et à chaque rechargement : le petit script en tête d'index.html décide et pose
