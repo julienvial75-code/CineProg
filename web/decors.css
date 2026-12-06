@@ -18,6 +18,7 @@
 @font-face { font-family: "EB Garamond"; font-style: italic; font-weight: 400; font-display: swap; src: url("polices/EBGaramond-400i.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "Limelight"; font-style: normal; font-weight: 400; font-display: swap; src: url("polices/Limelight-400.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "Mountains of Christmas"; font-style: normal; font-weight: 700; font-display: swap; src: url("polices/MountainsOfChristmas-700.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "IM Fell English SC"; font-style: normal; font-weight: 400; font-display: swap; src: url("polices/IMFellEnglishSC-400.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
 /* ================= THRILLER ================= */
 body[data-genre=thriller] {
@@ -712,6 +713,93 @@ body[data-genre=nouvelan] {
 }
 @media (max-width: 400px) { [data-genre=nouvelan] .onglets a { font-size:.76rem; } }
 
+/* ================= LUMIÈRE 1895 (anniversaire du cinéma) =================
+   Seulement le 28 décembre, pour tout le monde (logique/saison.js) : le jour de la première séance payante du Cinématographe
+   Lumière, au Salon indien du Grand Café (Paris, 28 décembre 1895). Une salle obscure de 1895 : film sépia qui tremble et
+   grésille, faisceau du projecteur, perforations de la pellicule sous l'en-tête, cartons de film muet (doubles filets dorés),
+   rouge du velours. Titres en IM Fell English SC (polices/, licence OFL), lettres d'imprimerie d'autrefois ; textes en Bitter. Décor sombre. */
+body[data-genre=lumiere] {
+  --fond:#15100a; --texte:#f1e4c8; --discret:#b3a184; --carte:rgba(34,26,17,.93); --bord:#4b3b27;
+  --accent:#c8452f; --accent-doux:rgba(200,69,47,.16); --sur-accent:#fff6e6; --nuit:#e6c98f; --or:#ddb15e;
+  color-scheme: dark;
+  background:
+    radial-gradient(ellipse 46% 80% at 50% -12%, rgba(255,228,170,.12), transparent 70%),
+    radial-gradient(ellipse 130% 95% at 50% 40%, transparent 55%, rgba(0,0,0,.6)),
+    #15100a;
+  background-attachment: fixed;
+}
+/* l'en-tête : une bande de pellicule, perforations claires sur fond noir, qui défile doucement */
+[data-genre=lumiere] .entete { border-bottom:1px solid #ddb15e55; background:rgba(21,15,9,.95); backdrop-filter: blur(6px); }
+[data-genre=lumiere] .entete::after { content:""; position:absolute; left:0; right:0; bottom:-9px; height:9px; pointer-events:none;
+  background:linear-gradient(90deg, #e9d9b4 0 7px, transparent 7px) 0 2px/18px 5px repeat-x, #0b0805; border-bottom:1px solid #ddb15e33; }
+@media (prefers-reduced-motion: no-preference) { [data-genre=lumiere] .entete::after { animation:lumiere-defile 1.1s linear infinite; } }
+@keyframes lumiere-defile { to { background-position:18px 2px, 0 0; } }
+/* les cartes : des cartons de film muet, double filet doré */
+[data-genre=lumiere] .carte, [data-genre=lumiere] .journee, [data-genre=lumiere] .jour-cal { outline:1px solid #ddb15e33; outline-offset:-5px; }
+[data-genre=lumiere] .marque span { font-family:"IM Fell English SC",Georgia,serif; font-weight:400; font-size:1.3rem; letter-spacing:.01em; }
+[data-genre=lumiere] .marque { --marque-accent:#c8452f; }
+[data-genre=lumiere] .onglets a { font-family:"Bitter",serif; font-weight:600; color:#dcccab; }
+[data-genre=lumiere] .onglets a[aria-current=page] { background:#c8452f; color:#fff6e6; border-radius:999px; box-shadow:0 0 0 2px #ddb15e66, 0 0 14px #c8452f66; }
+[data-genre=lumiere] h1 { font-family:"IM Fell English SC",Georgia,serif; font-weight:400; font-size:2.2rem; color:#fff6e6; text-shadow:0 0 18px #ddb15e44; letter-spacing:.01em; }
+[data-genre=lumiere] h2 { font-family:"IM Fell English SC",Georgia,serif; font-weight:400; font-size:1.55rem; letter-spacing:.01em; }
+[data-genre=lumiere] .carte h2::before, [data-genre=lumiere] .legal h2::before { content:"❧ "; color:#ddb15e; font-size:.8em; }
+[data-genre=lumiere] .titre-page h1 { font-size:2rem; }
+[data-genre=lumiere] .cinema h2 { color:#c8452f; background:#15100a; border-bottom:2px solid #ddb15e88; text-shadow:0 0 12px #c8452f44; }
+[data-genre=lumiere] .lieu, [data-genre=lumiere] .etapes .etape .cine, [data-genre=lumiere] .salle-ench { color:#e0694f; font-weight:600; }
+[data-genre=lumiere] .corps h3 { font-family:"Bitter",serif; font-weight:700; font-size:1.1rem; }
+[data-genre=lumiere] .horaire { font-family:"Bitter",serif; font-weight:600; border-radius:7px; background:#231a10; border-color:#4b3b27; }
+[data-genre=lumiere] .horaire:hover { border-color:#ddb15e; box-shadow:0 0 10px #ddb15e44; }
+[data-genre=lumiere] .horaire.epinglee { border-color:#c8452f; box-shadow:0 0 12px #c8452f66; }
+[data-genre=lumiere] .affiche { border-radius:4px; box-shadow:0 0 0 2px #15100a, 0 0 0 3px #ddb15e88; }
+[data-genre=lumiere] .jours button, [data-genre=lumiere] .raccourcis-rubriques button { border-radius:999px; font-family:"Bitter",serif; font-weight:600; background:#231a10; border-color:#4b3b27; }
+[data-genre=lumiere] .jours button[aria-selected=true] { background:#c8452f; border-color:#c8452f; color:#fff6e6; box-shadow:0 0 0 2px #15100a, 0 0 0 3px #ddb15e; }
+[data-genre=lumiere] .etiquette-rubrique { border-radius:999px; font-family:"Bitter",serif; font-weight:600; }
+[data-genre=lumiere] .carte, [data-genre=lumiere] .journee, [data-genre=lumiere] .jour-cal { border-radius:10px; border-color:#4b3b27; border-top:3px solid #c8452f; box-shadow:0 6px 22px rgba(0,0,0,.35), inset 0 1px #ffffff10; }
+[data-genre=lumiere] .jour-cal.auj { border-color:#ddb15e; border-top-color:#c8452f; box-shadow:0 0 18px #ddb15e44; }
+[data-genre=lumiere] .jour-cal h3 { font-family:"IM Fell English SC",Georgia,serif; font-weight:400; font-size:1.15rem; }
+[data-genre=lumiere] .seance-cal { background:#15100a; border-radius:6px; }
+[data-genre=lumiere] .seance-cal .heure { font-family:"Bitter",serif; color:#ddb15e; }
+[data-genre=lumiere] .seance-cal .lieu-cal { color:#e0694f; }
+[data-genre=lumiere] .groupe legend { font-family:"IM Fell English SC",Georgia,serif; font-weight:400; font-size:1.35rem; color:#ddb15e; width:100%; display:flex; align-items:center; gap:10px; }
+[data-genre=lumiere] .groupe legend::after { content:""; flex:1; border-top:2px dotted #ddb15e66; }
+[data-genre=lumiere] .salle { border-radius:10px; background:#231a10; border-color:#4b3b27; }
+[data-genre=lumiere] .salle b { font-family:"Bitter",serif; font-size:1.04rem; }
+[data-genre=lumiere] .salle:has(input:checked) { background:rgba(200,69,47,.15); border-color:#c8452f; box-shadow:0 0 0 1px #ddb15e55, 0 0 14px #c8452f33; }
+[data-genre=lumiere] input[type=search], [data-genre=lumiere] input[type=text], [data-genre=lumiere] input[type=time], [data-genre=lumiere] input[type=date], [data-genre=lumiere] select, [data-genre=lumiere] .trajets { border-radius:8px; background:#231a10; }
+[data-genre=lumiere] .barre-bas { background:rgba(21,15,9,.96); border-top:1px solid #ddb15e66; box-shadow:0 -6px 20px rgba(0,0,0,.45); }
+[data-genre=lumiere] .ligne-dispo { border-top:1px dotted #4b3b27; }
+[data-genre=lumiere] .ligne-dispo .jour { font-family:"Bitter",serif; font-weight:700; }
+[data-genre=lumiere] .empechement { border-radius:8px; background:#231a10; border-left:3px solid #c8452f; }
+[data-genre=lumiere] .segment { border-radius:999px; border-color:#4b3b27; }
+[data-genre=lumiere] .segment button { font-family:"Bitter",serif; font-weight:600; background:transparent; }
+[data-genre=lumiere] .segment button[aria-pressed=true] { background:#c8452f; color:#fff6e6; }
+[data-genre=lumiere] .bouton { border-radius:999px; font-family:"Bitter",serif; font-weight:700; background:#c8452f; border-color:#c8452f; color:#fff6e6; box-shadow:0 0 0 2px #ddb15e44; }
+[data-genre=lumiere] .secondaire { border-radius:999px; font-family:"Bitter",serif; font-weight:600; color:#ddb15e; border-color:#ddb15e88; }
+[data-genre=lumiere] .panneau { border-radius:12px; background:#15100a; border:1px solid #4b3b27; border-top:3px solid #c8452f; box-shadow:0 0 30px rgba(0,0,0,.5); }
+[data-genre=lumiere] .panneau-tete, [data-genre=lumiere] .panneau-pied { background:#1b140c; border-color:#4b3b27; }
+[data-genre=lumiere] .panneau-tete h2 { color:#fff6e6; }
+[data-genre=lumiere] .sur-titre { font-family:"Bitter",serif; color:#b3a184; letter-spacing:.06em; }
+[data-genre=lumiere] .bloc-journee { border-radius:10px; border-color:#ddb15e; background:#2b2014; box-shadow:0 0 22px #ddb15e22; }
+[data-genre=lumiere] .bloc-suite h3 { font-family:"IM Fell English SC",Georgia,serif; font-weight:400; font-size:1.3rem; color:#ddb15e; }
+[data-genre=lumiere] .candidat { border-radius:8px; background:#231a10; }
+[data-genre=lumiere] .candidat b { font-family:"Bitter",serif; color:#ddb15e; }
+[data-genre=lumiere] .barre-journee button { border-radius:999px; background:#c8452f; color:#fff6e6; border:2px solid #ddb15e; font-family:"Bitter",serif; font-weight:700; box-shadow:0 0 22px #c8452f66; }
+[data-genre=lumiere] .fermer { border-radius:999px; }
+[data-genre=lumiere] .legal h2 { color:#ddb15e; }
+[data-genre=lumiere] :is(.horaire .raison, .alerte.douce) { color:#e9a24a; }
+[data-genre=lumiere] .seance-cal.serre { border-left-color:#e9a24a; }
+[data-genre=lumiere] .etat-form.ok { color:#7fd69a; }
+[data-genre=lumiere] .bouton-decor { color:#f1e4c8; border-color:#ddb15e88; }
+[data-genre=lumiere] .bouton-compte { --marque-accent:#c8452f; }
+[data-genre=lumiere] .bouton-compte.connecte { color:#f1e4c8; border-color:#ddb15e66; }
+@media (max-width: 480px) {
+  [data-genre=lumiere] .onglets a { font-size:.8rem; }
+  [data-genre=lumiere] .marque span { font-size:1.1rem; }
+  [data-genre=lumiere] .titre-page h1 { font-size:1.65rem; }
+  [data-genre=lumiere] .onglets a[aria-current=page] { box-shadow:0 0 0 1px #ddb15e66; border-radius:10px; }
+}
+@media (max-width: 400px) { [data-genre=lumiere] .onglets a { font-size:.76rem; } }
+
 /* Noël, scène animée (scene.js) : le sucre d'orge se balance, la boule oscille et scintille, la neige tombe sur toute la page */
 [data-genre=noel] .scene[data-scene=noel] { display:block; }
 .sd-balance-noel { transform-box:view-box; transform-origin:52px 100px; animation:sd-balance-noel 7s ease-in-out infinite; }
@@ -837,3 +925,65 @@ body[data-genre=nouvelan] { --ov-fond:#0a0920; --ov-texte:#fff; --ov-accent:#ff4
 .menu-decor [data-decor=nouvelan] .vignette::after { background: repeating-linear-gradient(90deg, #ffcf4a 0 5px, #ff4fa3 5px 9px, #46d9ff 9px 12px); }
 .menu-decor [data-decor][hidden] { display: none; }
 .ov-flamme { transform-box:fill-box; transform-origin:50% 0; }
+
+/* Lumière 1895, citation, menu et carton d'anniversaire */
+[data-genre=lumiere] .citation { font-family: "Bitter", Georgia, serif; font-style: normal; }
+[data-genre=lumiere] .citation-film { font-family: "IM Fell English SC", Georgia, serif; font-size: 1rem; color: var(--or); }
+[data-genre=lumiere] .citation-film::before { content: "❧ "; }
+.menu-decor [data-decor=lumiere] .nom { font-family: "IM Fell English SC", Georgia, serif; font-size: 1.05rem; }
+.menu-decor [data-decor=lumiere] .vignette { background: radial-gradient(ellipse at 50% 40%, #e8d2a2, #8a6a3e 70%, #2a1d10); border-color: #ddb15e88; }
+.menu-decor [data-decor=lumiere] .vignette::after { background: linear-gradient(90deg, #e9d9b4 0 4px, #0b0805 4px 7px) 0 0/7px 100%; }
+.bandeau-saison { margin: 0; padding: 7px 14px 6px; text-align: center; font-size: .92rem; line-height: 1.35; }
+[data-genre=lumiere] .bandeau-saison { margin: 16px auto 0; max-width: 560px; width: calc(100% - 28px); box-sizing: border-box;
+  font-family: "IM Fell English SC", Georgia, serif; font-size: 1.05rem; color: #f1e4c8; background: #0d0905;
+  border: 3px double #ddb15e99; border-radius: 3px; box-shadow: 0 0 0 4px #0d0905, 0 0 30px rgba(255,228,170,.08); }
+[data-genre=lumiere] .bandeau-saison .chiffres, .menu-decor [data-decor=lumiere] .chiffres, .ov-age .chiffres { font-family: "Bitter", Georgia, serif; font-weight: 600; font-size: .92em; }
+[data-genre=lumiere] .bandeau-saison::before, [data-genre=lumiere] .bandeau-saison::after { content: " ❦ "; color: #ddb15e; }
+@media (max-width: 480px) { [data-genre=lumiere] .bandeau-saison { font-size: .9rem; margin-top: 14px; } }
+
+/* Lumière 1895, scène animée (scene.js) : la manivelle du Cinématographe tourne, son faisceau papillote ; la bobine tourne et
+   déroule la pellicule (l'arrivée du train, image après image) ; grain, rayures et papillotement d'un vieux film sur la page */
+[data-genre=lumiere] .scene[data-scene=lumiere] { display:block; }
+.sd-manivelle { transform-box:view-box; transform-origin:44px 132px; animation:sd-manivelle .5s linear infinite; }
+@keyframes sd-manivelle { to { transform:rotate(1turn); } }
+.sd-faisceau { animation:sd-faisceau .24s steps(2) infinite; }
+@keyframes sd-faisceau { 0% { opacity:.55; } 50% { opacity:.8; } 100% { opacity:.62; } }
+.sd-lentille { animation:sd-faisceau .24s steps(2) infinite; }
+.sd-bobine { transform-box:view-box; transform-origin:60px 56px; animation:sd-manivelle 4s linear infinite; }
+.sd-deroule { animation:sd-deroule 4s linear infinite; }
+@keyframes sd-deroule { from { transform:translateY(0); } to { transform:translateY(272px); } }
+.sd-vieux-film { position:absolute; inset:0; overflow:hidden; }
+.sd-grain { position:absolute; inset:-80px; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 .92  0 0 0 0 .78  0 0 0 1.4 -.45'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E"); opacity:.16; animation:sd-grain .5s steps(1) infinite; }
+@keyframes sd-grain { 0% { transform:translate(0, 0); } 20% { transform:translate(-37px, 22px); } 40% { transform:translate(29px, -41px); }
+  60% { transform:translate(-12px, 47px); } 80% { transform:translate(44px, 9px); } }
+.sd-rayure { position:absolute; top:0; bottom:0; left:var(--x); width:1.5px; background:linear-gradient(to bottom, transparent, #f6e7c455 20%, #f6e7c433 70%, transparent);
+  opacity:0; animation:sd-rayure 5.2s steps(1) var(--retard) infinite; }
+@keyframes sd-rayure { 0% { opacity:.6; transform:translateX(0); } 4% { transform:translateX(9px); } 8% { transform:translateX(-4px); opacity:.6; } 12% { opacity:0; }
+  40% { opacity:.5; transform:translateX(30vw); } 43% { opacity:0; } 100% { opacity:0; } }
+.sd-papillote { position:absolute; inset:0; background:#ffe6b0; opacity:0; animation:sd-papillote .32s steps(1) infinite; }
+@keyframes sd-papillote { 0% { opacity:.025; } 25% { opacity:0; } 50% { opacity:.04; } 75% { opacity:.012; } }
+.scene-decor [data-scene=lumiere] .gauche { top:120px; }
+.scene-decor [data-scene=lumiere] .droite { top:76px; }
+@media (max-width: 1099px) {
+  .scene-decor [data-scene=lumiere] .droite { top:auto; bottom:70px; right:-8px; height:34vh; opacity:.3; }
+  .sd-rayure:nth-child(3) { display:none; }
+}
+@media (prefers-reduced-motion: reduce) { .sd-vieux-film .sd-rayure, .sd-papillote { display:none; } }
+
+/* Lumière 1895, écran d'ouverture (ouverture.js) : un film de 1895, sépia, qui tremble et grésille ; le train arrive en gare
+   du fond de l'image, fonce sur nous et passe entre les deux moitiés du logo ; puis le carton « le cinéma a … ans » */
+body[data-genre=lumiere] { --ov-fond:#1c140b; --ov-texte:#f3e6c8; --ov-accent:#c8452f; --ov-halo:#ffe3a6; }
+[data-genre=lumiere] .ouverture-ecran { background:
+  radial-gradient(ellipse 70% 62% at 50% 46%, #6b5131 0%, #3a2a17 55%, #120c06 100%); }
+[data-genre=lumiere] .ouverture-ecran::before { content:""; position:absolute; inset:-80px; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 .92  0 0 0 0 .78  0 0 0 1.4 -.45'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E"); opacity:.22; pointer-events:none;
+  animation:sd-grain .4s steps(1) infinite; }
+[data-genre=lumiere] .ouverture-ecran::after { content:""; position:absolute; inset:0; pointer-events:none; background:#ffe6b0;
+  animation:ov-papillote .28s steps(1) infinite; }
+@keyframes ov-papillote { 0% { opacity:.06; } 33% { opacity:0; } 66% { opacity:.1; } }
+[data-genre=lumiere] .ov-nom { font-family:"IM Fell English SC",Georgia,serif; font-size:clamp(2.2rem, 9vmin, 3.8rem); letter-spacing:.03em; }
+[data-genre=lumiere] .ov-entaille { stroke:#fff3d6; }
+.ov-age { margin:0; font-family:"IM Fell English SC",Georgia,serif; font-size:clamp(1rem, 3.6vmin, 1.4rem); color:#ecd8aa; letter-spacing:.04em;
+  padding:6px 16px; border:3px double #ddb15e99; border-radius:2px; background:#0d0905cc; }
+.ov-age::before, .ov-age::after { content:" ❦ "; color:#ddb15e; }
+.ov-rails { stroke:#2a1e10; stroke-linecap:round; }
+@media (prefers-reduced-motion: reduce) { [data-genre=lumiere] .ouverture-ecran::before, [data-genre=lumiere] .ouverture-ecran::after { animation:none; } }

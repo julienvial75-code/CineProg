@@ -8,3 +8,6 @@ sous-ensemble « latin », graisse 700, repris du paquet npm @fontsource/mountai
 
 Limelight (décor Nouvel an), de Sorkin Type Co, sous licence SIL Open Font License 1.1 (https://openfontlicense.org) :
 sous-ensemble « latin », graisse 400, repris du paquet npm @fontsource/limelight 5.3.0.
+
+IM Fell English SC (décor des 131 ans du cinéma, le 28 décembre), d'Igino Marini, sous licence SIL Open Font License 1.1 (https://openfontlicense.org) :
+sous-ensemble « latin », graisse 400, repris du paquet npm @fontsource/im-fell-english-sc 5.3.1.

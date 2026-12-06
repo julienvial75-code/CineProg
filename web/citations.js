@@ -2,10 +2,10 @@
 // Une citation discrète sous le titre de la page, tirée au hasard à l'ouverture du site ; le titre du film reste caché
 // jusqu'à ce qu'on touche la citation (petite devinette). Toucher à nouveau le cache.
 // Le tirage suit le décor choisi : trois fois sur quatre une citation d'un film du décor (Thriller, Science-fiction,
-// Western, Fantasy, Noël, Nouvel an), sinon un classique. Changer de décor tire une nouvelle citation dans le nouveau décor.
+// Western, Fantasy, Noël, Nouvel an, Lumière 1895), sinon un classique. Changer de décor tire une nouvelle citation dans le nouveau décor.
 //
 // POUR AJOUTER UNE CITATION : copier une ligne ci-dessous et changer le film, le texte et les décors.
-// decors : un ou plusieurs de "thriller", "sf", "western", "fantasy", "noel", "nouvelan" ; sans decors, la citation va dans tous les décors.
+// decors : un ou plusieurs de "thriller", "sf", "western", "fantasy", "noel", "nouvelan", "lumiere" ; sans decors, la citation va dans tous les décors.
 // Garder les guillemets droits " " autour de chaque texte et la virgule en fin de ligne.
 export const CITATIONS = [
   // Thriller
@@ -190,6 +190,18 @@ export const CITATIONS = [
   { film: "Trading Places", texte: "Looking good, Billy Ray! Feeling good, Louis!", decors: ["nouvelan"] },
   { film: "Phantom Thread", texte: "Kiss me, my girl, before I'm sick.", decors: ["nouvelan"] },
   { film: "Strange Days", texte: "The issue's not whether you're paranoid, the issue is whether you're paranoid enough.", decors: ["nouvelan"] },
+  // Lumière 1895 (le 28 décembre seulement, anniversaire du cinéma) : des films qui parlent du cinéma, de ses débuts, de ses salles
+  { film: "Sunset Boulevard", texte: "We didn't need dialogue. We had faces!", decors: ["lumiere"] },
+  { film: "Hugo", texte: "Come and dream with me.", decors: ["lumiere"] },
+  { film: "Hugo", texte: "Happy endings only happen in the movies.", decors: ["lumiere"] },
+  { film: "The Jazz Singer", texte: "Wait a minute, wait a minute, you ain't heard nothin' yet!", decors: ["lumiere"] },
+  { film: "Singin' in the Rain", texte: "Dignity. Always dignity.", decors: ["lumiere"] },
+  { film: "Cinema Paradiso", texte: "Life isn't like in the movies. Life... is much harder.", decors: ["lumiere"] },
+  { film: "The Purple Rose of Cairo", texte: "I just met a wonderful new man. He's fictional, but you can't have everything.", decors: ["lumiere"] },
+  { film: "Sullivan's Travels", texte: "There's a lot to be said for making people laugh. Did you know that's all some people have?", decors: ["lumiere"] },
+  { film: "Ed Wood", texte: "Visions are worth fighting for. Why spend your life making someone else's dreams?", decors: ["lumiere"] },
+  { film: "The Artist", texte: "With pleasure!", decors: ["lumiere"] },
+  { film: "Day for Night", texte: "Films are more harmonious than life. There are no traffic jams in films, no dead time.", decors: ["lumiere"] },
   // Classiques : dans tous les décors
   { film: "Casablanca", texte: "Louis, I think this is the beginning of a beautiful friendship." },
   { film: "Forrest Gump", texte: "My mom always said life was like a box of chocolates. You never know what you're gonna get." },
@@ -203,7 +215,7 @@ export const CITATIONS = [
   { film: "Saving Private Ryan", texte: "FUBAR." },
   { film: "Gone with the Wind", texte: "Frankly, my dear, I don't give a damn." },
   { film: "Citizen Kane", texte: "Rosebud." },
-  { film: "Sunset Boulevard", texte: "All right, Mr. DeMille, I'm ready for my close-up." },
+  { film: "Sunset Boulevard", texte: "All right, Mr. DeMille, I'm ready for my close-up.", decors: ["lumiere"] },
   { film: "Some Like It Hot", texte: "Well, nobody's perfect." },
   { film: "The Shawshank Redemption", texte: "Get busy living, or get busy dying." },
   { film: "A Few Good Men", texte: "You can't handle the truth!" },
@@ -249,7 +261,7 @@ export const CITATIONS = [
   { film: "Lawrence of Arabia", texte: "The trick, William Potter, is not minding that it hurts." },
   { film: "The Truman Show", texte: "Good morning, and in case I don't see ya, good afternoon, good evening, and good night!" },
   { film: "A League of Their Own", texte: "There's no crying in baseball!" },
-  { film: "Sunset Boulevard", texte: "I am big. It's the pictures that got small." },
+  { film: "Sunset Boulevard", texte: "I am big. It's the pictures that got small.", decors: ["lumiere"] },
   { film: "All About Eve", texte: "Fasten your seatbelts. It's going to be a bumpy night." },
   { film: "The Shawshank Redemption", texte: "Hope is a good thing, maybe the best of things, and no good thing ever dies." },
 ];

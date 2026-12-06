@@ -3,7 +3,10 @@
 // Western : deux revolvers (l'un fume, l'autre tourne) ; Fantasy : deux épées vikings ornées ;
 // Noël : un sucre d'orge noué d'un ruban et une boule de sapin qui se balancent, la neige qui tombe sur toute la page ;
 // Nouvel an (1er-7 janvier) : un cotillon d'où jaillissent des serpentins, une coupe de champagne qui pétille,
-// des feux d'artifice qui éclatent et des confettis qui tombent sur toute la page.
+// des feux d'artifice qui éclatent et des confettis qui tombent sur toute la page ;
+// Lumière 1895 (28 décembre, anniversaire du cinéma) : le Cinématographe Lumière sur son trépied, manivelle qui tourne et
+// faisceau qui tremble ; une bobine qui déroule sa pellicule, dont les images montrent l'arrivée d'un train ; sur toute la
+// page, le grain et les rayures d'un vieux film qui papillote.
 // Pur ornement : derrière le contenu, jamais cliquable, ignoré des lecteurs d'écran.
 // Les quatre scènes sont dans la page ; decors.css n'affiche que celle du décor en cours (body[data-genre]).
 // Animations coupées pour les personnes qui ont demandé moins d'animations (prefers-reduced-motion).
@@ -234,6 +237,88 @@ const FEUX = `<div class="sd-feux">${[[10, 14, 0, 0], [88, 12, 1, -1.3], [50, 3,
   return `<i style="--x:${x.toFixed(1)}%;--c:${FETE[i % 5]};--duree:${duree}s;--retard:${retard.toFixed(1)}s;--vent:${((i % 5) - 2) * 16}px;--tours:${2 + i % 3}"></i>`;
 }).join("")}</div>`;
 
+
+// ---------- Lumière 1895 ----------
+// le Cinématographe : caisse d'acajou, objectif de laiton, manivelle sur le côté, magasin de pellicule dessus, trépied de bois ;
+// le faisceau sort de l'objectif vers la page et papillote comme une projection de 1895
+const CINEMATOGRAPHE = `
+<svg viewBox="0 0 120 460" aria-hidden="true">
+  <defs>
+    <linearGradient id="sd-acajou" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a5643a"/><stop offset=".5" stop-color="#7a4224"/><stop offset="1" stop-color="#55301a"/></linearGradient>
+    <linearGradient id="sd-laiton" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4dc9a"/><stop offset=".5" stop-color="#c79a45"/><stop offset="1" stop-color="#7d5a1f"/></linearGradient>
+    <linearGradient id="sd-faisceau" x1="0" x2="1"><stop offset="0" stop-color="#fff1cf" stop-opacity=".55"/><stop offset="1" stop-color="#fff1cf" stop-opacity="0"/></linearGradient>
+    <linearGradient id="sd-bois-pied" x1="0" x2="1"><stop offset="0" stop-color="#5b371d"/><stop offset=".5" stop-color="#8d5a32"/><stop offset="1" stop-color="#4a2c16"/></linearGradient>
+  </defs>
+  <path class="sd-faisceau" d="M110 132L520 40V250L110 146Z" fill="url(#sd-faisceau)"/>
+  <g stroke="url(#sd-bois-pied)" stroke-width="7" stroke-linecap="round">
+    <path d="M56 176L18 452"/><path d="M58 176L98 452"/><path d="M57 176L62 446" stroke-width="6" opacity=".75"/>
+  </g>
+  <path d="M30 330L86 330" stroke="#3b2412" stroke-width="2.5" opacity=".6"/>
+  <rect x="32" y="168" width="52" height="9" rx="2" fill="#3b2412"/>
+  <rect x="40" y="88" width="38" height="22" rx="2" fill="url(#sd-acajou)" stroke="#3b2412" stroke-width="1.2"/>
+  <rect x="44" y="92" width="30" height="3" fill="#c79a45" opacity=".7"/>
+  <rect x="20" y="108" width="76" height="60" rx="3" fill="url(#sd-acajou)" stroke="#3b2412" stroke-width="1.5"/>
+  <path d="M24 114H92M24 162H92" stroke="#c4875a" stroke-width=".8" opacity=".5"/>
+  <g fill="url(#sd-laiton)"><rect x="18" y="106" width="8" height="8" rx="1"/><rect x="90" y="106" width="8" height="8" rx="1"/><rect x="18" y="162" width="8" height="8" rx="1"/><rect x="90" y="162" width="8" height="8" rx="1"/></g>
+  <rect x="96" y="126" width="9" height="26" rx="1.5" fill="url(#sd-laiton)" stroke="#5f4416" stroke-width=".8"/>
+  <rect x="104" y="130" width="7" height="18" rx="1.5" fill="url(#sd-laiton)" stroke="#5f4416" stroke-width=".8"/>
+  <ellipse cx="111" cy="139" rx="2" ry="8" fill="#2a2216"/>
+  <ellipse class="sd-lentille" cx="111" cy="139" rx="1.2" ry="5" fill="#fff4d2"/>
+  <rect x="36" y="150" width="38" height="10" rx="1.5" fill="url(#sd-laiton)"/>
+  <text x="55" y="157.6" text-anchor="middle" font-family="Georgia,serif" font-size="6.4" font-weight="700" letter-spacing=".6" fill="#4a2f10">LUMIÈRE</text>
+  <circle cx="44" cy="132" r="6" fill="url(#sd-laiton)" stroke="#5f4416" stroke-width=".8"/>
+  <g class="sd-manivelle">
+    <path d="M44 132L44 114" stroke="#2c2418" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M44 114L36 114" stroke="#2c2418" stroke-width="3" stroke-linecap="round"/>
+    <rect x="29" y="111.5" width="8" height="5" rx="2.5" fill="#6b3d1f" stroke="#2c2418" stroke-width=".8"/>
+  </g>
+  <circle cx="44" cy="132" r="2" fill="#2c2418"/>
+</svg>`;
+
+// une image de la pellicule : l'arrivée d'un train en gare, la locomotive de face, de plus en plus près d'une image à l'autre
+const imageTrain = (k) => {
+  const s = .32 + k * .1, y = 8 + k * 1.3;
+  return `<g transform="translate(18 ${y}) scale(${s.toFixed(2)})">
+      <path d="M-15 14H15L22 26H-22Z" fill="#6e5636"/>
+      <rect x="-9" y="-12" width="18" height="24" rx="3" fill="#2f2417"/>
+      <circle r="8" cy="-2" fill="#3e3020"/><circle r="3" cy="-2" fill="#f6e3b0"/>
+      <rect x="-4" y="-22" width="8" height="10" fill="#2f2417"/><rect x="-6" y="-24" width="12" height="3" fill="#2f2417"/>
+      <path d="M-12 12L0 20L12 12Z" fill="#2f2417"/>
+      <path d="M0 -26C-6 -32 2 -36 -4 -42C4 -40 10 -34 4 -28Z" fill="#efe1c1" opacity=".75"/>
+    </g>`;
+};
+const IMAGES = 8, PAS = 34;
+const BOBINE = `
+<svg viewBox="0 0 120 460" aria-hidden="true">
+  <defs>
+    ${Array.from({ length: IMAGES }, (_, k) => `<symbol id="sd-image-${k}" viewBox="0 0 36 30"><rect width="36" height="30" fill="#cdb387"/>
+      <rect width="36" height="30" fill="url(#sd-vignette-image)"/><path d="M14 30L17.4 6M22 30L18.6 6" stroke="#5a4428" stroke-width=".9"/>
+      <path d="M0 12H36" stroke="#a88d61" stroke-width=".6"/>${imageTrain(k)}</symbol>`).join("")}
+    <radialGradient id="sd-vignette-image"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#3a2a14" stop-opacity=".6"/></radialGradient>
+    <clipPath id="sd-clip-bande"><rect x="32" y="96" width="56" height="364"/></clipPath>
+    <pattern id="sd-perfos" width="56" height="10" patternUnits="userSpaceOnUse" x="32" y="0"><rect width="56" height="10" fill="#120d08"/><rect x="2.5" y="3" width="4" height="5" rx="1" fill="#e9d9b4" opacity=".85"/><rect x="49.5" y="3" width="4" height="5" rx="1" fill="#e9d9b4" opacity=".85"/></pattern>
+  </defs>
+  <g clip-path="url(#sd-clip-bande)">
+    <g class="sd-deroule">
+      <rect x="32" y="${96 - IMAGES * PAS}" width="56" height="${364 + IMAGES * PAS * 2}" fill="url(#sd-perfos)"/>
+      ${Array.from({ length: Math.ceil(364 / PAS) + IMAGES + 1 }, (_, i) => `<use href="#sd-image-${i % IMAGES}" x="42" y="${96 - IMAGES * PAS + i * PAS + 2}" width="36" height="30"/>`).join("")}
+    </g>
+  </g>
+  <g class="sd-bobine">
+    <circle cx="60" cy="56" r="50" fill="#2c241b" stroke="#c79a45" stroke-width="3"/>
+    <circle cx="60" cy="56" r="40" fill="#1a140d"/>
+    <circle cx="60" cy="56" r="31" fill="none" stroke="#3a2f22" stroke-width="10" stroke-dasharray="2 3"/>
+    ${[0, 60, 120, 180, 240, 300].map(a => `<ellipse cx="60" cy="30" rx="7" ry="11" transform="rotate(${a} 60 56)" fill="#15100a" stroke="#c79a45" stroke-width="1.2"/>`).join("")}
+    <circle cx="60" cy="56" r="8" fill="url(#sd-laiton-bobine)" stroke="#5f4416"/>
+    <path d="M57 56H63M60 53V59" stroke="#5f4416" stroke-width="1.5"/>
+    <defs><linearGradient id="sd-laiton-bobine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4dc9a"/><stop offset="1" stop-color="#7d5a1f"/></linearGradient></defs>
+  </g>
+</svg>`;
+
+// le fond : grain, rayures et papillotement d'un vieux film, sur toute la page (derrière le contenu)
+const VIEUX_FILM = `<div class="sd-vieux-film"><i class="sd-grain"></i>${[[18, 0], [63, -1.7], [82, -3.1]].map(([x, retard]) =>
+  `<i class="sd-rayure" style="--x:${x}%;--retard:${retard}s"></i>`).join("")}<i class="sd-papillote"></i></div>`;
+
 const SCENES = {
   thriller: [THRILLER_COUTEAU, THRILLER_COULURES],
   sf: [lameEnergie("sd-cyan", "#3fe0ff"), lameEnergie("sd-rouge", "#ff5468")],
@@ -241,6 +326,7 @@ const SCENES = {
   fantasy: [EPEE_VIKING, EPEE_VIKING.replace(/sd-(acier|or|reflet-epee|clip-epee)/g, "sd-$1-2")],
   noel: [SUCRE_ORGE, BOULE_NOEL, NEIGE],
   nouvelan: [COTILLON, COUPE, FEUX],
+  lumiere: [CINEMATOGRAPHE, BOBINE, VIEUX_FILM],
 };
 
 export function installerScene() {
