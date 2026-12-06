@@ -4,7 +4,9 @@ Calés sur l'animation de web/ouverture.js (instants en secondes depuis le débu
   - Thriller, Science-fiction, Fantasy : la lame descend de 0,42 s à 1,77 s, la coupe est faite vers 1,02 s ;
   - Western : le revolver arrive vers 0,2-0,72 s, le coup part à 0,82 s ;
   - Noël : les ciseaux arrivent de 0,25 à 0,65 s, puis quatre coups (fermés à 0,76 / 0,98 / 1,20 / 1,42 s), coupe faite à 1,42 s ;
-  - Nouvel an : la fusée part à 0,38 s, coupe le logo vers 0,93 s et éclate à 1,12 s ; second bouquet à 1,24 s.
+  - Nouvel an : la fusée part à 0,38 s, coupe le logo vers 0,93 s et éclate à 1,12 s ; second bouquet à 1,24 s ;
+  - Lumière 1895 : le train part du fond de l'image à 0,3 s, entame le logo vers 1,1 s, le coupe à 1,28 s et nous passe dessus ;
+    le carton « le cinéma a … ans » vient vers 1,6 s.
 L'écran se ferme en fondu de 2,6 à 3 s : chaque son dure 3 s.
 
 D'où viennent les sons :
@@ -12,6 +14,8 @@ D'où viennent les sons :
     (licence : utilisation libre, y compris commerciale, modification permise ; voir web/sons/LISEZMOI.txt).
     Le script la télécharge depuis le registre npm (paquet « generaluser »).
   - Science-fiction, Western, Fantasy, Noël, Nouvel an : entièrement synthétisés ici (aucun enregistrement extérieur).
+  - Lumière 1895 : projecteur, train et sifflet synthétisés ; le piano (« Joyeux anniversaire », air du domaine public)
+    joue les échantillons de piano de la même banque GeneralUser GS.
 
 Usage : python3 outils/sons/fabriquer_sons.py   (numpy, scipy et ffmpeg nécessaires)
 """
@@ -293,6 +297,66 @@ def nouvelan():
         place(out, verre, eclat + .25 + j * .11, 1.0, -.5 + j * .33)
     return fondu_final(reverb(out, 2.4, .3, 7000))
 
+# ---------------- Lumière 1895 : le projecteur cliquette, le train arrive en gare, siffle et passe ; un piano de cinéma muet joue « Joyeux anniversaire » ----------------
+def piano_note(prendre, note, duree, force):
+    """une note du piano « bastringue » des cinémas muets : deux cordes à peine désaccordées"""
+    echantillons = [(48, "Grand Piano-C3"), (53, "Grand Piano-F3"), (60, "Grand Piano-C4"), (66, "Grand Piano-F#4"), (72, "Grand Piano-C5"), (81, "Grand Piano-A5")]
+    nom = min(echantillons, key=lambda e: abs(e[0] - note))[1]
+    e = prendre(nom)
+    a = jouer(e, note - .07, duree) + jouer(e, note + .09, duree) * .8
+    return a * enveloppe(len(a), .002, .12, tenue=max(.01, duree - .12)) * force
+
+def lumiere(prendre):
+    out = silence()
+    # le projecteur à manivelle : un cliquetis mécanique à 16 images par seconde, du début à la fin, et un léger ronflement
+    for k in range(int(DUREE * 16)):
+        m = int(.012 * SR); tt = t_(m)
+        clic = filtre(rng.standard_normal(m), "bandpass", [1500, 6000]) * np.exp(-tt / .0025)
+        place(out, clic, k / 16 + rng.uniform(-.003, .003), .3 if k % 2 else .45, .35)
+    n = len(out); tt = t_(n)
+    ronron = filtre(rng.standard_normal(n), "bandpass", [90, 400]) * (.04 + .015 * np.sin(2 * np.pi * 8 * tt))
+    place(out, ronron, 0, 1.0, .3)
+    # le train approche (0,3 → 1,28 s) : des coups de vapeur de plus en plus rapprochés et forts, puis il passe
+    depart, coupe = .3, 1.28
+    q, ecart = depart, .2
+    while q < coupe + .35:
+        proche = np.clip((q - depart) / (coupe - depart), 0, 1.2)
+        m = int(.16 * SR); tt = t_(m)
+        chuff = filtre(rng.standard_normal(m), "bandpass", [150, 2200]) * np.exp(-tt / .045) * np.minimum(tt / .006, 1)
+        place(out, chuff, q, .12 + .55 * proche ** 2, (proche - .5) * .3)
+        q += ecart; ecart = max(.065, ecart * .86)
+    # le grondement des roues sur les rails, qui enfle jusqu'au passage
+    m = int(1.6 * SR); tt = t_(m)
+    env = np.interp(tt, [0, coupe - depart - .05, coupe - depart + .1, 1.6], [0, 1, .7, 0]) ** 1.5
+    roues = filtre(rng.standard_normal(m), "lowpass", 260) * env * (1 + .5 * np.sign(np.sin(2 * np.pi * 9 * tt)))
+    place(out, roues, depart, .55, 0)
+    # le sifflet à vapeur, deux tons, de plus en plus près (et un peu plus aigu en approchant)
+    debut, fin = .78, 1.36
+    m = int((fin - debut) * SR); tt = t_(m)
+    monte = 1 + .03 * tt / tt[-1]
+    sifflet = sum(np.sin(2 * np.pi * np.cumsum(f * monte * h) / SR) / h ** 1.5 for f in (622, 740) for h in (1, 2, 3))
+    sifflet += filtre(rng.standard_normal(m), "bandpass", [500, 2500]) * .4
+    sifflet *= np.minimum(tt / .05, 1) * np.minimum((tt[-1] - tt) / .08, 1) * (.35 + .65 * tt / tt[-1])
+    place(out, sifflet, debut, .16, 0)
+    # au passage : un souffle qui balaie de gauche à droite
+    m = int(.7 * SR); tt = t_(m)
+    souffle = filtre(rng.standard_normal(m), "bandpass", [300, 5000]) * np.exp(-((tt - .12) / .12) ** 2)
+    place(out, np.stack([souffle * np.linspace(1, .3, m), souffle * np.linspace(.3, 1, m)], axis=1), coupe - .1, .5)
+    # le piano du cinéma muet : « Joyeux anniversaire », premier vers (air du domaine public), sol sol la sol do si
+    noire = .2
+    melodie = [(67, .75), (67, .25), (69, 1), (67, 1), (72, 1), (71, 2.2)]
+    q = 1.52
+    for note, d in melodie:
+        place(out, piano_note(prendre, note, d * noire + .15, .5), q, 1.0, .1)
+        q += d * noire
+    # la main gauche : do (basse, accord) puis sol septième sous le si
+    for quand, notes in [(1.52, [48]), (1.72, [55, 60, 64]), (1.92, [48]), (2.12, [55, 60, 64]), (2.32, [43]), (2.52, [55, 59, 65])]:
+        for nn in notes:
+            place(out, piano_note(prendre, nn, .35 if len(notes) > 1 else .4, .22 if len(notes) > 1 else .35), quand, 1.0, -.15)
+    out = filtre(out, "highpass", 70)
+    out = filtre(out, "lowpass", 7000)      # un peu « vieux disque »
+    return fondu_final(reverb(out, 1.4, .25, 6000))
+
 def ecrire(nom, x):
     x = x / max(1e-9, np.abs(x).max()) * 0.89          # crête à -1 dB
     os.makedirs(SORTIE, exist_ok=True)
@@ -305,7 +369,7 @@ def ecrire(nom, x):
     print(dest, os.path.getsize(dest), "octets")
 
 if __name__ == "__main__":
-    voulus = sys.argv[1:] or ["thriller", "sf", "western", "fantasy", "noel", "nouvelan"]
+    voulus = sys.argv[1:] or ["thriller", "sf", "western", "fantasy", "noel", "nouvelan", "lumiere"]
     for nom in voulus:
-        x = thriller(banque()) if nom == "thriller" else globals()[nom]()
+        x = globals()[nom](banque()) if nom in ("thriller", "lumiere") else globals()[nom]()
         ecrire(nom, x)

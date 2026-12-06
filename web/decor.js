@@ -1,12 +1,12 @@
 // Décor du site choisi par l'utilisateur : Thriller (par défaut), Science-fiction, Western, Fantasy ou Noël.
-// Décors de saison (logique/saison.js) : Noël imposé à tous du 1er au 25 décembre, Nouvel an du 1er au 7 janvier ;
+// Décors de saison (logique/saison.js) : Noël imposé à tous du 1er au 25 décembre, Lumière 1895 le 28 décembre, Nouvel an du 1er au 7 janvier ;
 // pendant ce temps les autres décors sont grisés dans le menu, et le choix enregistré reste intact pour après.
 // Tout le site prend le décor choisi (attribut data-genre du body, styles dans decors.css).
 // Le choix reste dans le navigateur (clé « cineprog.decor ») et suit le compte Google quand on est connecté (logique/synchro.js).
 // Les petites animations propres à chaque décor viennent de scene.js.
 // Le décor est posé dès le premier affichage par un petit script dans chaque page ; ce module ajoute le sélecteur de l'en-tête.
 import { installerScene } from "./scene.js";
-import { saisonDu, decorAffiche, DECORS_DE_SAISON } from "./logique/saison.js";
+import { saisonDu, decorAffiche, annonceDe, ageDuCinema, DECORS_DE_SAISON } from "./logique/saison.js";
 
 export const DECORS = [
   { id: "thriller", nom: "Thriller" },
@@ -15,6 +15,7 @@ export const DECORS = [
   { id: "fantasy", nom: "Fantasy" },
   { id: "noel", nom: "Noël" },
   { id: "nouvelan", nom: "Nouvel an" },   // seulement du 1er au 7 janvier
+  { id: "lumiere", nom: "Lumière 1895" },  // seulement le 28 décembre (anniversaire du cinéma) ; le menu affiche son âge
 ];
 export const DECOR_DEFAUT = "thriller";
 export const decorValide = (v, date = new Date()) => decorAffiche(v, { valides: DECORS.map(d => d.id), defaut: DECOR_DEFAUT, date });
@@ -29,11 +30,26 @@ export function appliquerDecor(v) {
     b.hidden = DECORS_DE_SAISON.includes(b.dataset.decor) && saison?.decor !== b.dataset.decor;
     const grise = !!saison && b.dataset.decor !== saison.decor;
     b.setAttribute("aria-disabled", String(grise));
-    b.title = grise ? "De retour après les fêtes" : "";
+    b.title = grise ? (saison.decor === "lumiere" ? "De retour demain" : "De retour après les fêtes") : "";
   });
   const note = document.querySelector(".menu-decor .saison-decor");
-  if (note) { note.textContent = saison?.annonce || ""; note.hidden = !saison; }
+  if (note) { note.textContent = annonceDe(saison); note.hidden = !saison; }
+  poserBandeau(saison);
   return id;
+}
+
+// le carton de la saison sous l'en-tête (anniversaire du cinéma), retiré les autres jours
+function poserBandeau(saison) {
+  const entete = document.querySelector(".entete");
+  let bandeau = document.querySelector(".bandeau-saison");
+  if (!saison?.bandeau || !entete) { bandeau?.remove(); return; }
+  if (!bandeau) {
+    bandeau = document.createElement("p");
+    bandeau.className = "bandeau-saison";
+    entete.after(bandeau);
+  }
+  // les chiffres à part : les chiffres « elzéviriens » de la police du décor rendent 131 difficile à lire (I3I)
+  bandeau.innerHTML = saison.bandeau(new Date()).replace(/\d+/g, '<span class="chiffres">$&</span>');
 }
 
 // enregistrement par défaut (pages légales, sans app.js) : même rangement que la mémoire de app.js, date comprise pour la synchro
@@ -50,6 +66,7 @@ function lireParDefaut() { try { return localStorage.getItem("cineprog.decor"); 
 // Ajoute le bouton « Décor » à l'en-tête de la page et son menu.
 export function installerChoixDecor({ lire = lireParDefaut, ecrire = ecrireParDefaut } = {}) {
   installerScene();
+  poserBandeau(saisonDu());
   const entete = document.querySelector(".entete");
   if (!entete || entete.querySelector(".choix-decor")) return;
   const boite = document.createElement("div");
@@ -62,7 +79,7 @@ export function installerChoixDecor({ lire = lireParDefaut, ecrire = ecrireParDe
     <div class="menu-decor" id="menu-decor" role="menu" aria-label="Décor du site" hidden>
       <p class="titre-menu-decor">Décor du site</p>
       <p class="saison-decor" hidden></p>
-      ${DECORS.map(d => `<button type="button" role="menuitemradio" data-decor="${d.id}" aria-checked="false"><span class="vignette" aria-hidden="true"></span><span class="nom">${d.nom}</span></button>`).join("")}
+      ${DECORS.map(d => `<button type="button" role="menuitemradio" data-decor="${d.id}" aria-checked="false"><span class="vignette" aria-hidden="true"></span><span class="nom">${d.id === "lumiere" ? `<span class="chiffres">${ageDuCinema()}</span> ans du cinéma` : d.nom}</span></button>`).join("")}
     </div>`;
   entete.appendChild(boite);
   const bouton = boite.querySelector(".bouton-decor"), menu = boite.querySelector(".menu-decor");

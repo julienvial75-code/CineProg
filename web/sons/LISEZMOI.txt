@@ -9,5 +9,7 @@ ouverture-western.mp3   coup de revolver, écho et ricochet : entièrement synth
 ouverture-fantasy.mp3   épée qui fend l'air et résonne, étincelles : entièrement synthétisé.
 ouverture-noel.mp3      grelots de traîneau, coups de ciseaux dans le papier cadeau, carillon : entièrement synthétisé.
 ouverture-nouvelan.mp3  fusée qui siffle, feu d'artifice qui éclate et crépite, verres qui tintent : entièrement synthétisé.
+ouverture-lumiere.mp3   projecteur à manivelle, train qui arrive en gare et siffle (synthétisés) ; piano « Joyeux anniversaire »
+                        (air du domaine public) joué avec les échantillons de piano de GeneralUser GS (même licence que ci-dessus).
 
 Les sons synthétisés appartiennent au projet MatchCut.

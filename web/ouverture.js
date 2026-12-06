@@ -3,7 +3,9 @@
 // Thriller : le couteau ensanglanté tranche, le sang perle ; Science-fiction : la lame d'énergie, bords incandescents ;
 // Western : le revolver tire le long du trait ; Fantasy : l'épée viking, étincelles dorées ;
 // Noël : les ciseaux à papier cadeau (anneaux en sucre d'orge) découpent le pointillé, coup après coup, sous la neige ;
-// Nouvel an : une fusée monte le long du pointillé en le coupant, éclate en feu d'artifice au-dessus du logo, les confettis tombent.
+// Nouvel an : une fusée monte le long du pointillé en le coupant, éclate en feu d'artifice au-dessus du logo, les confettis tombent ;
+// Lumière 1895 (28 décembre, anniversaire du cinéma) : un film sépia qui tremble ; le train arrive en gare du fond de l'image,
+// fonce sur nous le long des rails et passe en coupant le logo ; puis un carton de film muet : « Le cinéma a … ans ».
 //
 // À l'arrivée dans un onglet (sessionStorage « cineprog.ouverture ») et à chaque rechargement : le petit script en tête d'index.html décide et pose
 // la classe « ouverture » sur <html>, ce qui couvre la page dès le premier affichage (decors.css). Ce module joue
@@ -12,11 +14,13 @@
 // Pur ornement : aucune lecture de la base, ignoré des lecteurs d'écran. Les armes sont celles des décors (scene.js).
 //
 // Le son (web/sons/ouverture-<décor>.mp3, fabriqués par outils/sons/fabriquer_sons.py) : violons grinçants, lame
-// d'énergie, coup de revolver et ricochet, épée qui chante, coups de ciseaux et grelots, fusée qui siffle et feu d'artifice. Les navigateurs (Safari sur iPhone toujours, Chrome et
+// d'énergie, coup de revolver et ricochet, épée qui chante, coups de ciseaux et grelots, fusée qui siffle et feu d'artifice,
+// projecteur à manivelle, train qui siffle et piano « Joyeux anniversaire ». Les navigateurs (Safari sur iPhone toujours, Chrome et
 // Firefox le plus souvent) refusent de faire du bruit avant le premier geste de la personne sur le site. Le son est
 // toujours voulu : l'ouverture essaie de le jouer ; si c'est refusé, le logo attend, immobile, « Touchez l'écran pour
 // entrer », et ce toucher lance l'ouverture avec le son. Pendant qu'elle sonne, « Couper le son » l'arrête (cette fois-ci).
 import { THRILLER_COUTEAU, lameEnergie, REVOLVER, EPEE_VIKING } from "./scene.js";
+import { ageDuCinema } from "./logique/saison.js";
 
 const NS = "http://www.w3.org/2000/svg";
 // Axe de coupe du logo : de (36,6) à (28,58), centré en (32,32), penché de 8,75° sur la verticale
@@ -67,6 +71,23 @@ const FUSEE = `<g class="ov-fusee">
     <path d="M-1.6 -14V0" stroke="#fff" stroke-width=".8" opacity=".7"/>
   </g>`;
 
+// la locomotive de L'Arrivée d'un train, vue de face : le bas (chasse-pierres) à l'origine, cheminée en haut, lanterne allumée
+const LOCOMOTIVE = `<g class="ov-locomotive">
+    <defs><radialGradient id="ov-lanterne"><stop offset="0" stop-color="#fff6d8" stop-opacity=".95"/><stop offset=".35" stop-color="#ffe3a6" stop-opacity=".5"/><stop offset="1" stop-color="#ffe3a6" stop-opacity="0"/></radialGradient></defs>
+    <rect x="-15" y="-40" width="30" height="31" rx="2" fill="#1d150d"/>
+    <rect x="-12.5" y="-37" width="6" height="7" fill="#c9ad7a" opacity=".55"/><rect x="6.5" y="-37" width="6" height="7" fill="#c9ad7a" opacity=".55"/>
+    <rect x="-16" y="-13" width="7" height="9" rx="1" fill="#120c07"/><rect x="9" y="-13" width="7" height="9" rx="1" fill="#120c07"/>
+    <circle cy="-21" r="11.5" fill="#2b2015"/>
+    <circle cy="-21" r="8.4" fill="#3b2d1d" stroke="#5a4730" stroke-width=".8"/>
+    <path d="M-3 -21H3" stroke="#9c8358" stroke-width="1.4" stroke-linecap="round"/>
+    <rect x="-3.6" y="-47" width="7.2" height="13" fill="#20170e"/><rect x="-5.4" y="-50" width="10.8" height="3.4" rx="1" fill="#20170e"/>
+    <rect x="-17" y="-10.5" width="34" height="3.6" fill="#5b2a1c"/>
+    <circle cx="-12.5" cy="-8.7" r="2.3" fill="#8f7a55"/><circle cx="12.5" cy="-8.7" r="2.3" fill="#8f7a55"/>
+    <path d="M-14 -7H14L9 0H-9Z" fill="#17100a"/><path d="M-6 -6.5V-.5M-2 -6.5V-.5M2 -6.5V-.5M6 -6.5V-.5" stroke="#4a3a26" stroke-width=".8"/>
+    <circle class="ov-halo-lanterne" cy="-34.5" r="12" fill="url(#ov-lanterne)"/>
+    <circle cy="-34.5" r="3.2" fill="#fff4d0" stroke="#20170e" stroke-width="1"/>
+  </g>`;
+
 const LOGO = `
   <g class="ov-moitie ov-gauche"><path fill="currentColor" fill-rule="evenodd" d="M6 14h22l-6 36H6z M10 18h3v3h-3z M10 26h3v3h-3z M10 34h3v3h-3z M10 42h3v3h-3z"/><circle class="plein" cx="20" cy="32" r="5"/></g>
   <g class="ov-moitie ov-droite"><path fill="currentColor" fill-rule="evenodd" d="M42 14h16v36H36z M51 18h3v3h-3z M51 26h3v3h-3z M51 34h3v3h-3z M51 42h3v3h-3z"/><circle class="coupe" cx="44" cy="32" r="5" fill="none" stroke-width="2.5"/></g>
@@ -93,6 +114,7 @@ export function jouerOuverture(geste = false) {
   ecran.innerHTML = `
     <div class="ov-centre">
       <svg class="ov-svg" viewBox="-8 -8 80 80" overflow="visible">
+        <g class="ov-derriere" transform="translate(32 32) rotate(${ANGLE.toFixed(3)})"></g>
         <g class="ov-logo">${LOGO}</g>
         <g transform="translate(32 32) rotate(${ANGLE.toFixed(3)})">
           <g class="ov-effets"></g>
@@ -197,7 +219,7 @@ export function jouerOuverture(geste = false) {
     gauche.style.transform = jointes(1);
     droite.style.transform = jointes(-1);
 
-    const PLAN = { thriller: trancher, sf: trancher, fantasy: trancher, western: tirer, noel: decouper, nouvelan: lancerFusee }[genre] || trancher;
+    const PLAN = { thriller: trancher, sf: trancher, fantasy: trancher, western: tirer, noel: decouper, nouvelan: lancerFusee, lumiere: arriveeTrain }[genre] || trancher;
     const coupe = PLAN(genre, ecran);                       // instant (ms) où la coupe est faite
 
     // les deux moitiés s'écartent d'un coup, avec un petit rebond ; le trait pointillé et le nom apparaissent
@@ -210,6 +232,14 @@ export function jouerOuverture(geste = false) {
     anime(pointilles, [{ opacity: 0 }, { opacity: 1 }], { duration: 350, delay: coupe + 350 });
     anime(nom, [{ opacity: 0, transform: "translateY(10px)", letterSpacing: ".3em" }, { opacity: 1, transform: "translateY(0)", letterSpacing: "" }],
       { duration: 600, delay: coupe + 300, easing: "cubic-bezier(.2,.8,.3,1)" });
+    // l'anniversaire du cinéma : un carton de film muet sous le nom, « Le cinéma a … ans »
+    if (genre === "lumiere") {
+      const carton = document.createElement("p");
+      carton.className = "ov-age";
+      carton.innerHTML = `Le cinéma a <span class="chiffres">${ageDuCinema()}</span> ans`;
+      centre.appendChild(carton);
+      anime(carton, [{ opacity: 0, transform: "scale(.94)" }, { opacity: 1, transform: "scale(1)" }], { duration: 450, delay: coupe + 450, easing: "steps(6, end)" });
+    }
     minuteur = setTimeout(() => fermer(), DUREE - FONDU);
   }
 
@@ -358,6 +388,51 @@ export function jouerOuverture(geste = false) {
     confettis.innerHTML = Array.from({ length: 34 }, (_, i) =>
       `<i style="--x:${((i * 29.7) % 100).toFixed(1)}%;--c:${couleurs[i % 5]};--duree:${(2.4 + (i % 5) * .35).toFixed(2)}s;--retard:${((eclat + 80 + (i % 7) * 60) / 1000).toFixed(2)}s;--vent:${((i % 5) - 2) * 14}px;--tours:${2 + i % 3}"></i>`).join("");
     ecran.prepend(confettis);
+    return coupe;
+  }
+
+  // ---------- Lumière 1895 : le train arrive du fond de l'image le long des rails, grossit, fonce sur nous et coupe le logo en passant ----------
+  function arriveeTrain() {
+    const arme = $(".ov-arme"), entaille = $(".ov-entaille"), halo = $(".ov-halo"), effets = $(".ov-effets");
+    // les rails, en perspective, filent vers le point de fuite au-dessus du logo, le long du pointillé
+    const FUITE = -95, FIN = 200, K = 144;                           // échelle de la locomotive = (y - FUITE) / K
+    const rails = el("g", { class: "ov-rails" });
+    effets.innerHTML = `<defs><radialGradient id="ov-fumee-douce"><stop offset="0" stop-color="#f3e7cc" stop-opacity=".9"/><stop offset=".55" stop-color="#e6d6b4" stop-opacity=".45"/><stop offset="1" stop-color="#e6d6b4" stop-opacity="0"/></radialGradient></defs>`;
+    const x = (y) => (y - FUITE) * .13;
+    rails.innerHTML = `<path d="M0 ${FUITE}L${-x(260)} 260M0 ${FUITE}L${x(260)} 260" stroke-width="1.1"/>` +
+      [ -60, -30, 0, 34, 75, 125, 190].map(y => `<path d="M${-x(y) * 1.35} ${y}H${x(y) * 1.35}" stroke-width="${(.4 + (y - FUITE) / 160).toFixed(2)}" opacity=".7"/>`).join("");
+    $(".ov-derriere").appendChild(rails);                              // derrière le logo : la pellicule cache les rails
+    effet(rails, [{ opacity: 0 }, { opacity: .8 }], { duration: 400, delay: 150 });
+    effet(rails, [{ opacity: .8 }, { opacity: 0 }], { duration: 500, delay: 1500, composite: "replace" });
+    // la locomotive : sa position suit une course qui accélère (y = FUITE + (FIN - FUITE) · u^2,2), son échelle suit la perspective
+    arme.innerHTML = LOCOMOTIVE;
+    const depart = 300, duree = 1500, P = 2.2;
+    const yA = (u) => FUITE + 3 + (FIN - FUITE - 3) * u ** P;
+    const uA = (y) => ((y - FUITE - 3) / (FIN - FUITE - 3)) ** (1 / P);
+    const images = Array.from({ length: 16 }, (_, i) => {
+      const u = i / 15, y = yA(u);
+      return { transform: `translate(0px, ${y.toFixed(2)}px) scale(${((y - FUITE) / K).toFixed(3)})`, opacity: u < .03 ? 0 : y < 70 ? 1 : Math.max(0, 1 - (y - 70) / 110), offset: u };
+    });
+    anime(arme, images, { duration: duree, delay: depart, easing: "linear" });
+    // l'entaille se trace de haut en bas pendant que la locomotive traverse le logo
+    const debutCoupe = uA(-L), finCoupe = uA(L);
+    const trace = [{ strokeDashoffset: 60, offset: 0 }, { strokeDashoffset: 60, offset: debutCoupe }, { strokeDashoffset: 0, offset: finCoupe }, { strokeDashoffset: 0, offset: 1 }];
+    anime(entaille, trace, { duration: duree, delay: depart });
+    anime(halo, trace, { duration: duree, delay: depart });
+    const coupe = depart + duree * finCoupe;
+    [entaille, halo].forEach(e => anime(e, [{ opacity: 1 }, { opacity: 1, offset: .3 }, { opacity: 0 }], { duration: 650, delay: coupe + 40, composite: "replace" }));
+    // la fumée sort de la cheminée par bouffées, monte et s'étale
+    for (let i = 0; i < 11; i++) {
+      const u = .1 + i * .055, y = yA(u), s = (y - FUITE) / K, quand = depart + duree * u;
+      const bouffee = el("circle", { class: "ov-fumee-train", r: 4, cx: 0, cy: 0, fill: "url(#ov-fumee-douce)" });
+      effets.appendChild(bouffee);
+      const haut = y - 50 * s, dx = hasard(-9, 9) * s + (i % 2 ? 4 : -4);
+      effet(bouffee, [{ transform: `translate(0px, ${haut}px) scale(${s * .8})`, opacity: 1 }, { transform: `translate(${dx}px, ${haut - 16 * s - 8}px) scale(${s * 3.2 + .8})`, opacity: 0 }],
+        { duration: hasard(600, 850), delay: quand, easing: "ease-out" });
+    }
+    // à la coupe, l'écran tremble un instant, comme les spectateurs de 1895
+    anime($(".ov-centre"), [{ transform: "translate(0, 0)" }, { transform: "translate(-3px, 2px)" }, { transform: "translate(3px, -2px)" }, { transform: "translate(-2px, -1px)" }, { transform: "translate(0, 0)" }],
+      { duration: 260, delay: coupe - 40, easing: "steps(4, end)", fill: "none" });
     return coupe;
   }
 
