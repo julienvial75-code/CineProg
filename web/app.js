@@ -622,17 +622,19 @@ const ETIQUETTES = { nouveautes: "Nouveauté", "avant-premieres": "Avant-premiè
 const etiquetteRubrique = (f) => { const e = ETIQUETTES[rubriqueFilm(f, etat.jour)]; return e ? `<span class="etiquette-rubrique">${e}</span> ` : ""; };
 // Vue par salle : une barre de pastilles (noms courts), collée en haut de l'écran au défilement, mène d'un cinéma à l'autre
 // (demande de Julien, 6 décembre 2026) ; elle défile de côté quand les salles ne tiennent pas sur une ligne et suit la salle
-// visible. Les autres cinémas se trouvent par la recherche.
+// visible. Les autres cinémas se trouvent par la recherche. Les salles sans séance pour ce jour et ces filtres ne sont pas
+// montrées, ni en pastille (demande de Julien, 7 décembre 2026 : pas de défilement inutile) ; une phrase près des filtres
+// prévient qu'ils peuvent cacher des séances.
 function vueParSalle(seances, salles, chaine) {
-  const liste = parCinema(seances, salles, { sansVides: !!etat.texteFilm.trim() });
+  const liste = parCinema(seances, salles, { sansVides: true });
   const barre = liste.length > 1 ? `<nav class="pastilles-salles" id="pastilles-salles" aria-label="Aller à un cinéma">${liste.map((c, i) =>
-    `<button type="button" data-aller="salle-${i}"${i === 0 ? ` aria-current="true"` : ""} title="${echapper(nomCinema(c.cinema))}">${echapper(nomCourt(nomCinema(c.cinema)))}${c.films.length ? "" : ` <small>0</small>`}</button>`).join("")}</nav>` : "";
+    `<button type="button" data-aller="salle-${i}"${i === 0 ? ` aria-current="true"` : ""} title="${echapper(nomCinema(c.cinema))}">${echapper(nomCourt(nomCinema(c.cinema)))}</button>`).join("")}</nav>` : "";
   return barre + liste.map((c, i) => {
     const cine = etat.parId.get(c.cinema);
     return `
     <section class="cinema${barre ? " avec-pastilles" : ""}" id="salle-${i}">
       <h2>${echapper(nomCinema(c.cinema))} <small>${echapper(lieuCinema(cine))}</small></h2>
-      ${c.films.length ? c.films.map(f => `
+      ${c.films.map(f => `
         <article class="film compact">
           ${affiche(f)}
           <div class="corps">
@@ -640,7 +642,7 @@ function vueParSalle(seances, salles, chaine) {
             <p class="meta">${etiquetteRubrique(f)}${metaFilm(f)}</p>
             ${horaires(f.seances, chaine)}
           </div>
-        </article>`).join("") : `<p class="vide petit">Pas de séance ce jour-là${etat.vo || etat.texteFilm ? " avec ces filtres" : ""}.</p>`}
+        </article>`).join("")}
     </section>`;
   }).join("");
 }

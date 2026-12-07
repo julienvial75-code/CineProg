@@ -432,6 +432,7 @@ body:has(.panneau[open]) { overflow: hidden; }
 #vue-seances .outils { gap: 8px 12px; }
 #vue-seances .outils .bascule { font-size: .95rem; }
 #vue-seances .outils input[type=search] { flex: 1 1 140px; width: auto; min-width: 0; }
+#vue-seances .outils .note-filtres { font-size: .8rem; font-style: italic; color: var(--discret); opacity: .8; }
 .pied-seances { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--bord); }
 .pied-seances:not(:has(> :not([hidden]):not(:empty))) { display: none; }
 .pied-seances .resume { margin-bottom: 10px; min-height: 0; }
