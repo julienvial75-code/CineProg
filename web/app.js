@@ -8,7 +8,7 @@ import { isoJour, JOURS, plusJours } from "./logique/jours.js";
 import { lireDispos, erreurDisponibilites } from "./logique/disponibilites.js";
 import { lireEmpechements, erreurEmpechement, empechementsAVenir, quandEmpechement } from "./logique/empechements.js";
 import { finSeance, plageSeance, enchainementsPossibles, programmesDuJour, seancesCompatibles, lireReglages, completerReglages, bornesAttente, memeSeance, verifierSeance } from "./logique/enchainements.js";
-import { lireVus, idsVus, marquerVu, retirerVu, vuAvantRessortie, joursAffiche, suivreAffiche, moisDe } from "./logique/vus.js";
+import { lireVus, idsVus, marquerVu, retirerVu, oublierHorsProgramme } from "./logique/vus.js";
 import { lienReservation } from "./logique/reservation.js";
 import { CLES, fusionner, exportDonnees } from "./logique/synchro.js";
 import { lireEpingles, versEpingle, cleEpingle, estEpinglee, basculerEpingle, filmsProgrammesAilleurs, nbAVenir, seancesDuJour, semainesCalendrier, fichierIcs, MAX_PAR_JOUR } from "./logique/calendrier.js";
@@ -77,7 +77,7 @@ const etat = {
   // séances épinglées sur le calendrier (étape 7), par jour : { "AAAA-MM-JJ": [{ cinema, film, heure, titre, duree, v, f, n, r }] }.
   // Clé « soirees » : celle des journées composées de l'étape 6, qui deviennent les séances épinglées de ces jours-là.
   soirees: lireEpingles(memoire.lire("soirees"), isoJour(new Date())),
-  vus: lireListe("vus"),            // films déjà vus, masqués partout tant qu'ils sont à l'affiche (logique/vus.js)
+  vus: lireListe("vus"),            // films déjà vus, masqués partout tant qu'ils sont au programme (logique/vus.js)
   ecartes: lireListe("ecartes"),    // films qui ne m'intéressent pas : même format et même règle que les vus
   revoir: false,            // « Revoir les films masqués » : ne plus masquer les films vus, écartés ni ceux programmés un autre jour
   plusIdees: false,         // montrer toutes les idées de programmes, pas seulement les 2 premières
@@ -336,19 +336,20 @@ function lireIndexFilms() {
   chargerIndexFilms().then(i => {
     if (!indexValide(i)) return;
     seancesIndex = seancesParJour(i);
-    suivreLesSorties(i);
+    oublierFilmsPartis(i);
     afficherSeances({ sansCharger: true });
   });
 }
-// Un « Déjà vu » ou un « Pas pour moi » ne vaut que pendant la période d'affiche du film (logique/vus.js) : à chaque visite,
-// l'index dit quels films reviennent après une longue absence (reprise : de nouveau proposés) et jusqu'à quand les autres
-// passent. Rien n'est écrit tant que rien ne change.
-function suivreLesSorties(index) {
-  const affiche = joursAffiche(index), auj = aujourdhui();
-  const v = suivreAffiche(etat.vus, affiche, auj);
-  if (v.change) { etat.vus = v.liste; enregistrerVus(); }
-  const e = suivreAffiche(etat.ecartes, affiche, auj, { oublierRessortis: true, oublierAbsents: true });
-  if (e.change) { etat.ecartes = e.liste; enregistrerEcartes(); }
+// Un « Déjà vu » ou un « Pas pour moi » ne vaut que tant que le film est au programme (logique/vus.js) : à chaque visite,
+// les films qui n'ont plus aucune séance dans l'index sont effacés des deux listes. Rien n'est écrit si rien ne change.
+// Un index presque vide (relevé en panne) n'efface rien.
+function oublierFilmsPartis(index) {
+  if ((index.films || []).length < 5) return;
+  const auProgramme = new Set(index.films.map(f => String(f.id))), auj = aujourdhui();
+  const vus = oublierHorsProgramme(etat.vus, auProgramme, auj);
+  if (vus !== etat.vus) { etat.vus = vus; enregistrerVus(); }
+  const ecartes = oublierHorsProgramme(etat.ecartes, auProgramme, auj);
+  if (ecartes !== etat.ecartes) { etat.ecartes = ecartes; enregistrerEcartes(); }
 }
 // Séances d'un jour qui passent les mêmes filtres que la liste (afficherSeances) : séances « gardées ».
 function seancesGardees(seances, jour) {
@@ -475,9 +476,7 @@ const boutonVu = (f) => {
     ? `<button type="button" class="vu-bouton actif" data-remettre-ecarte="${echapper(film)}" aria-pressed="true" title="Tu as dit qu'il ne t'intéresse pas : touche pour le remettre dans les propositions">Pas pour moi</button>`
     : `<button type="button" class="vu-bouton" data-ecarter="${echapper(film)}" data-titre="${echapper(f.titre)}" title="Ne m'intéresse pas : ne plus le proposer">Pas pour moi</button>`;
   const prog = etat.revoir ? programmesAilleurs().get(film) : null;
-  const avant = vuAvantRessortie(etat.vus, film);
-  const marque = prog ? `<span class="deja-prog" title="Déjà dans ton calendrier ce jour-là">Programmé ${echapper(libelleJour(prog, aujourdhui()).court.toLowerCase())}</span>`
-    : avant?.le ? `<span class="deja-prog" title="Tu l'avais vu lors d'une sortie précédente : le revoici à l'affiche">Vu en ${echapper(moisDe(avant.le))}</span>` : "";
+  const marque = prog ? `<span class="deja-prog" title="Déjà dans ton calendrier ce jour-là">Programmé ${echapper(libelleJour(prog, aujourdhui()).court.toLowerCase())}</span>` : "";
   const bouton = etat.revoir && idsVus(etat.vus).has(film)
     ? `<button type="button" class="vu-bouton actif" data-remettre="${echapper(film)}" aria-pressed="true" title="Tu l'as déjà vu : touche pour le remettre dans les propositions">Vu</button>`
     : `<button type="button" class="vu-bouton" data-vu="${echapper(film)}" data-titre="${echapper(f.titre)}" title="Je l'ai déjà vu : ne plus le proposer">Déjà vu</button>`;
@@ -797,7 +796,7 @@ function dessinerVus() {
   $("ecartes").hidden = !etat.ecartes.length || !toutes.length;
   const pl = (n, mot) => `${n} film${n > 1 ? "s" : ""} ${mot}${n > 1 ? "s" : ""}`;
   const quoi = [nbVus && pl(nbVus, "déjà vu"), nbEc && `${nbEc} film${nbEc > 1 ? "s" : ""} pas pour toi`, nbProg && pl(nbProg, "programmé") + " un autre jour"].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " et $1");
-  const ligne = (v, attr) => `<li><span>${echapper(v.titre || v.film)}${v.ressorti && v.le ? ` <span class="original">(vu en ${echapper(moisDe(v.le))}, ressorti depuis)</span>` : ""}</span>
+  const ligne = (v, attr) => `<li><span>${echapper(v.titre || v.film)}</span>
     <button type="button" class="secondaire petit" ${attr}="${echapper(v.film)}">Remettre</button></li>`;
   $("resume-vus").textContent = `Mes films déjà vus (${etat.vus.length})`;
   $("liste-vus").innerHTML = etat.vus.map(v => ligne(v, "data-remettre")).join("");

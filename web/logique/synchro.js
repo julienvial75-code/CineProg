@@ -28,17 +28,8 @@ export function reunir(cle, local, distant) {
   if (cle === "vus" || cle === "ecartes") {
     const a = lireJson(local, []), b = lireJson(distant, []);
     if (!Array.isArray(a) || !Array.isArray(b)) return distant;
-    // même film des deux côtés : le marquage le plus récent, avec le dernier jour d'affiche le plus tardif
-    const parId = new Map(a.filter(v => v && v.film != null).map(v => [String(v.film), v]));
     const ids = new Set(b.map(v => String(v?.film)));
-    const fusion = (v) => {
-      const l = v && parId.get(String(v.film));
-      if (!l) return v;
-      const plusRecent = String(l.le || "") > String(v.le || "") ? l : v;
-      const aff = [l.aff, v.aff].filter(Boolean).sort().pop();
-      return aff ? { ...plusRecent, aff } : plusRecent;
-    };
-    return JSON.stringify([...b.map(fusion), ...a.filter(v => v && !ids.has(String(v.film)))]);
+    return JSON.stringify([...b, ...a.filter(v => v && !ids.has(String(v.film)))]);
   }
   if (cle === "soirees") {
     const a = lireJson(local, {}), b = lireJson(distant, {});
