@@ -89,3 +89,9 @@ test("première connexion : les films qui ne m'intéressent pas s'additionnent a
     { ecartes: x([{ film: "8", titre: "H" }, { film: "7", titre: "G" }], 10) }, { premiere: true, maintenant: 99 });
   assert.deepEqual(JSON.parse(r.donnees.ecartes.v).map(v => v.film), ["8", "7"]);
 });
+
+test("films vus des deux côtés : le marquage le plus récent, le dernier jour d'affiche le plus tardif", () => {
+  const r = fusionner({ vus: x([{ film: "1", titre: "A", le: "2026-12-05", aff: "2026-12-05" }], 50) },
+    { vus: x([{ film: "1", titre: "A", le: "2025-01-01", aff: "2026-12-30", ressorti: "2026-12-01" }], 10) }, { premiere: true, maintenant: 99 });
+  assert.deepEqual(JSON.parse(r.donnees.vus.v), [{ film: "1", titre: "A", le: "2026-12-05", aff: "2026-12-30" }]);
+});
