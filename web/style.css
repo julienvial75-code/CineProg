@@ -336,7 +336,8 @@ button.horaire:hover { border-color: var(--accent); }
 .horaire svg { align-self: center; color: var(--accent); }
 .horaire.epinglee { border-color: var(--accent); background: var(--accent-doux); }
 .horaire.epinglee b { color: var(--accent); }
-.horaire.chevauche { border-style: dashed; opacity: 0.6; }
+.horaire.chevauche { border-style: dashed; opacity: 0.75; }
+.horaire.chevauche b { text-decoration: line-through; color: var(--discret); }
 .titre-film { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .vu-bouton {
   flex: 0 0 auto; border: 1px solid var(--bord); background: transparent; color: var(--discret);
