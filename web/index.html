@@ -53,7 +53,12 @@
         <button type="button" class="lien-jour" id="ouvrir-idees">Ou pars d'un programme tout fait</button></p>
       <!-- Pastilles des rubriques (vue par film), puis les jours juste au-dessus des films : on voit à quel jour la liste correspond -->
       <nav class="raccourcis-rubriques" id="raccourcis" aria-label="Aller à une rubrique" hidden></nav>
-      <div class="jours" id="jours" role="tablist" aria-label="Jour"></div>
+      <!-- La barre des jours reste collée sous l'en-tête au défilement ; des flèches la font défiler quand les jours débordent -->
+      <div class="barre-defile barre-jours" id="barre-jours">
+        <button type="button" class="fleche gauche" data-defile="-1" aria-label="Jours précédents" tabindex="-1"><span>‹</span></button>
+        <div class="jours" id="jours" role="tablist" aria-label="Jour"></div>
+        <button type="button" class="fleche droite" data-defile="1" aria-label="Jours suivants" tabindex="-1"><span>›</span></button>
+      </div>
       <p class="note-annonce" id="note-annonce" hidden></p>
       <p class="note-annonce" id="note-recherche" hidden></p>
       <div id="programme"></div>
