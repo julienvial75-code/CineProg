@@ -1,0 +1,45 @@
+# Met en ligne chez Cloudflare le réveil du relevé (dossier reveil/), à chaque envoi qui le touche.
+# Secrets GitHub du dépôt (Settings › Secrets and variables › Actions) :
+#   CLOUDFLARE_API_TOKEN  jeton Cloudflare, modèle « Edit Cloudflare Workers »
+#   CLOUDFLARE_ACCOUNT_ID identifiant du compte Cloudflare
+#   GH_JETON_RELEVE       jeton GitHub « fine-grained » limité à ce dépôt, droit Actions : lecture et écriture
+# Sans ces secrets, la mise en ligne est sautée sans erreur (les passages planifiés de GitHub restent seuls).
+name: Réveil du relevé
+
+on:
+  push:
+    branches: [main]
+    paths: ["reveil/**", ".github/workflows/reveil.yml"]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: reveil
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      GH_JETON_RELEVE: ${{ secrets.GH_JETON_RELEVE }}
+      WRANGLER: npx --yes wrangler@4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: secrets
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$GH_JETON_RELEVE" ]; then
+            echo "pret=non" >> "$GITHUB_OUTPUT"
+            echo "::warning::Il manque CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID ou GH_JETON_RELEVE : réveil pas mis en ligne."
+          else
+            echo "pret=oui" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Mise en ligne
+        if: steps.secrets.outputs.pret == 'oui'
+        run: |
+          sed -i "s#__DEPOT__#${{ github.repository }}#" wrangler.toml
+          $WRANGLER deploy
+          printf '%s' "$GH_JETON_RELEVE" | $WRANGLER secret put GITHUB_JETON
