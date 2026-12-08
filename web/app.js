@@ -486,19 +486,20 @@ const boutonVu = (f) => {
 
 // un horaire : le toucher ajoute la séance à la journée (et au calendrier), ou l'en retire. Version, format, avant-première ;
 // fin du film au survol. Hors de tes créneaux (montrée seulement à la demande) : barrée, avec la raison.
-// Qui chevauche une séance déjà dans la journée : en pointillés.
+// Qui chevauche une séance déjà dans la journée : barrée aussi, avec « pendant <film> ».
 function horaire(s, chaine) {
   const fin = finSeance(s, etat.reglages);
   const ep = estEpinglee(etat.soirees, s);
   const conflit = !ep && chaine.length ? verifierSeance(s, chaine, { trajets: etat.trajets, reglages: etat.reglages }) : null;
   const etiquettes = [s.v, s.f, s.ap ? "Avant-première" : null].filter(Boolean);
   const raison = s.raison ? (s.raison.type === "empechement" ? `pendant « ${s.raison.texte} »` : s.raison.texte) : null;
+  const pendant = conflit?.etat === "conflit" ? `pendant ${conflit.avec.titre || "une séance de ta journée"}` : null;
   const titre = [ep ? "Dans ta journée : touche pour la retirer" : "Touche pour l'ajouter à ta journée",
-    raison ? `pas dans tes créneaux : ${raison}` : null, conflit?.etat === "conflit" ? `chevauche ${conflit.avec.titre || "une séance de ta journée"}` : null,
+    raison ? `pas dans tes créneaux : ${raison}` : null, pendant ? `chevauche ${conflit.avec.titre || "une séance de ta journée"} (${conflit.avec.heure})` : null,
     s.n ? "séance de nuit, après minuit" : null, fin ? `fin vers ${fin}` : "durée inconnue"].filter(Boolean).join(" · ");
-  const classes = ["horaire", s.n && "nuit", s.raison && "hors", ep && "epinglee", conflit?.etat === "conflit" && "chevauche"].filter(Boolean).join(" ");
+  const classes = ["horaire", s.n && "nuit", s.raison && "hors", ep && "epinglee", pendant && "chevauche"].filter(Boolean).join(" ");
   return `<button type="button" class="${classes}" data-epingler="${echapper(cleEpingle(s))}" aria-pressed="${ep}" title="${echapper(titre)}"
-    aria-label="${echapper(`${s.titre} à ${s.heure}`)}${ep ? ", dans ta journée" : ""}">${ep ? ICONE_COCHE : ""}<b>${echapper(s.heure)}</b>${etiquettes.map(e => `<i class="${e === "Avant-première" ? "ap" : ""}">${echapper(e)}</i>`).join("")}${s.raison ? `<i class="raison">${echapper(s.raison.type === "empechement" ? s.raison.texte : "pas libre")}</i>` : ""}</button>`;
+    aria-label="${echapper(`${s.titre} à ${s.heure}`)}${ep ? ", dans ta journée" : ""}">${ep ? ICONE_COCHE : ""}<b>${echapper(s.heure)}</b>${etiquettes.map(e => `<i class="${e === "Avant-première" ? "ap" : ""}">${echapper(e)}</i>`).join("")}${pendant ? `<i class="raison">${echapper(pendant)}</i>` : s.raison ? `<i class="raison">${echapper(s.raison.type === "empechement" ? s.raison.texte : "pas libre")}</i>` : ""}</button>`;
 }
 const ICONE_COCHE = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>`;
 const horaires = (l, chaine) => `<div class="horaires">${l.map(s => horaire(s, chaine)).join("")}</div>`;
