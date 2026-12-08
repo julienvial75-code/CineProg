@@ -37,7 +37,7 @@ Plan détaillé : document « Ciné Prog — plan détaillé » (ancien nom du s
   - `choisir.js` : choisit le passage des relevés planifiés d'après l'heure réelle (GitHub les lance souvent des heures en retard).
   Passage complet le mardi dès 9 h (8 jours, environ 1 000 pages espacées de 10 s, 2 à 3 h), vérification chaque matin
   (aujourd'hui et demain, plus les programmes publiés en retard) et une seconde le mardi après 15 h.
-- `reveil/` : petit service Cloudflare qui lance le relevé à l'heure exacte, toutes les heures (GitHub tarde) ; mis en ligne par
+- `reveil/` : petit service Cloudflare qui lance le relevé à l'heure exacte, à 6 h, 9 h, 12 h, 15 h et 18 h (GitHub tarde) ; mis en ligne par
   `.github/workflows/reveil.yml` avec les secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` et `GH_JETON_RELEVE`. Lancement à la main : onglet Actions › Relevé des horaires › Run workflow.
 - `tests/` : tests automatisés (`cd tests && npm test`), lancés par GitHub à chaque envoi.
   `tests/outils/base-factice.mjs` imite la base pour regarder le site avec Playwright : **toute capture d'écran ou vérification automatisée
