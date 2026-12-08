@@ -1,0 +1,12 @@
+# Réveil du relevé des horaires (voir index.js). Mis en ligne chez Cloudflare par .github/workflows/reveil.yml.
+name = "matchcut-reveil"
+main = "index.js"
+compatibility_date = "2026-11-01"
+
+# toutes les heures à la minute 7 (heure exacte, contrairement aux tâches planifiées de GitHub)
+[triggers]
+crons = ["7 * * * *"]
+
+# dépôt GitHub dont ce service lance le relevé ; remplacé au déploiement
+[vars]
+DEPOT = "__DEPOT__"
