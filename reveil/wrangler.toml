@@ -3,9 +3,10 @@ name = "matchcut-reveil"
 main = "index.js"
 compatibility_date = "2026-11-01"
 
-# toutes les heures à la minute 7 (heure exacte, contrairement aux tâches planifiées de GitHub)
+# chaque heure à la minute 1 (heure exacte, contrairement aux tâches planifiées de GitHub) ; index.js ne lance le relevé
+# qu'à 6 h, 9 h, 12 h, 15 h et 18 h, heure de Paris (Cloudflare compte en UTC, sans heure d'été)
 [triggers]
-crons = ["7 * * * *"]
+crons = ["1 * * * *"]
 
 # dépôt GitHub dont ce service lance le relevé ; remplacé au déploiement
 [vars]
