@@ -409,7 +409,8 @@ $("jours").addEventListener("click", (ev) => {
   if (!b) return;
   etat.jour = jourVoulu = b.dataset.jour;
   etat.plusIdees = false;
-  afficherSeances();
+  const repere = repereDefilement();
+  afficherSeances().then(() => retablirDefilement(repere));
 });
 // Un nom de cinéma hors de tes salles : ses séances sont lues (une fois par jour, gardées dans la copie locale), après une courte
 // pause dans la frappe pour ne pas lire une salle par lettre tapée.
@@ -654,12 +655,17 @@ const etiquetteRubrique = (f) => { const e = ETIQUETTES[rubriqueFilm(f, etat.jou
 // prévient qu'ils peuvent cacher des séances.
 function vueParSalle(seances, salles, chaine) {
   const liste = parCinema(seances, salles, { sansVides: true });
-  const barre = liste.length > 1 ? `<nav class="pastilles-salles" id="pastilles-salles" aria-label="Aller à un cinéma">${liste.map((c, i) =>
-    `<button type="button" data-aller="salle-${i}"${i === 0 ? ` aria-current="true"` : ""} title="${echapper(nomCinema(c.cinema))}">${echapper(nomCourt(nomCinema(c.cinema)))}</button>`).join("")}</nav>` : "";
+  // la barre défile de côté ; des flèches (‹ ›) apparaissent du côté où il reste des salles (demande de Julien, 8 décembre 2026)
+  const barre = liste.length > 1 ? `<div class="barre-defile barre-cinemas" id="barre-cinemas">
+    <button type="button" class="fleche gauche" data-defile="-1" aria-label="Cinémas précédents" tabindex="-1"><span>‹</span></button>
+    <nav class="pastilles-salles" id="pastilles-salles" aria-label="Aller à un cinéma">${liste.map((c, i) =>
+    `<button type="button" data-aller="salle-${i}"${i === 0 ? ` aria-current="true"` : ""} title="${echapper(nomCinema(c.cinema))}">${echapper(nomCourt(nomCinema(c.cinema)))}</button>`).join("")}</nav>
+    <button type="button" class="fleche droite" data-defile="1" aria-label="Cinémas suivants" tabindex="-1"><span>›</span></button>
+  </div>` : "";
   return barre + liste.map((c, i) => {
     const cine = etat.parId.get(c.cinema);
     return `
-    <section class="cinema${barre ? " avec-pastilles" : ""}" id="salle-${i}">
+    <section class="cinema${barre ? " avec-pastilles" : ""}" id="salle-${i}" data-cinema="${echapper(c.cinema)}">
       <h2>${echapper(nomCinema(c.cinema))} <small>${echapper(lieuCinema(cine))}</small></h2>
       ${c.films.map(f => `
         <article class="film compact">
@@ -736,9 +742,74 @@ function suivrePastilles() {
   const boutons = barre.querySelectorAll("button");
   boutons.forEach((b, k) => b.toggleAttribute("aria-current", k === i));
   const b = boutons[i];
-  if (b && (b.offsetLeft < barre.scrollLeft || b.offsetLeft + b.offsetWidth > barre.scrollLeft + barre.clientWidth)) barre.scrollLeft = b.offsetLeft - 24;
+  if (b && (b.offsetLeft < barre.scrollLeft + 40 || b.offsetLeft + b.offsetWidth > barre.scrollLeft + barre.clientWidth - 40)) barre.scrollLeft = b.offsetLeft - 48;
 }
-window.addEventListener("scroll", () => { if (!suiviPastilles) suiviPastilles = requestAnimationFrame(() => { suiviPastilles = 0; suivrePastilles(); }); }, { passive: true });
+window.addEventListener("scroll", () => { if (!suiviPastilles) suiviPastilles = requestAnimationFrame(() => { suiviPastilles = 0; suivrePastilles(); majBarres(); }); }, { passive: true });
+
+// --- barres collées en haut (jours, puis pastilles des cinémas) et barres qui défilent de côté ---
+// Les hauteurs de l'en-tête et de la barre des jours sont mesurées (elles changent avec le décor et la largeur) et données
+// au CSS, qui empile dessous la barre des cinémas et les titres des salles.
+const racine = document.documentElement.style;
+new ResizeObserver(() => {
+  racine.setProperty("--h-entete", `${document.querySelector(".entete").offsetHeight}px`);
+  racine.setProperty("--h-jours", `${$("barre-jours").offsetHeight}px`);
+  majBarres();
+}).observe(document.querySelector(".entete"));
+new ResizeObserver(() => { racine.setProperty("--h-jours", `${$("barre-jours").offsetHeight}px`); majBarres(); }).observe($("barre-jours"));
+new MutationObserver(() => majBarres()).observe($("programme"), { childList: true });
+// une flèche n'apparaît que du côté où il reste quelque chose à voir ; la barre des jours prend une ombre une fois collée
+function majFleches(barre) {
+  const piste = barre?.querySelector(".jours, .pastilles-salles");
+  if (!piste) return;
+  const reste = piste.scrollWidth - piste.clientWidth - piste.scrollLeft;
+  barre.classList.toggle("peut-gauche", piste.scrollLeft > 2);
+  barre.classList.toggle("peut-droite", reste > 2);
+}
+function majBarres() {
+  if ($("vue-seances").hidden) return;
+  majFleches($("barre-jours"));
+  majFleches($("barre-cinemas"));
+  const bj = $("barre-jours");
+  bj.classList.toggle("collee", window.scrollY > 0 && bj.getBoundingClientRect().top <= parseFloat(getComputedStyle(bj).top) + 0.5);
+}
+window.addEventListener("resize", majBarres);
+// le défilement d'une barre (doigt, pavé tactile, flèches) ne remonte pas jusqu'à window : on l'écoute à la capture
+document.addEventListener("scroll", (ev) => { if (ev.target instanceof Element && ev.target.closest(".barre-defile")) majFleches(ev.target.closest(".barre-defile")); }, { passive: true, capture: true });
+// flèche : avance d'une largeur de barre (moins un peu, pour garder un repère)
+document.addEventListener("click", (ev) => {
+  const f = ev.target.closest(".barre-defile .fleche");
+  if (!f) return;
+  const piste = f.parentElement.querySelector(".jours, .pastilles-salles");
+  piste.scrollBy({ left: Number(f.dataset.defile) * Math.max(120, piste.clientWidth - 90), behavior: "smooth" });
+});
+// à la souris, la molette fait défiler la barre de côté tant qu'il y reste à voir, puis rend la main à la page
+document.addEventListener("wheel", (ev) => {
+  const piste = ev.target instanceof Element && ev.target.closest(".barre-defile")?.querySelector(".jours, .pastilles-salles");
+  if (!piste || ev.ctrlKey || Math.abs(ev.deltaX) >= Math.abs(ev.deltaY)) return;
+  const max = piste.scrollWidth - piste.clientWidth;
+  if (max <= 0 || (ev.deltaY < 0 && piste.scrollLeft <= 0) || (ev.deltaY > 0 && piste.scrollLeft >= max - 1)) return;
+  ev.preventDefault();
+  piste.scrollLeft += ev.deltaY;
+}, { passive: false });
+// Changer de jour une fois la barre collée : on reste au même endroit de la liste (même cinéma en vue Par salle,
+// sinon le début de la liste, juste sous la barre), au lieu d'être renvoyé n'importe où par le changement de hauteur.
+function repereDefilement() {
+  if (!$("barre-jours").classList.contains("collee")) return null;
+  const courant = $("pastilles-salles")?.querySelector("[aria-current]");
+  return { cinema: courant ? $(courant.dataset.aller)?.dataset.cinema : null };
+}
+function retablirDefilement(repere) {
+  if (!repere) return;
+  const sec = repere.cinema && document.querySelector(`#programme section.cinema[data-cinema="${CSS.escape(repere.cinema)}"]`);
+  if (sec) { sec.scrollIntoView({ block: "start" }); return; }
+  // le premier élément montré après la barre (note du jour ou liste) vient se placer juste sous elle
+  const bj = $("barre-jours");
+  let suivant = bj.nextElementSibling;
+  while (suivant && suivant.hidden) suivant = suivant.nextElementSibling;
+  if (!suivant) return;
+  const dessous = parseFloat(getComputedStyle(bj).top) + bj.offsetHeight + 4;
+  window.scrollTo({ top: Math.max(0, window.scrollY + suivant.getBoundingClientRect().top - dessous) });
+}
 $("programme").addEventListener("click", (ev) => {
   const aller = ev.target.closest("[data-aller]");
   if (aller) { $(aller.dataset.aller)?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }

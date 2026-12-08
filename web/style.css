@@ -1,5 +1,8 @@
 :root {
   --fond: #faf7f2;
+  /* hauteurs mesurées par app.js : en-tête collé, puis barre des jours collée dessous (page Séances) */
+  --h-entete: 49px;
+  --h-jours: 0px;
   --texte: #1d1b19;
   --discret: #6b645c;
   --carte: #ffffff;
@@ -61,7 +64,30 @@ button { font: inherit; cursor: pointer; }
 .compteur:not(:empty) { display: inline-block; min-width: 1.4em; padding: 0 5px; margin-left: 2px; border-radius: 999px; background: var(--accent); color: var(--sur-accent); font-size: 0.78rem; text-align: center; }
 
 /* --- jours --- */
-.jours { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 10px; scrollbar-width: thin; }
+.jours { display: flex; gap: 6px; overflow-x: auto; padding: 4px 4px 8px; scroll-padding: 0 52px; scrollbar-width: none; scroll-behavior: smooth; }
+.jours::-webkit-scrollbar { display: none; }
+/* Barre des jours collée sous l'en-tête au défilement (demande de Julien, 8 décembre 2026) : on change de jour sans remonter */
+.barre-jours { position: sticky; top: var(--h-entete); z-index: 3; background: var(--fond); padding: 4px 8px 0; margin: 0 -8px 6px; }
+.barre-jours.collee { border-bottom: 1px solid var(--bord); box-shadow: 0 6px 10px -8px rgba(0,0,0,.35); }
+/* Barres qui défilent de côté (jours, cinémas) : une flèche de chaque côté où il reste à voir, sur un fondu */
+/* (les deux barres sont collées : position sticky, qui sert aussi de repère aux flèches) */
+.barre-defile .fleche {
+  position: absolute; top: 0; bottom: 0; z-index: 1; display: none; align-items: center; width: 52px; padding: 0 0 4px;
+  border: 0; background: transparent; color: var(--texte); font-size: 1.5rem; line-height: 1; font-weight: 700;
+}
+.barre-defile .fleche::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+}
+.barre-defile .fleche.gauche { left: 0; justify-content: flex-start; }
+.barre-defile .fleche.gauche::before { background: linear-gradient(to right, var(--fond) 55%, transparent); }
+.barre-defile .fleche.droite { right: 0; justify-content: flex-end; }
+.barre-defile .fleche.droite::before { background: linear-gradient(to left, var(--fond) 55%, transparent); }
+.barre-defile.peut-gauche .fleche.gauche, .barre-defile.peut-droite .fleche.droite { display: flex; }
+.barre-defile .fleche span {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; padding-bottom: 3px; box-sizing: border-box;
+  border: 1px solid var(--bord); background: var(--carte); box-shadow: 0 1px 4px rgba(0,0,0,.25);
+}
+.barre-defile .fleche:hover span { border-color: var(--accent); color: var(--accent); }
 .jours button {
   flex: 0 0 auto; border: 1px solid var(--bord); background: var(--carte); color: var(--texte);
   border-radius: 999px; padding: 6px 14px; font-weight: 600;
@@ -103,10 +129,10 @@ a.horaire:hover { border-color: var(--accent); }
 .horaire i.ap { color: var(--accent); }
 .horaire.nuit b { color: var(--nuit); }
 .cinema { margin-bottom: 28px; }
-.cinema h2 { position: sticky; top: 49px; background: var(--fond); padding: 8px 0; margin: 0; z-index: 1; }
+.cinema h2 { position: sticky; top: calc(var(--h-entete) + var(--h-jours)); background: var(--fond); padding: 8px 0; margin: 0; z-index: 1; }
 .cinema h2 small { color: var(--discret); font-weight: 400; font-size: 0.85rem; }
 /* rubriques de la vue par film (Nouveautés, Avant-premières, Reprises, En salles) */
-.rubrique { scroll-margin-top: 49px; }
+.rubrique { scroll-margin-top: calc(var(--h-entete) + var(--h-jours)); }
 .aide-rubrique { margin: 4px 0 2px; }
 .raccourcis-rubriques { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
 .raccourcis-rubriques[hidden] { display: none; }
@@ -518,10 +544,12 @@ body:has(.panneau[open]) { overflow: hidden; }
   .titre-page .segment { order: 3; }
 }
 
-/* --- vue par salle : pastilles des cinémas, collées sous l'en-tête ; les titres des salles se collent juste dessous --- */
+/* --- vue par salle : pastilles des cinémas, collées sous la barre des jours ; les titres des salles se collent juste dessous.
+   Des flèches font défiler les pastilles quand elles ne tiennent pas (demande de Julien, 8 décembre 2026 : 9 salles) --- */
+.barre-cinemas { position: sticky; top: calc(var(--h-entete) + var(--h-jours)); z-index: 2; background: var(--fond); margin: 0 -8px 4px; padding: 0 8px; border-bottom: 1px solid var(--bord); background-clip: padding-box; }
 .pastilles-salles {
-  position: sticky; top: 49px; z-index: 2; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
-  background: var(--fond); padding: 6px 0 8px; margin: 0 0 4px; border-bottom: 1px solid var(--bord); height: 46px; box-sizing: border-box;
+  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth;
+  padding: 6px 0 8px; height: 46px; box-sizing: border-box;
 }
 .pastilles-salles::-webkit-scrollbar { display: none; }
 .pastilles-salles button {
@@ -531,5 +559,5 @@ body:has(.panneau[open]) { overflow: hidden; }
 .pastilles-salles button:hover { border-color: var(--accent); color: var(--accent); }
 #programme .pastilles-salles button[aria-current] { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); }
 .pastilles-salles small { color: inherit; opacity: .6; font-weight: 400; }
-.cinema.avec-pastilles { scroll-margin-top: 95px; }
-.cinema.avec-pastilles h2 { top: 95px; }
+.cinema.avec-pastilles { scroll-margin-top: calc(var(--h-entete) + var(--h-jours) + 47px); }
+.cinema.avec-pastilles h2 { top: calc(var(--h-entete) + var(--h-jours) + 47px); }
