@@ -83,3 +83,9 @@ test("première connexion : les films déjà vus des deux appareils s'additionne
     { vus: x([{ film: "2", titre: "B" }, { film: "1", titre: "A" }], 10) }, { premiere: true, maintenant: 99 });
   assert.deepEqual(JSON.parse(r.donnees.vus.v).map(v => v.film), ["2", "1", "3"]);
 });
+
+test("première connexion : les films qui ne m'intéressent pas s'additionnent aussi", () => {
+  const r = fusionner({ ecartes: x([{ film: "7", titre: "G" }], 50) },
+    { ecartes: x([{ film: "8", titre: "H" }, { film: "7", titre: "G" }], 10) }, { premiere: true, maintenant: 99 });
+  assert.deepEqual(JSON.parse(r.donnees.ecartes.v).map(v => v.film), ["8", "7"]);
+});

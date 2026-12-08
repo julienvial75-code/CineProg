@@ -46,7 +46,7 @@
         <label class="bascule" title="Voir les séances de tous les cinémas de Paris et d'à côté, pas seulement de tes salles"><input type="checkbox" id="tous"> Tous les cinémas</label>
         <label class="bascule"><input type="checkbox" id="vo"> VO seulement</label>
         <label class="bascule" id="bascule-creneaux" hidden><input type="checkbox" id="hors-creneaux"> Quand je ne suis pas libre</label>
-        <label class="bascule" id="bascule-revoir" hidden title="Montrer aussi les films déjà ajoutés à ton calendrier un autre jour, et ceux que tu as déjà vus"><input type="checkbox" id="revoir"> Revoir les films vus</label>
+        <label class="bascule" id="bascule-revoir" hidden title="Montrer aussi les films déjà vus, ceux qui ne t'intéressent pas et ceux déjà ajoutés à ton calendrier un autre jour"><input type="checkbox" id="revoir"> Revoir les films masqués</label>
         <span class="note-filtres">Les filtres peuvent cacher des séances.</span>
       </div>
       <p class="aide-liste" id="aide-liste" hidden>Touche un horaire pour commencer ta journée : on te propose ensuite ce qui peut s'enchaîner, trajet compris.
@@ -57,7 +57,7 @@
       <p class="note-annonce" id="note-annonce" hidden></p>
       <p class="note-annonce" id="note-recherche" hidden></p>
       <div id="programme"></div>
-      <!-- Le détail (combien de séances, ce qui est masqué et pourquoi, films déjà vus) vient après les films :
+      <!-- Le détail (combien de séances, ce qui est masqué et pourquoi, films déjà vus ou écartés) vient après les films :
            la page commence par les lieux, les horaires et les films -->
       <footer class="pied-seances" id="pied-seances">
         <p class="resume" id="resume" aria-live="polite"></p>
@@ -65,6 +65,10 @@
         <details class="vus" id="vus" hidden>
           <summary id="resume-vus"></summary>
           <ul id="liste-vus"></ul>
+        </details>
+        <details class="vus" id="ecartes" hidden>
+          <summary id="resume-ecartes"></summary>
+          <ul id="liste-ecartes"></ul>
         </details>
       </footer>
 
