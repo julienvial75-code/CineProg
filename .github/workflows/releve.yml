@@ -1,28 +1,35 @@
 # Relevé des horaires des cinémas de Paris (releve/index.js), vers la base Firestore lue par le site.
-#  - Passage complet le mardi à 9 h 07 (heure de Paris en hiver ; 10 h 07 en été) : tous les cinémas, 8 jours, ≈ 1 000 pages
-#    espacées de 10 s (2 à 3 h). Les programmes de la semaine (mercredi → mardi) sortent le mardi.
-#  - Jours lointains le mercredi et le samedi à 11 h 37 : tous les cinémas, de la fin de la semaine publiée jusqu'à 4 semaines
-#    (avant-premières, reprises, ciné-clubs déjà annoncés). Les jours « rien jusqu'au … » d'AlloCiné sont sautés.
-#  - Vérification chaque matin à 5 h 17 : aujourd'hui et demain (séances ajoutées ou annulées), plus les jours à relire.
-#    Rattrapages à 10 h 17, 12 h 47, 15 h 17 et 17 h 47 ; jours lointains rattrapés le jeudi et le dimanche à 13 h 37.
-#  - Le planificateur de GitHub retarde ou saute parfois des passages (vu sur Séquence-Plan) : chaque passage a des
-#    rattrapages plus tard, qui s'arrêtent aussitôt si le travail est déjà fait (SAUTER_SI_FAIT).
+#  - Le planificateur de GitHub lance les passages avec des heures de retard, voire en saute (le 7 décembre 2026, celui de
+#    12 h 47 est parti à 1 h 48 le lendemain et le passage complet du mardi n'était toujours pas lancé à 10 h 30). Chaque passage
+#    planifié est donc « auto » : releve/choisir.js regarde l'heure réelle et l'état de la base, et choisit (choisirPassage
+#    dans releve/plan.js) :
+#      1. le passage complet (tous les cinémas, 8 jours, ≈ 1 000 pages espacées de 10 s, 2 à 3 h) si la semaine n'est pas
+#         encore relevée, à partir du mardi 9 h (heure de Paris), quand AlloCiné a publié le programme mercredi → mardi ;
+#      2. sinon la vérification du jour (aujourd'hui et demain, plus les jours à relire) si aucune n'a commencé depuis 5 h,
+#         et le mardi une seconde à partir de 15 h (salles qui publient leur programme en retard) ;
+#      3. sinon les jours lointains (jusqu'à 4 semaines) s'ils n'ont pas été relevés depuis le dernier mercredi ou samedi ;
+#      4. sinon rien (le passage s'arrête en quelques secondes).
+#    Beaucoup de passages planifiés, surtout le mardi, pour qu'au moins un parte à temps malgré les retards.
 #  - Sur une pull request qui touche releve/ : un essai sur 3 cinémas, sans rien écrire, pour vérifier qu'AlloCiné répond.
+#  - À la main (onglet Actions) : le mode choisi, sans tenir compte de l'état.
 # Dépôt public : les minutes GitHub Actions sont gratuites et illimitées.
 name: Relevé des horaires
 
 on:
   schedule:
-    - cron: "17 4 * * *"     # vérification quotidienne
-    - cron: "17 9 * * *"     # rattrapage de la vérification quotidienne (après 9 h UTC : le quota gratuit de Firebase repart à 8 h UTC)
-    - cron: "47 11 * * *"    # autres rattrapages : le 5 décembre 2026, GitHub n'a lancé aucun des passages du matin
+    - cron: "17 4 * * *"      # heures UTC (heure de Paris - 1 en hiver, - 2 en été)
+    - cron: "47 6 * * *"
+    - cron: "17 9 * * *"      # après 9 h UTC, le quota gratuit de Firebase est reparti (8 h UTC)
+    - cron: "47 11 * * *"
     - cron: "17 14 * * *"
     - cron: "47 16 * * *"
-    - cron: "7 8 * * 2"      # passage complet du mardi
-    - cron: "7 13 * * 2"     # rattrapage du passage complet
-    - cron: "7 5 * * 3"      # second rattrapage, mercredi matin
-    - cron: "37 10 * * 3,6"  # jours lointains (jusqu'à 4 semaines), mercredi et samedi
-    - cron: "37 12 * * 4,0"  # rattrapage des jours lointains, jeudi et dimanche (s'arrête si le passage de la veille a eu lieu)
+    - cron: "17 19 * * *"
+    - cron: "7 8 * * 2"       # le mardi, en plus : passage complet dès 9 h de Paris, puis relances si GitHub tarde
+    - cron: "37 8 * * 2"
+    - cron: "7 10 * * 2"
+    - cron: "37 10 * * 2"
+    - cron: "7 13 * * 2"
+    - cron: "37 14 * * 2"
   pull_request:
     paths: ["releve/**", ".github/workflows/releve.yml"]
   workflow_dispatch:
@@ -37,7 +44,7 @@ on:
         type: boolean
         default: false
 
-# jamais deux relevés en même temps (un rattrapage qui démarre pendant un passage attend la fin, puis s'arrête)
+# jamais deux relevés en même temps (un passage planifié qui arrive pendant un autre attend la fin, puis choisit d'après l'état)
 concurrency:
   group: releve-${{ github.event_name == 'pull_request' && github.head_ref || 'base' }}
   cancel-in-progress: false
@@ -63,15 +70,9 @@ jobs:
           CHOIX: ${{ inputs.mode }}
         run: |
           case "$EVENEMENT|$CRON" in
-            "schedule|17 4 * * *") echo "mode=quotidien" >> "$GITHUB_OUTPUT"; echo "sauter=0" >> "$GITHUB_OUTPUT" ;;
-            "schedule|17 9 * * *"|"schedule|47 11 * * *"|"schedule|17 14 * * *"|"schedule|47 16 * * *")
-                                   echo "mode=quotidien" >> "$GITHUB_OUTPUT"; echo "sauter=1" >> "$GITHUB_OUTPUT" ;;
-            "schedule|37 10 * * 3,6"|"schedule|37 12 * * 4,0")
-                                   echo "mode=lointain" >> "$GITHUB_OUTPUT"; echo "sauter=1" >> "$GITHUB_OUTPUT" ;;
-            "schedule|7 8 * * 2")  echo "mode=complet"   >> "$GITHUB_OUTPUT"; echo "sauter=1" >> "$GITHUB_OUTPUT" ;;
-            "schedule|"*)          echo "mode=complet"   >> "$GITHUB_OUTPUT"; echo "sauter=1" >> "$GITHUB_OUTPUT" ;;
-            "pull_request|"*)      echo "mode=essai"     >> "$GITHUB_OUTPUT"; echo "sauter=0" >> "$GITHUB_OUTPUT" ;;
-            *)                     echo "mode=${CHOIX:-quotidien}" >> "$GITHUB_OUTPUT"; echo "sauter=0" >> "$GITHUB_OUTPUT" ;;
+            "schedule|"*)          echo "mode=auto"   >> "$GITHUB_OUTPUT" ;;
+            "pull_request|"*)      echo "mode=essai"  >> "$GITHUB_OUTPUT" ;;
+            *)                     echo "mode=${CHOIX:-quotidien}" >> "$GITHUB_OUTPUT" ;;
           esac
       - if: steps.mode.outputs.mode != 'essai'
         run: npm ci --no-audit --no-fund
@@ -81,9 +82,14 @@ jobs:
           MODE: lointain
           DRY_RUN: "1"
           LOINTAIN_CINEMAS: C0159,C2954,C0179,C0073,C0004,C1559
-      - run: node index.js
+      - id: auto
+        if: steps.mode.outputs.mode == 'auto'
+        run: node choisir.js
         env:
-          MODE: ${{ steps.mode.outputs.mode }}
-          SAUTER_SI_FAIT: ${{ steps.mode.outputs.sauter }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - if: steps.auto.outputs.mode != 'rien'
+        run: node index.js
+        env:
+          MODE: ${{ steps.mode.outputs.mode == 'auto' && steps.auto.outputs.mode || steps.mode.outputs.mode }}
           DRY_RUN: ${{ inputs.a_blanc && '1' || '0' }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

@@ -167,3 +167,31 @@ test("bilan du passage lointain : écrire, effacer, ne pas toucher", () => {
   // sauté, vide, refus après le dernier jour avec séances : effacés ; refus douteux (avant le 23) et panne : gardés
   assert.deepEqual([...aEffacer].sort(), ["A|2026-12-21", "A|2026-12-24", "A|2026-12-26"]);
 });
+
+test("choix du passage planifié d'après l'heure réelle (passages GitHub en retard)", async () => {
+  const { choisirPassage } = await import("../releve/plan.js");
+  const fini = (jour, debut) => ({ jour, debut, fin: debut, termine: true });
+  const avant = { complet: { semaine: "2026-12-02", debut: "2026-12-03T08:00:00Z", termine: true }, lointain: fini("2026-12-06", "2026-12-06T20:51:00Z") };
+  // mardi 8 décembre, 1 h 48 de Paris : passage de la veille en retard → pas de complet si tôt, ni de vérification avant 5 h
+  assert.equal(choisirPassage(new Date("2026-12-08T00:48:00Z"), avant).mode, null);
+  // une vérification partie à 1 h 48 ne compte pas : celle de 7 h (Paris) a lieu
+  const nuit = { ...avant, quotidien: fini("2026-12-08", "2026-12-08T00:48:00Z") };
+  assert.equal(choisirPassage(new Date("2026-12-08T06:00:00Z"), nuit).mode, "quotidien");
+  // mardi 10 h de Paris : le passage complet de la semaine du 9
+  const matin = { ...avant, quotidien: fini("2026-12-08", "2026-12-08T05:00:00Z") };
+  assert.equal(choisirPassage(new Date("2026-12-08T09:00:00Z"), matin).mode, "complet");
+  // le complet fait à 10 h vaut vérification jusqu'à 15 h, puis relecture de l'après-midi, une seule fois
+  const apres = { ...matin, complet: { semaine: "2026-12-09", debut: "2026-12-08T09:00:00Z", termine: true } };
+  assert.equal(choisirPassage(new Date("2026-12-08T12:00:00Z"), apres).mode, null);
+  assert.equal(choisirPassage(new Date("2026-12-08T14:30:00Z"), apres).mode, "quotidien");
+  assert.equal(choisirPassage(new Date("2026-12-08T18:00:00Z"), { ...apres, quotidien: fini("2026-12-08", "2026-12-08T14:30:00Z") }).mode, null);
+  // complet du mardi manqué en entier : rattrapé le mercredi dès la nuit
+  assert.equal(choisirPassage(new Date("2026-12-09T01:00:00Z"), matin).mode, "complet");
+  // mercredi : vérification d'abord, puis jours lointains à partir de 9 h, une fois
+  const mer = { ...apres, quotidien: fini("2026-12-09", "2026-12-09T05:00:00Z") };
+  assert.equal(choisirPassage(new Date("2026-12-09T07:00:00Z"), mer).mode, null);
+  assert.equal(choisirPassage(new Date("2026-12-09T09:30:00Z"), mer).mode, "lointain");
+  assert.equal(choisirPassage(new Date("2026-12-10T09:30:00Z"), { ...mer, quotidien: fini("2026-12-10", "2026-12-10T05:00:00Z"), lointain: fini("2026-12-09", "2026-12-09T09:30:00Z") }).mode, null);
+  // lointain du mercredi manqué : rattrapé le jeudi
+  assert.equal(choisirPassage(new Date("2026-12-10T09:30:00Z"), { ...mer, quotidien: fini("2026-12-10", "2026-12-10T05:00:00Z") }).mode, "lointain");
+});

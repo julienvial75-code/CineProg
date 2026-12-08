@@ -33,9 +33,10 @@ Plan détaillé : document « Ciné Prog — plan détaillé » (ancien nom du s
   - `cinemas.js` : les 107 lieux de Paris intra-muros connus d'AlloCiné (ajouter une ligne pour un nouveau cinéma) ;
   - `allocine.js` : le connecteur AlloCiné (seul fichier à changer pour passer aux sources officielles des exploitants) ;
   - `plan.js` : ce que lit chaque passage et ce qu'il faut relire ;
-  - `index.js` : le relevé lui-même, qui écrit dans Firestore.
-  Passage complet le mardi matin (8 jours, environ 1 000 pages espacées de 10 s, 2 à 3 h) et vérification chaque matin
-  (aujourd'hui et demain, plus les programmes publiés en retard). Lancement à la main : onglet Actions › Relevé des horaires › Run workflow.
+  - `index.js` : le relevé lui-même, qui écrit dans Firestore ;
+  - `choisir.js` : choisit le passage des relevés planifiés d'après l'heure réelle (GitHub les lance souvent des heures en retard).
+  Passage complet le mardi dès 9 h (8 jours, environ 1 000 pages espacées de 10 s, 2 à 3 h), vérification chaque matin
+  (aujourd'hui et demain, plus les programmes publiés en retard) et une seconde le mardi après 15 h. Lancement à la main : onglet Actions › Relevé des horaires › Run workflow.
 - `tests/` : tests automatisés (`cd tests && npm test`), lancés par GitHub à chaque envoi.
   `tests/outils/base-factice.mjs` imite la base pour regarder le site avec Playwright : **toute capture d'écran ou vérification automatisée
   doit l'utiliser**, jamais la vraie base (le 3 décembre 2026, des captures répétées ont épuisé le quota gratuit de 50 000 lectures par jour).
