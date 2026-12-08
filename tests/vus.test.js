@@ -1,7 +1,7 @@
 // Tests des films déjà vus (web/logique/vus.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lireVus, marquerVu, retirerVu, sansFilmsVus, estVu, MAX_VUS } from "../web/logique/vus.js";
+import { lireVus, marquerVu, retirerVu, sansFilmsVus, estVu, MAX_VUS, oublierHorsProgramme } from "../web/logique/vus.js";
 
 test("lecture : texte illisible ou vide → liste vide", () => {
   assert.deepEqual(lireVus(null), []);
@@ -32,4 +32,22 @@ test("retirer et filtrer les séances", () => {
   assert.deepEqual(sansFilmsVus(seances, vus).map(s => s.film), [11]);
   assert.deepEqual(sansFilmsVus(seances, retirerVu(vus, 10)).map(s => s.film), [10, 11]);
   assert.equal(sansFilmsVus(seances, []), seances);
+});
+
+test("dates : entrées anciennes datées du jour, dates gardées, marquage daté", () => {
+  assert.deepEqual(lireVus(JSON.stringify([{ film: 1, titre: "A" }, { film: 2, le: "2025-03-02" }]), "2026-12-08"),
+    [{ film: "1", titre: "A", le: "2026-12-08" }, { film: "2", titre: "", le: "2025-03-02" }]);
+  assert.deepEqual(marquerVu([], { film: 3 }, "2026-12-08")[0], { film: "3", titre: "", le: "2026-12-08" });
+});
+
+test("un film qui n'est plus au programme est effacé (sauf marqué depuis moins d'une semaine)", () => {
+  const liste = [
+    { film: "1", titre: "Encore au programme", le: "2026-10-01" },
+    { film: "2", titre: "Parti", le: "2026-11-01" },
+    { film: "3", titre: "Marqué hier", le: "2026-12-07" },
+    { film: "4", titre: "Sans date" },
+  ];
+  assert.deepEqual(oublierHorsProgramme(liste, new Set(["1"]), "2026-12-08").map(v => v.film), ["1", "3"]);
+  const tous = new Set(["1", "2", "3", "4"]);
+  assert.equal(oublierHorsProgramme(liste, tous, "2026-12-08"), liste);      // rien d'effacé : même liste, rien à écrire
 });

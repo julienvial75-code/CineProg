@@ -8,7 +8,7 @@ import { isoJour, JOURS, plusJours } from "./logique/jours.js";
 import { lireDispos, erreurDisponibilites } from "./logique/disponibilites.js";
 import { lireEmpechements, erreurEmpechement, empechementsAVenir, quandEmpechement } from "./logique/empechements.js";
 import { finSeance, plageSeance, enchainementsPossibles, programmesDuJour, seancesCompatibles, lireReglages, completerReglages, bornesAttente, memeSeance, verifierSeance } from "./logique/enchainements.js";
-import { lireVus, idsVus, marquerVu, retirerVu } from "./logique/vus.js";
+import { lireVus, idsVus, marquerVu, retirerVu, oublierHorsProgramme } from "./logique/vus.js";
 import { lienReservation } from "./logique/reservation.js";
 import { CLES, fusionner, exportDonnees } from "./logique/synchro.js";
 import { lireEpingles, versEpingle, cleEpingle, estEpinglee, basculerEpingle, filmsProgrammesAilleurs, nbAVenir, seancesDuJour, semainesCalendrier, fichierIcs, MAX_PAR_JOUR } from "./logique/calendrier.js";
@@ -48,6 +48,13 @@ const compte = {
   confirmer: false,         // premier clic sur « Supprimer mon compte » fait
 };
 function lireDates() { try { return JSON.parse(localStorage.getItem("cineprog._dates") || "{}") || {}; } catch { return {}; } }
+// Films vus ou écartés (logique/vus.js). Une liste d'avant le 8 déc. 2026 (entrées sans date) est datée du jour et
+// réécrite une fois, sans changer la date de la clé : elle ne prend pas le pas sur celle du compte.
+function lireListe(cle) {
+  const texte = memoire.lire(cle), liste = lireVus(texte, isoJour(new Date()));
+  if (texte && JSON.stringify(liste) !== texte) memoire.ecrire(cle, JSON.stringify(liste), { date: lireDates()[cle] || Date.now() });
+  return liste;
+}
 const etat = {
   salles: lireSalles(memoire.lire("salles")),
   vue: memoire.lire("vue") === "salle" ? "salle" : "film",
@@ -70,8 +77,8 @@ const etat = {
   // séances épinglées sur le calendrier (étape 7), par jour : { "AAAA-MM-JJ": [{ cinema, film, heure, titre, duree, v, f, n, r }] }.
   // Clé « soirees » : celle des journées composées de l'étape 6, qui deviennent les séances épinglées de ces jours-là.
   soirees: lireEpingles(memoire.lire("soirees"), isoJour(new Date())),
-  vus: lireVus(memoire.lire("vus")),       // films déjà vus, masqués partout
-  ecartes: lireVus(memoire.lire("ecartes")),   // films qui ne m'intéressent pas : masqués partout, même format que les vus
+  vus: lireListe("vus"),            // films déjà vus, masqués partout tant qu'ils sont au programme (logique/vus.js)
+  ecartes: lireListe("ecartes"),    // films qui ne m'intéressent pas : même format et même règle que les vus
   revoir: false,            // « Revoir les films masqués » : ne plus masquer les films vus, écartés ni ceux programmés un autre jour
   plusIdees: false,         // montrer toutes les idées de programmes, pas seulement les 2 premières
 };
@@ -86,8 +93,8 @@ function rechargerEtat() {
   etat.reglages = lireReglages(memoire.lire("reglages"));
   etat.nbFilms = [2, 3].includes(Number(memoire.lire("nbFilms"))) ? Number(memoire.lire("nbFilms")) : 0;
   etat.soirees = lireEpingles(memoire.lire("soirees"), auj);
-  etat.vus = lireVus(memoire.lire("vus"));
-  etat.ecartes = lireVus(memoire.lire("ecartes"));
+  etat.vus = lireListe("vus");
+  etat.ecartes = lireListe("ecartes");
   etat.trajets = null;
   appliquerDecor(memoire.lire("decor"));
 }
@@ -329,8 +336,20 @@ function lireIndexFilms() {
   chargerIndexFilms().then(i => {
     if (!indexValide(i)) return;
     seancesIndex = seancesParJour(i);
+    oublierFilmsPartis(i);
     afficherSeances({ sansCharger: true });
   });
+}
+// Un « Déjà vu » ou un « Pas pour moi » ne vaut que tant que le film est au programme (logique/vus.js) : à chaque visite,
+// les films qui n'ont plus aucune séance dans l'index sont effacés des deux listes. Rien n'est écrit si rien ne change.
+// Un index presque vide (relevé en panne) n'efface rien.
+function oublierFilmsPartis(index) {
+  if ((index.films || []).length < 5) return;
+  const auProgramme = new Set(index.films.map(f => String(f.id))), auj = aujourdhui();
+  const vus = oublierHorsProgramme(etat.vus, auProgramme, auj);
+  if (vus !== etat.vus) { etat.vus = vus; enregistrerVus(); }
+  const ecartes = oublierHorsProgramme(etat.ecartes, auProgramme, auj);
+  if (ecartes !== etat.ecartes) { etat.ecartes = ecartes; enregistrerEcartes(); }
 }
 // Séances d'un jour qui passent les mêmes filtres que la liste (afficherSeances) : séances « gardées ».
 function seancesGardees(seances, jour) {
@@ -729,7 +748,7 @@ $("programme").addEventListener("click", (ev) => {
   if (remettreE) { remettreEcarte(remettreE.dataset.remettreEcarte); return; }
   const ecarter = ev.target.closest("[data-ecarter]");
   if (ecarter) {
-    etat.ecartes = marquerVu(etat.ecartes, { film: ecarter.dataset.ecarter, titre: ecarter.dataset.titre });
+    etat.ecartes = marquerVu(etat.ecartes, { film: ecarter.dataset.ecarter, titre: ecarter.dataset.titre }, aujourdhui());
     enregistrerEcartes();
     afficherSeances({ sansCharger: true });
     toast(`« ${echapper(ecarter.dataset.titre)} » ${etat.revoir ? "est noté comme pas pour toi" : "ne te sera plus proposé"}. <button type="button" class="lien-toast" data-annuler-ecarte="${echapper(ecarter.dataset.ecarter)}">Annuler</button>`);
@@ -737,7 +756,7 @@ $("programme").addEventListener("click", (ev) => {
   }
   const vu = ev.target.closest("[data-vu]");
   if (vu) {
-    etat.vus = marquerVu(etat.vus, { film: vu.dataset.vu, titre: vu.dataset.titre });
+    etat.vus = marquerVu(etat.vus, { film: vu.dataset.vu, titre: vu.dataset.titre }, aujourdhui());
     enregistrerVus();
     afficherSeances({ sansCharger: true });
     toast(`« ${echapper(vu.dataset.titre)} » est ${etat.revoir ? "noté comme vu" : "masqué"}. <button type="button" class="lien-toast" data-annuler-vu="${echapper(vu.dataset.vu)}">Annuler</button>`);
