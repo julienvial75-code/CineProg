@@ -8,7 +8,7 @@
 //   MODE=essai      quelques cinémas, aujourd'hui et demain, rien n'est écrit (aucun secret nécessaire) : vérifie qu'AlloCiné répond
 //
 // Variables : FIREBASE_SERVICE_ACCOUNT (clé du compte de service, secret GitHub), DRY_RUN=1 (tout lire, ne rien écrire),
-// PAUSE_MS (pause entre deux pages), SAUTER_SI_FAIT=1 (passage de rattrapage : s'arrête si la semaine, ou la journée, est déjà relevée),
+// PAUSE_MS (pause entre deux pages), SAUTER_SI_FAIT=1 (s'arrête si la semaine, ou la journée, est déjà relevée ; les passages planifiés choisissent plutôt leur mode avec choisir.js),
 // ESSAI_CINEMAS (identifiants séparés par des virgules, mode essai).
 //
 // Base Firestore (lisible par le site, voir firestore.rules) :
@@ -421,7 +421,7 @@ if (MODE === "quotidien") {
       await ecrireListeCinemas([...listeAvant, ...fiches.map(c => ({ id: c.id, nom: c.nom, adresse: c.adresse, arrondissement: c.arrondissement, actif: neufs.actifs.has(c.id) }))]);
       noter(`Nouveaux cinémas ajoutés à la liste du site : ${fiches.map(c => `${c.nom}${neufs.actifs.has(c.id) ? "" : " (aucune séance trouvée)"}`).join(", ")}.`);
     }
-    await etatRef.set({ quotidien: { jour: aujourdhui, fin: new Date().toISOString(), termine: true, jours: n, seances: compterSeances(r.lus, aEcrire), manques, aRelire: aRelire.length, erreur: null } }, { merge: true });
+    await etatRef.set({ quotidien: { jour: aujourdhui, debut: maintenant.toISOString(), fin: new Date().toISOString(), termine: true, jours: n, seances: compterSeances(r.lus, aEcrire), manques, aRelire: aRelire.length, erreur: null } }, { merge: true });
   }
   noter(`${aEcrire.size} jours de cinéma enregistrés (${compterSeances(r.lus, aEcrire)} séances) ; ${r.pages + rattrapes} pages lues en ${duree()} ; ${manques} sans réponse (${refusRien} refus « rien de publié » ignorés) ; ${aRelire.length} jours encore à relire ; ${efface} jours passés effacés ; ${nbDoubles} films proposés en VO et en VF.`);
   if (DRY_RUN) noter("Essai à blanc : rien n'a été écrit dans la base.");

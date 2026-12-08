@@ -173,3 +173,48 @@ export function bilanLointain(resultats, existants = new Set()) {
   }
   return { aEcrire, aEffacer };
 }
+
+// Heure de Paris (0 à 23) d'un instant.
+export const heureParis = (d) => Number(d.toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" }).slice(0, 2));
+// Le programme de la semaine sort le mardi matin sur AlloCiné : pas de passage complet avant cette heure-là.
+export const HEURE_COMPLET = 9;
+// Une vérification quotidienne ne compte pour la journée que si elle a commencé après cette heure (avant, les cinémas n'ont
+// pas encore mis à jour la journée ; le 8 décembre 2026, un passage de la veille parti à 1 h 48 bloquait tous ceux du jour).
+export const HEURE_QUOTIDIEN = 5;
+// Le mardi, une seconde vérification l'après-midi, après le passage complet : relit demain (le mercredi) et les jours encore
+// « pas publiés » des salles qui sortent leur programme en retard.
+export const HEURE_RELECTURE_MARDI = 15;
+export const HEURE_LOINTAIN = 9;
+
+/**
+ * Passage à faire maintenant, d'après l'heure réelle et l'état des derniers passages (etat/releve). Utilisé par les passages
+ * planifiés (MODE=auto) : le planificateur de GitHub les lance souvent des heures en retard (le 7 décembre 2026, celui de
+ * 12 h 47 est parti à 1 h 48 le lendemain), donc l'heure prévue ne dit rien du travail à faire.
+ * Ordre : passage complet de la semaine, puis vérification du jour, puis jours lointains.
+ * @param maintenant Date ; etat : contenu de etat/releve ({ complet, quotidien, lointain })
+ * @returns { mode: "complet" | "quotidien" | "lointain" | null, raison }
+ */
+export function choisirPassage(maintenant, etat = {}) {
+  const jour = isoParis(maintenant), heure = heureParis(maintenant), js = jourSemaine(jour);
+  const debutParis = (iso) => iso ? { jour: isoParis(new Date(iso)), heure: heureParis(new Date(iso)) } : null;
+
+  const semaine = semaineVisee(jour);
+  const completFait = etat.complet?.semaine === semaine && etat.complet?.termine;
+  if (!completFait && !(js === 2 && heure < HEURE_COMPLET)) return { mode: "complet", raison: `semaine du ${semaine} pas encore relevée` };
+
+  const seuil = js === 2 && heure >= HEURE_RELECTURE_MARDI ? HEURE_RELECTURE_MARDI : HEURE_QUOTIDIEN;
+  const q = etat.quotidien, d = debutParis(q?.debut || q?.fin);   // (fin seule : passages d'avant le 8 décembre 2026)
+  const quotidienFait = q?.jour === jour && q?.termine && d?.jour === jour && d.heure >= seuil;
+  // le passage complet relit aussi aujourd'hui et demain : il vaut vérification s'il a commencé après le seuil
+  const c = debutParis(etat.complet?.debut);
+  const completVaut = completFait && c?.jour === jour && c.heure >= seuil;
+  if (!quotidienFait && !completVaut && heure >= HEURE_QUOTIDIEN) return { mode: "quotidien", raison: seuil === HEURE_RELECTURE_MARDI ? "relecture du mardi après-midi" : `vérification du ${jour}` };
+
+  // jours lointains : le mercredi et le samedi (ou plus tard si ces passages ont été manqués)
+  let dernier = jour;
+  while (![3, 6].includes(jourSemaine(dernier)) || (dernier === jour && heure < HEURE_LOINTAIN)) dernier = plusJours(dernier, -1);
+  const lointainFait = etat.lointain?.termine && etat.lointain?.jour >= dernier;
+  if (!lointainFait) return { mode: "lointain", raison: `jours lointains du ${dernier} pas encore relevés` };
+
+  return { mode: null, raison: "tout est à jour" };
+}
