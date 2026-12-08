@@ -64,7 +64,9 @@ const etat = {
   tous: memoire.lire("tous") === "1",
   dispos: lireDispos(memoire.lire("dispos")),
   empechements: lireEmpechements(memoire.lire("empechements"), isoJour(new Date())),
-  horsCreneaux: false,      // montrer aussi, barrées, les séances où l'on n'est pas libre
+  // « Seulement quand je suis libre » : décochée (par défaut), toutes les séances restent, barrées avec la raison quand on
+  // n'est pas libre ; cochée, ces séances sont masquées. Gardée dans ce navigateur, comme « Tous les cinémas ».
+  libre: memoire.lire("libre") === "1",
   jour: null,
   texteFilm: "",
   texteSalle: "",
@@ -311,8 +313,15 @@ function idsMasques(jour = etat.jour) {
   return ids;
 }
 const filmsMasquesDuJour = () => { const ids = idsMasques(); return new Set(toutes.filter(s => ids.has(String(s.film))).map(s => s.film)); };
-// les créneaux qui limitent les propositions : aucun quand « Quand je ne suis pas libre » est coché, comme pour la liste
-const creneauxProposes = () => etat.horsCreneaux ? { dispos: null, empechements: [] } : { dispos: etat.dispos, empechements: etat.empechements };
+// les créneaux qui limitent les propositions : seulement quand « Seulement quand je suis libre » est cochée, comme pour la
+// liste ; décochée, tout est proposé et les séances où l'on n'est pas libre portent leur raison (raisonPasLibre)
+const creneauxProposes = () => etat.libre ? { dispos: etat.dispos, empechements: etat.empechements } : { dispos: null, empechements: [] };
+// « pas libre », ou le nom de l'empêchement, pour une séance proposée hors des créneaux (case décochée) ; rien sinon
+function raisonPasLibre(s) {
+  if (etat.libre || !aRegle()) return "";
+  const r = raisonHorsCreneau(s, { dispos: etat.dispos, empechements: etat.empechements });
+  return r ? `<i class="raison">${echapper(r.type === "empechement" ? r.texte : "pas libre")}</i>` : "";
+}
 const optionsEnch = () => ({ trajets: etat.trajets || creerTableTrajets(), reglages: etat.reglages, ...creneauxProposes(), exclure: filmsMasquesDuJour() });
 
 // Les jours : aujourd'hui et les 4 semaines suivantes. Un repère « semaine du … » ouvre chaque semaine de cinéma (mercredi) ;
@@ -323,7 +332,7 @@ const finComplet = () => finProgrammeComplet(aujourdhui(), semaineCompletePublie
 const mercrediDe = (iso) => plusJours(iso, -((new Date(iso + "T12:00:00").getDay() - 3 + 7) % 7));
 
 // La barre ne garde que les jours où les filtres de la liste laissent au moins une séance (salles choisies ou « Tous les
-// cinémas », recherche, « VO seulement », « Quand je ne suis pas libre », films vus ou programmés un autre jour, séances déjà
+// cinémas », recherche, « VO seulement », « Seulement quand je suis libre », films vus ou programmés un autre jour, séances déjà
 // commencées) ; un jour revient dès qu'un changement de filtre y fait réapparaître une séance. Les séances de tous les jours
 // viennent de l'index etat/films (web/logique/index-films.js) : une lecture par visite, jamais une par jour ni par salle.
 // Sans index (pas encore écrit, base injoignable), la barre garde tous les jours.
@@ -357,12 +366,12 @@ function seancesGardees(seances, jour) {
   const choisies = etat.tous ? null : new Set([...etat.salles, ...cinemasDuTexte()]);
   const l = seances.filter(s => (!choisies || choisies.has(s.cinema)) && !masques.has(String(s.film)));
   const filtrees = filtrerSeances(l, { vo: etat.vo, doublesConnus: doublesParis, texte: etat.texteFilm, cinemas: cinemasDuTexte(), maintenant: jour === aujourdhui() ? maintenantMinutes() : null });
-  if (etat.horsCreneaux) return filtrees;
+  if (!etat.libre) return filtrees;
   const creneaux = { dispos: etat.dispos, empechements: etat.empechements };
   return filtrees.filter(s => !raisonHorsCreneau(s, creneaux));
 }
 const filtresActifs = () => [etat.texteFilm.trim() && "la recherche", etat.vo && "« VO seulement »", !etat.tous && "tes salles",
-  !etat.revoir && etat.vus.length && "les films déjà vus", !etat.revoir && etat.ecartes.length && "les films qui ne t'intéressent pas", aRegle() && !etat.horsCreneaux && "tes créneaux"].filter(Boolean);
+  !etat.revoir && etat.vus.length && "les films déjà vus", !etat.revoir && etat.ecartes.length && "les films qui ne t'intéressent pas", aRegle() && etat.libre && "tes créneaux"].filter(Boolean);
 
 // Renvoie true si le jour affiché a changé (le jour choisi n'a plus de séance avec ces filtres, ou en a de nouveau).
 function afficherJours() {
@@ -421,7 +430,7 @@ $("cherche-film").addEventListener("input", (ev) => {
   if (etat.tous || cinemasEnPlus().join(",") === enPlusCharges) { afficherSeances({ sansCharger: true }); return; }
   minuteurCherche = setTimeout(() => afficherSeances(), 350);
 });
-$("hors-creneaux").addEventListener("change", (ev) => { etat.horsCreneaux = ev.target.checked; afficherSeances({ sansCharger: true }); });
+$("seulement-libre").addEventListener("change", (ev) => { etat.libre = ev.target.checked; memoire.ecrire("libre", etat.libre ? "1" : "0"); afficherSeances({ sansCharger: true }); });
 $("revoir").addEventListener("change", (ev) => { etat.revoir = ev.target.checked; afficherSeances({ sansCharger: true }); });
 $("tous").addEventListener("change", (ev) => { etat.tous = ev.target.checked; memoire.ecrire("tous", etat.tous ? "1" : "0"); afficherSeances(); });
 $("vo").addEventListener("change", (ev) => { etat.vo = ev.target.checked; memoire.ecrire("vo", etat.vo ? "1" : "0"); afficherSeances({ sansCharger: true }); });
@@ -485,7 +494,7 @@ const boutonVu = (f) => {
 };
 
 // un horaire : le toucher ajoute la séance à la journée (et au calendrier), ou l'en retire. Version, format, avant-première ;
-// fin du film au survol. Hors de tes créneaux (montrée seulement à la demande) : barrée, avec la raison.
+// fin du film au survol. Hors de tes créneaux (masquée seulement par « Seulement quand je suis libre ») : barrée, avec la raison.
 // Qui chevauche une séance déjà dans la journée : barrée aussi, avec « pendant <film> ».
 function horaire(s, chaine) {
   const fin = finSeance(s, etat.reglages);
@@ -567,7 +576,7 @@ async function afficherSeances({ sansCharger = false } = {}) {
   seancesEnch = filtrerSeances(nonVues, { vo: etat.vo, doublesConnus: doublesParis, maintenant });
   const texteMasques = dessinerVus();
 
-  // --- la liste : disponibilités (séances hors créneaux retirées, ou barrées à la demande), recherche ---
+  // --- la liste : disponibilités (séances hors créneaux barrées, ou retirées à la demande), recherche ---
   const filtrees = filtrerSeances(nonVues, { vo: etat.vo, doublesConnus: doublesParis, texte: etat.texteFilm, cinemas: cinemasDuTexte(), maintenant });
   // séances en VF écartées par « VO seulement » : comptées dans le résumé, pour qu'on sache qu'elles existent
   const nbVF = etat.vo ? filtrerSeances(nonVues, { doublesConnus: doublesParis, texte: etat.texteFilm, cinemas: cinemasDuTexte(), maintenant }).length - filtrees.length : 0;
@@ -576,13 +585,17 @@ async function afficherSeances({ sansCharger = false } = {}) {
   const creneaux = { dispos: etat.dispos, empechements: etat.empechements };
   const notees = filtrees.map(s => ({ ...s, raison: raisonHorsCreneau(s, creneaux) }));
   const nbHors = notees.filter(s => s.raison).length;
-  const gardees = etat.horsCreneaux ? notees : notees.filter(s => !s.raison);
-  $("bascule-creneaux").hidden = !aRegle();
-  $("hors-creneaux").checked = etat.horsCreneaux;
+  // séances qui chevauchent un film de « Ma journée » (barrées « pendant <film> ») : masquées aussi quand la case est cochée
+  const chaine = chaineDuJour();
+  const chevauche = (s) => chaine.length > 0 && !estEpinglee(etat.soirees, s) && verifierSeance(s, chaine, { trajets: etat.trajets, reglages: etat.reglages })?.etat === "conflit";
+  const nbChevauche = etat.libre ? notees.filter(s => !s.raison && chevauche(s)).length : 0;
+  const gardees = etat.libre ? notees.filter(s => !s.raison && !chevauche(s)) : notees;
+  $("bascule-creneaux").hidden = !aRegle() && !chaine.length;
+  $("seulement-libre").checked = etat.libre;
   $("filtre-creneaux").hidden = !aRegle();
   $("filtre-creneaux").innerHTML = aRegle() ? `${nbHors
-    ? `${nbHors} séance${nbHors > 1 ? "s" : ""} hors de tes créneaux ${etat.horsCreneaux ? `${nbHors > 1 ? "sont barrées" : "est barrée"}` : `${nbHors > 1 ? "sont masquées" : "est masquée"}`}.`
-    : "Toutes les séances de ce jour tiennent dans tes créneaux."} <a href="#dispos">Mes dispos</a>` : "";
+    ? `${nbHors} séance${nbHors > 1 ? "s" : ""} hors de tes créneaux ${etat.libre ? `${nbHors > 1 ? "sont masquées" : "est masquée"}` : `${nbHors > 1 ? "sont barrées" : "est barrée"}`}.`
+    : "Toutes les séances de ce jour tiennent dans tes créneaux."}${nbChevauche ? ` ${nbChevauche} séance${nbChevauche > 1 ? "s" : ""} qui chevauche${nbChevauche > 1 ? "nt" : ""} ta journée ${nbChevauche > 1 ? "sont masquées" : "est masquée"}.` : ""} <a href="#dispos">Mes dispos</a>` : "";
   const nbFilms = new Set(gardees.map(s => s.film)).size;
   // recherche d'un film : seuls les cinémas qui le passent ce jour-là (avec les autres filtres) sont comptés et montrés
   const cherche = !!etat.texteFilm.trim();
@@ -597,14 +610,13 @@ async function afficherSeances({ sansCharger = false } = {}) {
     ? `${libelleJour(etat.jour, auj).long} : ${nbFilms} film${nbFilms > 1 ? "s" : ""}, ${gardees.length} séance${gardees.length > 1 ? "s" : ""} ${ouNommes ? ouNommes : cherche && !etat.tous && cinemasEnPlus().length ? `dans ${nbAvec} cinéma${nbAvec > 1 ? "s" : ""}` : etat.tous ? `dans ${cherche ? nbAvec : salles.length} cinéma${(cherche ? nbAvec : salles.length) > 1 ? "s" : ""} de Paris et d'à côté` : cherche && nbAvec < salles.length ? `dans ${nbAvec} de tes ${salles.length} salles` : `dans tes ${salles.length > 1 ? `${salles.length} salles` : "salle"}`}${passees ? ` (${passees} déjà commencée${passees > 1 ? "s" : ""}, masquée${passees > 1 ? "s" : ""})` : ""}.${sansTrajets ? " Temps de trajet indisponibles : seuls les enchaînements dans une même salle sont proposés." : ""}${texteMasques}${texteVF}`
     : "";
 
-  const chaine = chaineDuJour();
   dessinerJournee(chaine);
   majBarreJournee(chaine);
   $("aide-liste").hidden = !gardees.length || chaine.length > 0;
   if (!gardees.length) {
     const pourquoi = etat.texteFilm && cinemasDuTexte().size ? `Pas de séance ce jour-là ${[...cinemasDuTexte()].length > 1 ? "dans les cinémas" : "au cinéma"} ${echapper([...cinemasDuTexte()].slice(0, 3).map(nomCinema).join(", "))}${cinemasDuTexte().size > 3 ? "…" : ""} avec ces réglages.`
       : etat.texteFilm ? `Aucun film ni cinéma ne correspond à « ${echapper(etat.texteFilm)} » ce jour-là.`
-      : nbHors ? "Aucune séance ne tient dans tes créneaux ce jour-là. Coche « Quand je ne suis pas libre » pour les voir quand même."
+      : nbHors ? "Aucune séance ne tient dans tes créneaux ce jour-là. Décoche « Seulement quand je suis libre » pour les voir quand même."
       : etat.vo && toutes.length ? `Aucune séance en VO ce jour-là ${ou}.${nbVF ? ` Décoche « VO seulement » pour voir ${nbVF > 1 ? `les ${nbVF} séances` : "la séance"} en VF.` : ""}`
       : passees ? "Les séances d'aujourd'hui sont terminées. Regarde demain !"
       : toutes.length ? "Tous les films de ce jour-là sont masqués (déjà vus, programmés ou pas pour toi). Coche « Revoir les films masqués » pour les retrouver."
@@ -909,7 +921,7 @@ function enregistrerChaine(chaine) {
 // une étape du programme : heure, film, cinéma (en rouge), puis les boutons
 const etape = (s, actions = "") => `<li class="etape">
   <span class="h">${debutFin(s)}</span>
-  <span class="quoi"><b>${echapper(s.titre)}</b>${s.v ? ` <i>${echapper(s.v)}</i>` : ""}<span class="cine">${echapper(nomCinema(s.cinema))}</span></span>
+  <span class="quoi"><b>${echapper(s.titre)}</b>${s.v ? ` <i>${echapper(s.v)}</i>` : ""}<span class="cine">${echapper(nomCinema(s.cinema))}</span>${raisonPasLibre(s)}</span>
   ${actions ? `<span class="actions-etape">${actions}</span>` : ""}</li>`;
 
 function dessinerJournee(chaine) {
@@ -964,7 +976,7 @@ function candidats(liste, ou) {
     cinema = o.cinema;
     const fin = finSeance(o, etat.reglages);
     return `${titre}<button type="button" class="candidat" data-ajouter="${echapper(cleSeance(o))}">
-      <b>${echapper(o.heure)}</b> <span class="t">${echapper(o.titre)}${o.v ? ` <i>${echapper(o.v)}</i>` : ""}</span>
+      <b>${echapper(o.heure)}</b> <span class="t">${echapper(o.titre)}${o.v ? ` <i>${echapper(o.v)}</i>` : ""}</span>${raisonPasLibre(o)}
       <small>${ou === "apres" ? texteAttente(o.attente) : `${o.attente < 0 ? `tu arrives ${-o.attente} min après l'heure` : `${o.attente} min d'attente ensuite`}`} · ${fin ? `fin vers ${fin}` : "durée inconnue, comptée 2 h"}</small>
     </button>`;
   }).join("");

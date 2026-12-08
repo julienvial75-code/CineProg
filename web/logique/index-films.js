@@ -8,7 +8,7 @@
 // séances en main quand il écrit etat/versions et jours/…, écrit donc aussi un index compact de toutes les séances :
 //
 //   etat/films   { v: 2, majLe, films: [{ id, t, to?, d?, j: { "AAAA-MM-JJ": "C0159:1400,2030v B0258:0015n" } }] }
-//     d : durée en minutes (pour « Quand je ne suis pas libre ») ;
+//     d : durée en minutes (pour « Seulement quand je suis libre ») ;
 //     j : pour chaque jour, les salles qui donnent le film et leurs horaires (HHMM), « v » : en VF, « n » : de nuit (après minuit).
 //
 // Le site le lit en UNE lecture par visite et le garde jusqu'au relevé suivant (web/logique/cache.js) ; il en tire, pour chaque
