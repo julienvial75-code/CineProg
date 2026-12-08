@@ -71,7 +71,8 @@ const etat = {
   // Clé « soirees » : celle des journées composées de l'étape 6, qui deviennent les séances épinglées de ces jours-là.
   soirees: lireEpingles(memoire.lire("soirees"), isoJour(new Date())),
   vus: lireVus(memoire.lire("vus")),       // films déjà vus, masqués partout
-  revoir: false,            // « Revoir les films vus » : ne plus masquer les films déjà vus ni ceux programmés un autre jour
+  ecartes: lireVus(memoire.lire("ecartes")),   // films qui ne m'intéressent pas : masqués partout, même format que les vus
+  revoir: false,            // « Revoir les films masqués » : ne plus masquer les films vus, écartés ni ceux programmés un autre jour
   plusIdees: false,         // montrer toutes les idées de programmes, pas seulement les 2 premières
 };
 // relit les réglages du navigateur (après les avoir récupérés du compte)
@@ -86,6 +87,7 @@ function rechargerEtat() {
   etat.nbFilms = [2, 3].includes(Number(memoire.lire("nbFilms"))) ? Number(memoire.lire("nbFilms")) : 0;
   etat.soirees = lireEpingles(memoire.lire("soirees"), auj);
   etat.vus = lireVus(memoire.lire("vus"));
+  etat.ecartes = lireVus(memoire.lire("ecartes"));
   etat.trajets = null;
   appliquerDecor(memoire.lire("decor"));
 }
@@ -281,21 +283,23 @@ $("liste-empechements").addEventListener("click", (ev) => {
 //     et l'attente entre deux films, un bouton Réserver facultatif, puis ce qui peut venir juste après (ou juste avant) ;
 //     tant que la journée est vide, des idées de programmes calculées d'office ;
 //   - en dessous, toutes les séances (par film ou par salle) : toucher un horaire l'ajoute à la journée ou l'en retire.
-// Les films déjà vus (logique/vus.js) et ceux déjà programmés un autre jour (logique/calendrier.js) sont masqués partout,
-// sauf quand « Revoir les films vus » est coché.
+// Les films déjà vus, ceux qui ne m'intéressent pas (logique/vus.js) et ceux déjà programmés un autre jour
+// (logique/calendrier.js) sont masqués partout, sauf quand « Revoir les films masqués » est coché.
 const maintenantMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 const aujourdhui = () => isoJour(new Date());
 const cleSeance = (s) => `${s.cinema}|${s.film}|${s.heure}`;
 const enregistrerSoirees = () => { memoire.ecrire("soirees", JSON.stringify(etat.soirees)); majCompteur(); };
 const enregistrerVus = () => memoire.ecrire("vus", JSON.stringify(etat.vus));
+const enregistrerEcartes = () => memoire.ecrire("ecartes", JSON.stringify(etat.ecartes));
 const texteAttente = (a) => a < 0 ? `arrivée pendant les pubs, ${-a} min après l'heure` : a === 0 ? "arrivée pile à l'heure" : `${a} min d'attente`;
 const texteLien = (l) => `${l.trajet ? `${l.trajet} min de trajet · ` : "sur place · "}${texteAttente(l.attente)}`;
 const debutFin = (s) => { const f = finSeance(s, etat.reglages); return `${echapper(s.heure)}${f ? `–${f}` : ""}`; };
 const programmesAilleurs = (jour = etat.jour) => filmsProgrammesAilleurs(etat.soirees, jour);
-// les films à masquer ce jour-là (identifiants en texte) : déjà vus, ou déjà programmés un autre jour ; aucun avec « Revoir »
+// les films à masquer ce jour-là (identifiants en texte) : déjà vus, qui ne m'intéressent pas, ou déjà programmés un autre
+// jour ; aucun avec « Revoir »
 function idsMasques(jour = etat.jour) {
   if (etat.revoir) return new Set();
-  const ids = idsVus(etat.vus);
+  const ids = new Set([...idsVus(etat.vus), ...idsVus(etat.ecartes)]);
   for (const f of programmesAilleurs(jour).keys()) ids.add(f);
   return ids;
 }
@@ -339,7 +343,7 @@ function seancesGardees(seances, jour) {
   return filtrees.filter(s => !raisonHorsCreneau(s, creneaux));
 }
 const filtresActifs = () => [etat.texteFilm.trim() && "la recherche", etat.vo && "« VO seulement »", !etat.tous && "tes salles",
-  !etat.revoir && etat.vus.length && "les films déjà vus", aRegle() && !etat.horsCreneaux && "tes créneaux"].filter(Boolean);
+  !etat.revoir && etat.vus.length && "les films déjà vus", !etat.revoir && etat.ecartes.length && "les films qui ne t'intéressent pas", aRegle() && !etat.horsCreneaux && "tes créneaux"].filter(Boolean);
 
 // Renvoie true si le jour affiché a changé (le jour choisi n'a plus de séance avec ces filtres, ou en a de nouveau).
 function afficherJours() {
@@ -444,16 +448,20 @@ const titreFilm = (f) => {
   const t = `${echapper(f.titre)}${f.titreOriginal ? ` <span class="original">(${echapper(f.titreOriginal)})</span>` : ""}`;
   return lien ? `<a href="${echapper(lien)}" target="_blank" rel="noopener">${t}</a>` : t;
 };
-// « Déjà vu » ; avec « Revoir » coché, un film vu affiche « Vu » (le toucher le remet dans les propositions)
-// et un film programmé un autre jour le signale.
+// « Déjà vu » et « Pas pour moi » (ne m'intéresse pas) ; avec « Revoir » coché, un film vu affiche « Vu » et un film écarté
+// « Pas pour moi » en surbrillance (les toucher le remet dans les propositions), et un film programmé un autre jour le signale.
 const boutonVu = (f) => {
   const film = String(f.film);
+  const ecarte = etat.revoir && idsVus(etat.ecartes).has(film);
+  const pasPourMoi = ecarte
+    ? `<button type="button" class="vu-bouton actif" data-remettre-ecarte="${echapper(film)}" aria-pressed="true" title="Tu as dit qu'il ne t'intéresse pas : touche pour le remettre dans les propositions">Pas pour moi</button>`
+    : `<button type="button" class="vu-bouton" data-ecarter="${echapper(film)}" data-titre="${echapper(f.titre)}" title="Ne m'intéresse pas : ne plus le proposer">Pas pour moi</button>`;
   const prog = etat.revoir ? programmesAilleurs().get(film) : null;
   const marque = prog ? `<span class="deja-prog" title="Déjà dans ton calendrier ce jour-là">Programmé ${echapper(libelleJour(prog, aujourdhui()).court.toLowerCase())}</span>` : "";
   const bouton = etat.revoir && idsVus(etat.vus).has(film)
     ? `<button type="button" class="vu-bouton actif" data-remettre="${echapper(film)}" aria-pressed="true" title="Tu l'as déjà vu : touche pour le remettre dans les propositions">Vu</button>`
     : `<button type="button" class="vu-bouton" data-vu="${echapper(film)}" data-titre="${echapper(f.titre)}" title="Je l'ai déjà vu : ne plus le proposer">Déjà vu</button>`;
-  return `<span class="marques">${marque}${bouton}</span>`;
+  return `<span class="marques">${marque}${pasPourMoi}${bouton}</span>`;
 };
 
 // un horaire : le toucher ajoute la séance à la journée (et au calendrier), ou l'en retire. Version, format, avant-première ;
@@ -578,7 +586,7 @@ async function afficherSeances({ sansCharger = false } = {}) {
       : nbHors ? "Aucune séance ne tient dans tes créneaux ce jour-là. Coche « Quand je ne suis pas libre » pour les voir quand même."
       : etat.vo && toutes.length ? `Aucune séance en VO ce jour-là ${ou}.${nbVF ? ` Décoche « VO seulement » pour voir ${nbVF > 1 ? `les ${nbVF} séances` : "la séance"} en VF.` : ""}`
       : passees ? "Les séances d'aujourd'hui sont terminées. Regarde demain !"
-      : toutes.length ? "Tu as déjà vu ou programmé tous les films de ce jour-là. Coche « Revoir les films vus » pour les retrouver."
+      : toutes.length ? "Tous les films de ce jour-là sont masqués (déjà vus, programmés ou pas pour toi). Coche « Revoir les films masqués » pour les retrouver."
       : etat.jour > finComplet() ? `Aucune séance annoncée pour l'instant ce jour-là ${ou}. Reviens après le mardi qui précède : le programme complet sera là.`
       : `Pas encore d'horaires pour ce jour-là ${ou}. Les programmes de la semaine sortent le mardi.`;
     majRaccourcis(); $("programme").innerHTML = `<p class="vide">${pourquoi}</p>`;
@@ -717,6 +725,16 @@ $("programme").addEventListener("click", (ev) => {
   if (aller) { $(aller.dataset.aller)?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
   const remettre = ev.target.closest("[data-remettre]");
   if (remettre) { remettreVu(remettre.dataset.remettre); return; }
+  const remettreE = ev.target.closest("[data-remettre-ecarte]");
+  if (remettreE) { remettreEcarte(remettreE.dataset.remettreEcarte); return; }
+  const ecarter = ev.target.closest("[data-ecarter]");
+  if (ecarter) {
+    etat.ecartes = marquerVu(etat.ecartes, { film: ecarter.dataset.ecarter, titre: ecarter.dataset.titre });
+    enregistrerEcartes();
+    afficherSeances({ sansCharger: true });
+    toast(`« ${echapper(ecarter.dataset.titre)} » ${etat.revoir ? "est noté comme pas pour toi" : "ne te sera plus proposé"}. <button type="button" class="lien-toast" data-annuler-ecarte="${echapper(ecarter.dataset.ecarter)}">Annuler</button>`);
+    return;
+  }
   const vu = ev.target.closest("[data-vu]");
   if (vu) {
     etat.vus = marquerVu(etat.vus, { film: vu.dataset.vu, titre: vu.dataset.titre });
@@ -745,30 +763,46 @@ $("programme").addEventListener("error", (ev) => {
   else img.replaceWith(Object.assign(document.createElement("div"), { className: "affiche" }));
 }, true);
 
-// --- films déjà vus : la liste, et « Remettre » ---
+// --- films déjà vus et films qui ne m'intéressent pas : les listes en bas de page, et « Remettre » ---
 function dessinerVus() {
-  const ids = idsVus(etat.vus), prog = programmesAilleurs();
+  const ids = idsVus(etat.vus), idsE = idsVus(etat.ecartes), prog = programmesAilleurs();
   const duJour = new Set(toutes.map(s => String(s.film)));
   const nbVus = [...duJour].filter(f => ids.has(f)).length;
-  const nbProg = [...duJour].filter(f => prog.has(f) && !ids.has(f)).length;
+  const nbEc = [...duJour].filter(f => idsE.has(f) && !ids.has(f)).length;
+  const nbProg = [...duJour].filter(f => prog.has(f) && !ids.has(f) && !idsE.has(f)).length;
   // la bascule « Revoir » : dès qu'un film de ce jour-là est (ou serait) masqué, ou qu'elle est cochée
-  $("bascule-revoir").hidden = !toutes.length || (!etat.revoir && !nbVus && !nbProg);
+  $("bascule-revoir").hidden = !toutes.length || (!etat.revoir && !nbVus && !nbEc && !nbProg);
   $("revoir").checked = etat.revoir;
   $("vus").hidden = !etat.vus.length || !toutes.length;
+  $("ecartes").hidden = !etat.ecartes.length || !toutes.length;
   const pl = (n, mot) => `${n} film${n > 1 ? "s" : ""} ${mot}${n > 1 ? "s" : ""}`;
-  const quoi = [nbVus && pl(nbVus, "déjà vu"), nbProg && pl(nbProg, "programmé") + " un autre jour"].filter(Boolean).join(" et ");
+  const quoi = [nbVus && pl(nbVus, "déjà vu"), nbEc && `${nbEc} film${nbEc > 1 ? "s" : ""} pas pour toi`, nbProg && pl(nbProg, "programmé") + " un autre jour"].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " et $1");
+  const ligne = (v, attr) => `<li><span>${echapper(v.titre || v.film)}</span>
+    <button type="button" class="secondaire petit" ${attr}="${echapper(v.film)}">Remettre</button></li>`;
   $("resume-vus").textContent = `Mes films déjà vus (${etat.vus.length})`;
-  $("liste-vus").innerHTML = etat.vus.map(v => `<li><span>${echapper(v.titre || v.film)}</span>
-    <button type="button" class="secondaire petit" data-remettre="${echapper(v.film)}">Remettre</button></li>`).join("");
-  return etat.revoir || !quoi ? "" : ` ${quoi}, masqué${nbVus + nbProg > 1 ? "s" : ""}.`;
+  $("liste-vus").innerHTML = etat.vus.map(v => ligne(v, "data-remettre")).join("");
+  $("resume-ecartes").textContent = `Films qui ne m'intéressent pas (${etat.ecartes.length})`;
+  $("liste-ecartes").innerHTML = etat.ecartes.map(v => ligne(v, "data-remettre-ecarte")).join("");
+  return etat.revoir || !quoi ? "" : ` ${quoi}, masqué${nbVus + nbEc + nbProg > 1 ? "s" : ""}.`;
 }
+function remettreEcarte(film) {
+  etat.ecartes = retirerVu(etat.ecartes, film);
+  enregistrerEcartes();
+  afficherSeances({ sansCharger: true });
+}
+$("liste-ecartes").addEventListener("click", (ev) => { const b = ev.target.closest("[data-remettre-ecarte]"); if (b) remettreEcarte(b.dataset.remettreEcarte); });
 function remettreVu(film) {
   etat.vus = retirerVu(etat.vus, film);
   enregistrerVus();
   afficherSeances({ sansCharger: true });
 }
 $("liste-vus").addEventListener("click", (ev) => { const b = ev.target.closest("[data-remettre]"); if (b) remettreVu(b.dataset.remettre); });
-$("toast").addEventListener("click", (ev) => { const b = ev.target.closest("[data-annuler-vu]"); if (b) { remettreVu(b.dataset.annulerVu); $("toast").hidden = true; } });
+$("toast").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-annuler-vu]");
+  if (b) { remettreVu(b.dataset.annulerVu); $("toast").hidden = true; return; }
+  const e = ev.target.closest("[data-annuler-ecarte]");
+  if (e) { remettreEcarte(e.dataset.annulerEcarte); $("toast").hidden = true; }
+});
 
 // --- la journée : les séances épinglées du jour, retrouvées dans le programme du jour (une séance disparue du programme,
 // ou d'une salle qu'on ne suit plus, garde ce qui a été noté en l'épinglant) ---
@@ -1110,7 +1144,7 @@ function afficherCompte() {
       <p>${echapper(u.nom || "")}${u.nom ? " · " : ""}<b>${echapper(u.email || "")}</b></p>
       <p class="aide petit" aria-live="polite">${echapper(compte.etat)}</p>
       <p class="aide petit">Sur ton autre appareil, ouvre cine-prog.web.app et touche « Se connecter » en haut à droite, avec le même compte Google :
-        tes salles, tes dispos, tes règles d'enchaînement, tes films déjà vus, ton calendrier et ton décor s'y retrouvent.</p>
+        tes salles, tes dispos, tes règles d'enchaînement, tes films déjà vus ou écartés, ton calendrier et ton décor s'y retrouvent.</p>
       <div class="actions">
         <button type="button" class="secondaire" data-compte="exporter">Télécharger mes données</button>
         <button type="button" class="secondaire" data-compte="deconnecter">Me déconnecter</button>
@@ -1124,7 +1158,7 @@ function afficherCompte() {
     <div class="carte bloc">
       <h2>Retrouver mes réglages sur mes autres appareils</h2>
       <p class="aide petit">Facultatif. Sans compte, le site marche pareil et tout reste sur cet appareil.
-        Avec un compte Google, une copie de tes salles, de tes dispos, de tes règles, de tes films déjà vus et de ton calendrier est gardée
+        Avec un compte Google, une copie de tes salles, de tes dispos, de tes règles, de tes films déjà vus ou écartés et de ton calendrier est gardée
         dans la base du site (en Europe), pour les retrouver sur ton téléphone comme sur ton ordinateur.
         MatchCut ne reçoit que ton nom et ton adresse e-mail, et ne t'écrira jamais.</p>
       <p class="aide petit" aria-live="polite">${echapper(compte.etat)}</p>

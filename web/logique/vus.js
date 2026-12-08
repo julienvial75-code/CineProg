@@ -1,5 +1,6 @@
-// Films déjà vus : masqués des séances, des idées de programmes et des suggestions d'enchaînement.
-// Gardés dans le navigateur (clé « cineprog.vus ») et copiés dans le compte Google facultatif (logique/synchro.js).
+// Films déjà vus (clé « cineprog.vus ») et films qui ne m'intéressent pas (clé « cineprog.ecartes »), même format et mêmes
+// fonctions. Masqués des séances, des idées de programmes et des suggestions d'enchaînement.
+// Gardés dans le navigateur et copiés dans le compte Google facultatif (logique/synchro.js).
 // Format : [{ film: "identifiant AlloCiné (ou titre)", titre }], le plus récent d'abord. Module pur : tests/vus.test.js.
 export const MAX_VUS = 500;
 

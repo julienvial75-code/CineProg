@@ -4,7 +4,7 @@
 // Module pur (aucune lecture de base) : testé dans tests/synchro.test.js.
 
 // Réglages copiés dans le compte. Doit rester identique à la liste de firestore.rules (utilisateurs/{uid}).
-export const CLES = ["salles", "dispos", "empechements", "soirees", "reglages", "vo", "vue", "nbFilms", "vus", "decor"];
+export const CLES = ["salles", "dispos", "empechements", "soirees", "reglages", "vo", "vue", "nbFilms", "vus", "ecartes", "decor"];
 const TAILLE_MAX = 200000;        // une valeur plus longue n'est pas copiée (le document de la base est limité à 1 Mo)
 
 const lireJson = (t, defaut) => { try { const o = JSON.parse(t); return o ?? defaut; } catch { return defaut; } };
@@ -12,7 +12,7 @@ const valide = (x) => x && typeof x.v === "string" && x.v.length <= TAILLE_MAX;
 const date = (x) => (Number.isFinite(x?.t) ? x.t : 0);
 
 // Réunit deux valeurs d'un même réglage, à la première connexion d'un appareil : rien de ce qui a été préparé
-// sur l'un ou l'autre appareil ne doit se perdre. Les listes (salles, empêchements, épingles, films vus) s'additionnent, le reste suit le compte.
+// sur l'un ou l'autre appareil ne doit se perdre. Les listes (salles, empêchements, épingles, films vus ou écartés) s'additionnent, le reste suit le compte.
 export function reunir(cle, local, distant) {
   if (cle === "salles") {
     const a = lireJson(local, []), b = lireJson(distant, []);
@@ -25,7 +25,7 @@ export function reunir(cle, local, distant) {
     const ids = new Set(b.map(e => e?.id));
     return JSON.stringify([...b, ...a.filter(e => e && !ids.has(e.id))]);
   }
-  if (cle === "vus") {
+  if (cle === "vus" || cle === "ecartes") {
     const a = lireJson(local, []), b = lireJson(distant, []);
     if (!Array.isArray(a) || !Array.isArray(b)) return distant;
     const ids = new Set(b.map(v => String(v?.film)));
