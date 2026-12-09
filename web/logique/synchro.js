@@ -4,7 +4,7 @@
 // Module pur (aucune lecture de base) : testé dans tests/synchro.test.js.
 
 // Réglages copiés dans le compte. Doit rester identique à la liste de firestore.rules (utilisateurs/{uid}).
-export const CLES = ["salles", "dispos", "empechements", "soirees", "reglages", "vo", "vue", "nbFilms", "vus", "ecartes", "decor"];
+export const CLES = ["salles", "dispos", "empechements", "soirees", "reglages", "vo", "vue", "nbFilms", "vus", "ecartes", "decor", "envies", "rythme", "programmation"];
 const TAILLE_MAX = 200000;        // une valeur plus longue n'est pas copiée (le document de la base est limité à 1 Mo)
 
 const lireJson = (t, defaut) => { try { const o = JSON.parse(t); return o ?? defaut; } catch { return defaut; } };
@@ -30,6 +30,13 @@ export function reunir(cle, local, distant) {
     if (!Array.isArray(a) || !Array.isArray(b)) return distant;
     const ids = new Set(b.map(v => String(v?.film)));
     return JSON.stringify([...b, ...a.filter(v => v && !ids.has(String(v.film)))]);
+  }
+  if (cle === "envies") {
+    const a = lireJson(local, {}), b = lireJson(distant, {});
+    if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) || Array.isArray(b)) return distant;
+    const res = { ...b };
+    for (const [semaine, l] of Object.entries(a)) if (Array.isArray(l)) res[semaine] = [...new Set([...(Array.isArray(res[semaine]) ? res[semaine] : []), ...l])];
+    return JSON.stringify(res);
   }
   if (cle === "soirees") {
     const a = lireJson(local, {}), b = lireJson(distant, {});

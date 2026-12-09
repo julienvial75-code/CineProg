@@ -7,9 +7,14 @@
 // chaque visite (quota gratuit de Firebase : 50 000 lectures par jour pour tout le site). Le relevé, qui a déjà toutes les
 // séances en main quand il écrit etat/versions et jours/…, écrit donc aussi un index compact de toutes les séances :
 //
-//   etat/films   { v: 2, majLe, films: [{ id, t, to?, d?, j: { "AAAA-MM-JJ": "C0159:1400,2030v B0258:0015n" } }] }
+//   etat/films   { v: 2, majLe, films: [{ id, t, to?, d?, a?, so?, rs?, p?, j: { "AAAA-MM-JJ": "C0159:1400,2030v B0258:0015n" } }] }
 //     d : durée en minutes (pour « Seulement quand je suis libre ») ;
-//     j : pour chaque jour, les salles qui donnent le film et leurs horaires (HHMM), « v » : en VF, « n » : de nuit (après minuit).
+//     a, so, rs : année, sorties en salles, ressortie (pour ranger les films en rubriques sur la page « Ma semaine ») ;
+//     p : affiche ;
+//     j : pour chaque jour, les salles qui donnent le film et leurs horaires (HHMM), « v » : en VF, « n » : de nuit (après minuit),
+//       « p » : avant-première ou séance spéciale.
+// a, so, rs, p et le repère « p » ont été ajoutés le 9 décembre 2026 sans changer de version : un index plus ancien reste lisible
+// (les films y sont tous « En salles en ce moment »).
 //
 // Le site le lit en UNE lecture par visite et le garde jusqu'au relevé suivant (web/logique/cache.js) ; il en tire, pour chaque
 // jour, les séances à plat qui passent par les mêmes filtres que la liste. Taille mesurée : voir releve/index.js (journal).
@@ -25,11 +30,13 @@ export function indexerFilms(docs = [], jours = null) {
       const seances = (f?.s || []).filter(s => /^\d{1,2}:\d{2}$/.test(s?.h || ""));
       if (!seances.length) continue;
       const id = String(f.id ?? f.t);
-      if (!films.has(id)) films.set(id, { id, t: f.t || "", ...(f.to ? { to: f.to } : {}), ...(f.d ? { d: f.d } : {}), j: new Map() });
+      if (!films.has(id)) films.set(id, { id, t: f.t || "", ...(f.to ? { to: f.to } : {}), ...(f.d ? { d: f.d } : {}),
+        ...(f.a ? { a: f.a } : {}), ...(f.so?.length ? { so: f.so } : {}), ...(f.rs ? { rs: true } : {}),
+        ...(f.p ? { p: f.p } : {}), j: new Map() });
       const parJour = films.get(id).j;
       if (!parJour.has(d.jour)) parJour.set(d.jour, new Map());
       const salle = parJour.get(d.jour);
-      const code = (s) => s.h.padStart(5, "0").replace(":", "") + (s.v === "VF" ? "v" : "") + (s.n ? "n" : "");
+      const code = (s) => s.h.padStart(5, "0").replace(":", "") + (s.v === "VF" ? "v" : "") + (s.n ? "n" : "") + (s.ap ? "p" : "");
       salle.set(d.cinema, [...(salle.get(d.cinema) || []), ...seances.map(code)]);
     }
   }
@@ -43,11 +50,11 @@ export function indexerFilms(docs = [], jours = null) {
   };
 }
 
-// Index trop gros (cela ne devrait jamais arriver) : les titres originaux partent d'abord, puis les jours les plus lointains.
+// Index trop gros (cela ne devrait jamais arriver) : les affiches et les titres originaux partent d'abord, puis les jours les plus lointains.
 export function tenirIndexDansLaLimite(index, taille = TAILLE_MAX_INDEX) {
   const poids = (x) => JSON.stringify(x).length;
   if (poids(index) <= taille) return { index, allege: false };
-  let res = { ...index, films: index.films.map(({ to, ...f }) => f) };
+  let res = { ...index, films: index.films.map(({ to, p, ...f }) => f) };
   const jours = [...new Set(res.films.flatMap(f => Object.keys(f.j)))].sort();
   while (poids(res) > taille && jours.length > 1) {
     const dernier = jours.pop();
@@ -60,7 +67,7 @@ export function tenirIndexDansLaLimite(index, taille = TAILLE_MAX_INDEX) {
 export const indexValide = (index) => index?.v === VERSION_INDEX && Array.isArray(index.films);
 
 // Index → Map jour → séances à plat de ce jour, de la même forme que seancesAPlat (web/logique/programme.js) pour ce qui sert
-// aux filtres : { film, titre, titreOriginal, duree, cinema, jour, heure, n, v }.
+// aux filtres : { film, titre, titreOriginal, duree, cinema, jour, heure, n, v, ap }.
 export function seancesParJour(index) {
   const res = new Map();
   if (!indexValide(index)) return res;
@@ -71,10 +78,10 @@ export function seancesParJour(index) {
       for (const bloc of String(texte).split(" ")) {
         const [cinema, horaires = ""] = bloc.split(":");
         for (const h of horaires.split(",")) {
-          const m = h.match(/^(\d{2})(\d{2})([vn]*)$/);
+          const m = h.match(/^(\d{2})(\d{2})([vnp]*)$/);
           if (!m) continue;
           l.push({ film: f.id, titre: f.t, titreOriginal: f.to || null, duree: f.d || null, cinema, jour,
-            heure: `${m[1]}:${m[2]}`, n: m[3].includes("n") ? 1 : 0, v: m[3].includes("v") ? "VF" : null });
+            heure: `${m[1]}:${m[2]}`, n: m[3].includes("n") ? 1 : 0, v: m[3].includes("v") ? "VF" : null, ap: m[3].includes("p") });
         }
       }
     }

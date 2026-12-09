@@ -562,3 +562,65 @@ body:has(.panneau[open]) { overflow: hidden; }
 .pastilles-salles small { color: inherit; opacity: .6; font-weight: 400; }
 .cinema.avec-pastilles { scroll-margin-top: calc(var(--h-entete) + var(--h-jours) + 47px); }
 .cinema.avec-pastilles h2 { top: calc(var(--h-entete) + var(--h-jours) + 47px); }
+
+/* Ma semaine (Programmation automatique) : les films de la semaine à cocher, par rubrique */
+#vue-semaine { padding-bottom: 70px; }
+.rubrique-semaine h2 { font-size: 1.05rem; margin: 18px 0 8px; color: var(--accent); }
+.rubrique-semaine h2 small { color: var(--discret); font-weight: 400; font-size: 0.85rem; }
+.salle.envie { align-items: center; }
+.salle.envie .affiche.petite { flex: 0 0 36px; width: 36px; height: 48px; border-radius: 4px; object-fit: cover; background: var(--bord); }
+.salle.envie span { min-width: 0; }
+.salle.envie small.ou, .salle.envie small.au-cal { font-size: 0.8rem; }
+.salle.envie small.au-cal { color: var(--accent); font-weight: 600; }
+.salle.envie.fixe { cursor: default; }
+.etiquette-rare { font-size: 0.72rem; font-weight: 700; color: var(--carte); background: var(--accent); border-radius: 999px; padding: 1px 7px; vertical-align: 1px; }
+.ailleurs-semaine { margin: 18px 0 6px; }
+.ailleurs-semaine > summary { cursor: pointer; font-weight: 700; padding: 10px 0; color: var(--accent); }
+#segment-semaine[hidden] { display: none; }
+/* Rythme de la semaine : nombre maximum de films par jour */
+.rythme { background: var(--carte); border: 1px solid var(--bord); border-radius: 10px; padding: 0 14px; margin: 10px 0 12px; }
+.rythme > summary { cursor: pointer; padding: 11px 0; }
+.rythme > summary small { color: var(--discret); }
+.grille-rythme { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 14px; margin: 4px 0 10px; }
+.jour-rythme { display: flex; align-items: center; gap: 8px; }
+.jour-rythme span { flex: 1 1 auto; font-weight: 600; }
+.jour-rythme.passe { opacity: 0.45; }
+.jour-rythme output { min-width: 1.4em; text-align: center; font-weight: 700; font-size: 1.05rem; }
+.jour-rythme .pas { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--bord); background: var(--carte); color: inherit; font-size: 1.1rem; line-height: 1; cursor: pointer; }
+.jour-rythme .pas:disabled { opacity: 0.35; cursor: default; }
+.actions-rythme { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.actions-rythme button[hidden] { display: none; }
+/* Scénarios de la Programmation automatique */
+.scenarios { margin: 12px 0 16px; scroll-margin-top: calc(var(--h-entete) + 10px); }
+.scenarios[hidden] { display: none; }
+.tete-scenarios { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tete-scenarios h2 { margin: 6px 0; font-size: 1.15rem; }
+.tete-scenarios h2 small { color: var(--discret); font-weight: 400; font-size: 0.85rem; }
+.tete-scenarios .fermer { border: 0; background: none; color: var(--discret); font-size: 1.1rem; cursor: pointer; padding: 6px; }
+.scenario { background: var(--carte); border: 1px solid var(--bord); border-radius: 10px; padding: 0 14px; margin: 0 0 8px; }
+.scenario[open] { border-color: var(--accent); }
+.scenario > summary { cursor: pointer; padding: 11px 0; }
+.scenario > summary span { color: var(--discret); font-size: 0.92rem; }
+.scenario .manque { font-size: 0.9rem; color: var(--discret); margin: 0 0 8px; }
+.jours-scenario { list-style: none; margin: 0; padding: 0; }
+.jours-scenario > li { padding: 6px 0; border-top: 1px solid var(--bord); }
+.jours-scenario ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.jour-sc { color: var(--accent); }
+.seance-sc { display: flex; gap: 10px; padding: 3px 0; }
+.seance-sc .h { flex: 0 0 auto; font-variant-numeric: tabular-nums; font-weight: 600; }
+.seance-sc.fixe { opacity: 0.75; }
+.seance-sc small { color: var(--discret); }
+.lien-sc { font-size: 0.82rem; color: var(--discret); padding-left: 2px; }
+.actions-sc { margin: 8px 0 12px; }
+.ajoute { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-weight: 600; background: var(--accent-doux); border-radius: 10px; padding: 10px 14px; }
+.salle.envie, .jour-rythme span { white-space: normal; }
+.jour-rythme span { white-space: nowrap; }
+/* Préférences et conditions de la Programmation automatique */
+.sous-titre { font-size: 0.98rem; margin: 10px 0 2px; }
+.preferences, .conditions { list-style: none; margin: 4px 0 8px; padding: 0; }
+.preferences li, .conditions li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 0; }
+.preferences .rang { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--carte); font-size: 0.75rem; font-weight: 700; }
+.conditions .fermer { border: 0; background: none; color: var(--discret); cursor: pointer; }
+.ajout-condition { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 14px; }
+.ajout-condition select, .ajout-condition input, .preferences select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--bord); background: var(--carte); color: inherit; }
+.ajout-condition input[type=number] { width: 4em; }
