@@ -223,6 +223,11 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .trajets li { padding: 7px 0; border-top: 1px solid var(--bord); display: flex; flex-direction: column; gap: 2px; }
 .trajets li span { color: var(--discret); font-size: 0.92rem; }
 .trajets li strong { color: var(--texte); font-weight: 600; white-space: nowrap; }
+.corriger-trajet { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0 4px; padding-top: 10px; border-top: 1px solid var(--bord); }
+.corriger-trajet select { flex: 1 1 140px; max-width: 100%; min-width: 0; }
+.corriger-trajet input { width: 4.5em; }
+.trajets .trajets-corriges li { flex-direction: row; align-items: center; gap: 8px; }
+.trajets .trajets-corriges .paire { flex: 1; color: var(--texte); font-size: 0.95rem; }
 
 /* --- enchaînements (étape 6) --- */
 .reglages-ench { margin: 4px 0 10px; padding: 10px 14px; background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; }

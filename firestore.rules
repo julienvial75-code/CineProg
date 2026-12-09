@@ -23,7 +23,7 @@ service cloud.firestore {
       allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(["donnees", "majLe"])
         && request.resource.data.donnees is map
-        && request.resource.data.donnees.keys().hasOnly(["salles", "dispos", "empechements", "soirees", "reglages", "vo", "vue", "nbFilms", "vus", "ecartes", "decor", "envies", "rythme", "programmation"]);
+        && request.resource.data.donnees.keys().hasOnly(["salles", "dispos", "empechements", "soirees", "reglages", "vo", "vue", "nbFilms", "vus", "ecartes", "decor", "envies", "rythme", "programmation", "trajetsPerso"]);
     }
     match /{document=**} { allow read, write: if false; }
   }

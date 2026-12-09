@@ -85,3 +85,24 @@ test("matrice porte à porte : le plus rapide entre marche et métro, puis un te
   assert.equal(table.tempsTrajet("X", "X"), 0);
   assert.equal(table.tempsTrajet("X", "W"), null);
 });
+
+import { creerTableTrajets, ajusterTable, lireTrajetsPerso, corrigerTrajet, MARGE_TRAJET } from "../web/logique/trajets.js";
+test("marge sur chaque trajet et temps corrigés à la main (Beaubourg → Les Halles, 9 déc. 2026)", () => {
+  const base = creerTableTrajets([["C0050", "C0159", 8], ["C0050", "C0026", 20]]);
+  let t = ajusterTable(base);
+  assert.equal(t.tempsTrajet("C0050", "C0159"), 8 + MARGE_TRAJET);
+  assert.equal(t.tempsTrajet("C0159", "C0159"), 0);                    // même cinéma : pas de marge
+  assert.equal(t.tempsTrajet("C0050", "X"), null);                     // paire inconnue : toujours inconnue
+  assert.equal(t.tempsMax, 20 + MARGE_TRAJET);
+  let perso = corrigerTrajet({}, "C0159", "C0050", 14);
+  t = ajusterTable(base, { perso });
+  assert.equal(t.tempsTrajet("C0050", "C0159"), 14);                   // dans les deux sens, marge comprise
+  assert.equal(t.tempsTrajet("C0159", "C0050"), 14);
+  assert.ok(t.corrige("C0050", "C0159"));
+  assert.equal(t.calcule("C0050", "C0159"), 8);
+  assert.deepEqual(lireTrajetsPerso(JSON.stringify(perso)), perso);
+  assert.deepEqual(lireTrajetsPerso('{"a↔a":3,"b↔c":"x","d↔e":500,"z↔y":5}'), { "y↔z": 5 });
+  assert.deepEqual(lireTrajetsPerso("pas du json"), {});
+  perso = corrigerTrajet(perso, "C0050", "C0159", null);
+  assert.deepEqual(perso, {});
+});

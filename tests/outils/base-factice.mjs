@@ -85,6 +85,9 @@ export async function brancherBaseFactice(context, { avecListeCinemas = true } =
   for (const [j, agrege] of agregerParJour(docsSeances, tousJours)) docs.set(`jours/${j}`, { jour: j, ...agrege });
   // recherche d'un film : l'index film → jours → salles, comme l'écrit le relevé
   docs.set("etat/films", indexerFilms(docsSeances, tousJours));
+  // temps de trajet inventés entre les 12 premiers cinémas (format de trajets/paris : ligne i = temps vers i+1, i+2…)
+  const ids = CINEMAS.slice(0, 12).map(c => c.id);
+  docs.set("trajets/paris", { cinemas: ids, temps: ids.map((_, i) => ids.slice(i + 1).map((_, k) => 6 + ((i * 7 + k * 5) % 25)).join(",")) });
 
   const etat = { lectures: 0, demandes: 0 };
   const json = (route, status, corps) => route.fulfill({ status, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(corps) });
