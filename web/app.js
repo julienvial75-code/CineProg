@@ -460,22 +460,32 @@ function resumeReglages() {
   return b.min > 0 ? `de ${b.min} à ${b.max} min d'attente entre deux films`
     : `jusqu'à ${b.max} min d'attente entre deux films${b.min < 0 ? ", arrivée pendant les pubs acceptée" : ""}`;
 }
+// Les mêmes règles apparaissent à trois endroits (Ma journée, Ma semaine, Mes dispos) : tous les blocs restent accordés.
+const champsRegle = (cle) => document.querySelectorAll(`[data-regle="${cle}"]`);
 function afficherReglages() {
   const r = etat.reglages;
-  $("attente-min").value = r.attenteMin; $("val-min").textContent = `${r.attenteMin} min`;
-  $("attente-max").value = r.attenteMax; $("val-max").textContent = `${r.attenteMax} min`;
-  $("pendant-pubs").checked = r.pendantPubs; $("pendant-pubs").disabled = r.attenteMin > 0;
-  $("pendant-pubs").closest("label").classList.toggle("inactive", r.attenteMin > 0);
-  $("resume-reglages").textContent = resumeReglages();
+  for (const c of champsRegle("min")) c.value = r.attenteMin;
+  for (const c of champsRegle("max")) c.value = r.attenteMax;
+  for (const c of champsRegle("pubs")) {
+    c.checked = r.pendantPubs; c.disabled = r.attenteMin > 0;
+    c.closest("label").classList.toggle("inactive", r.attenteMin > 0);
+  }
+  for (const o of document.querySelectorAll('[data-val="min"]')) o.textContent = `${r.attenteMin} min`;
+  for (const o of document.querySelectorAll('[data-val="max"]')) o.textContent = `${r.attenteMax} min`;
+  for (const o of document.querySelectorAll("[data-resume-reglages]")) o.textContent = resumeReglages();
 }
-function changerReglages() {
-  etat.reglages = completerReglages({ ...etat.reglages, attenteMin: Number($("attente-min").value),
-    attenteMax: Number($("attente-max").value), pendantPubs: $("pendant-pubs").checked });
+function changerReglages(ev) {
+  const bloc = ev.target.closest(".reglages-ench");
+  const champ = (cle) => bloc.querySelector(`[data-regle="${cle}"]`);
+  etat.reglages = completerReglages({ ...etat.reglages, attenteMin: Number(champ("min").value),
+    attenteMax: Number(champ("max").value), pendantPubs: champ("pubs").checked });
   memoire.ecrire("reglages", JSON.stringify({ attenteMin: etat.reglages.attenteMin, attenteMax: etat.reglages.attenteMax, pendantPubs: etat.reglages.pendantPubs }));
-  afficherSeances({ sansCharger: true });
+  afficherReglages();
+  if (!$("vue-seances").hidden) afficherSeances({ sansCharger: true });
+  if (!$("vue-semaine").hidden) dessinerProgrammation();
 }
-for (const id of ["attente-min", "attente-max"]) $(id).addEventListener("input", changerReglages);
-$("pendant-pubs").addEventListener("change", changerReglages);
+for (const c of document.querySelectorAll('[data-regle="min"], [data-regle="max"]')) c.addEventListener("input", changerReglages);
+for (const c of champsRegle("pubs")) c.addEventListener("change", changerReglages);
 
 // --- présentation d'un film ---
 const minutes = (d) => d ? `${Math.floor(d / 60)} h ${String(d % 60).padStart(2, "0")}` : "";
