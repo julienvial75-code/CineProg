@@ -174,3 +174,19 @@ test("raisons d'un film absent : toutes ses séances comptées, ou ce qui l'a g�
   const r2 = programmerSemaine({ ...base, seances: [s("b", "2026-12-09", "20:00"), s("c", "2026-12-09", "20:30")], films: ["b", "c"] });
   assert.match(r2.scenarios[0].manquants[0].raison, /jours déjà pleins/);
 });
+
+test("« le moins d'attente » compte aussi les grands trous : deux films enchaînés plutôt que 10 h 30 puis 19 h 40 (9 déc.)", () => {
+  const seances = [s("a", "2026-12-12", "10:30"), s("b", "2026-12-12", "12:40"), s("b", "2026-12-12", "19:40")];
+  const sc = programmerSemaine({ ...base, seances, films: ["a", "b"], preferences: [{ id: "attente" }] }).scenarios[0];
+  assert.equal(sc.nouvelles.find(x => x.film === "b").heure, "12:40");
+});
+
+test("la recherche trouve le meilleur assemblage même quand il faut tout décaler (3 films, 3 jours)", () => {
+  // chaque jour a 1 place ; a passe mer/jeu, b jeu/sam, c mer/sam ; préférence : premier film le plus tôt
+  const R = { ...RYTHME, mercredi: 1, jeudi: 1, samedi: 1, vendredi: 0, dimanche: 0 };
+  const seances = [s("a", "2026-12-09", "21:00"), s("a", "2026-12-10", "10:00"), s("b", "2026-12-10", "21:00"), s("b", "2026-12-12", "10:00"),
+    s("c", "2026-12-09", "10:00"), s("c", "2026-12-12", "21:00")];
+  const sc = programmerSemaine({ ...base, rythme: R, seances, films: ["a", "b", "c"], preferences: [{ id: "debut" }] }).scenarios[0];
+  assert.equal(sc.nb, 3);
+  assert.deepEqual(sc.nouvelles.map(x => x.heure), ["10:00", "10:00", "10:00"]);
+});
