@@ -24,7 +24,7 @@
     <a class="marque" aria-label="MatchCut, accueil" href="#seances"><span>Match</span><svg class="logo" viewBox="0 0 64 64" width="32" height="32" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6 14h22l-6 36H6z M10 18h3v3h-3z M10 26h3v3h-3z M10 34h3v3h-3z M10 42h3v3h-3z"/><path fill="currentColor" fill-rule="evenodd" d="M42 14h16v36H36z M51 18h3v3h-3z M51 26h3v3h-3z M51 34h3v3h-3z M51 42h3v3h-3z"/><circle class="plein" cx="20" cy="32" r="5"/><circle class="coupe" cx="44" cy="32" r="5" fill="none" stroke-width="2.5"/><path class="coupe" d="M36 6 28 58" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 3"/></svg><span class="cut">Cut</span></a>
     <nav class="onglets" aria-label="Sections">
       <a href="#seances" data-onglet="seances">Séances</a>
-      <a href="#semaine" data-onglet="semaine"><span class="long">Ma </span>semaine</a>
+      <a href="#semaine" data-onglet="semaine">Programmer</a>
       <a href="#calendrier" data-onglet="calendrier">Calendrier <span class="compteur" id="nb-epingles"></span></a>
       <a href="#salles" data-onglet="salles"><span class="long">Mes </span>salles <span class="compteur" id="nb-salles"></span></a>
       <a href="#dispos" data-onglet="dispos"><span class="long">Mes </span>dispos</a>
@@ -96,7 +96,7 @@
         <details class="reglages-ench" id="reglages-ench">
           <summary>Mes règles : <span data-resume-reglages></span></summary>
           <p class="aide petit">L'attente se compte entre ton arrivée (fin du film précédent, plus le trajet) et l'heure de la séance suivante.
-            Une séance commence par environ 15 min de pubs et de bandes-annonces. Ces règles valent partout : Séances, Ma semaine et ses scénarios.</p>
+            Une séance commence par environ 15 min de pubs et de bandes-annonces. Ces règles valent partout : Séances, Programmer et ses scénarios.</p>
           <label class="reglage">Attente minimale <output data-val="min"></output>
             <input type="range" data-regle="min" min="0" max="30" step="5"></label>
           <label class="bascule"><input type="checkbox" data-regle="pubs"> J'accepte d'arriver pendant les pubs (jusqu'à 10 min après l'heure)</label>
@@ -113,10 +113,10 @@
     <!-- Ma semaine (Programmation automatique) : les films de la semaine de cinéma à cocher, par rubrique -->
     <section id="vue-semaine" hidden>
       <div class="titre-page">
-        <h1>Ma semaine</h1>
+        <h1>Programmation automatique</h1>
         <div class="segment" role="group" aria-label="Semaine" id="segment-semaine" hidden></div>
       </div>
-      <p class="aide"><b id="periode-semaine"></b>. Coche les films que tu veux voir : ils viennent de tes salles, et ceux qui ne passent qu'ailleurs sont plus bas.</p>
+      <p class="aide">Coche les films de la semaine que tu veux voir, règle ton rythme, et MatchCut te propose les meilleurs programmes. <b id="periode-semaine"></b>. Les films viennent de tes salles, et ceux qui ne passent qu'ailleurs sont plus bas.</p>
       <details class="rythme" id="rythme">
         <summary id="resume-rythme"></summary>
         <p class="aide petit">Combien de films au plus tu peux voir chaque jour. Ton réglage de base revient chaque semaine ; ce que tu changes ici ne vaut que pour cette semaine.</p>
@@ -129,7 +129,7 @@
       <details class="reglages-ench" id="reglages-semaine">
         <summary>Mes règles d'enchaînement : <span data-resume-reglages></span></summary>
         <p class="aide petit">L'attente se compte entre ton arrivée (fin du film précédent, plus le trajet) et l'heure de la séance suivante.
-          Une séance commence par environ 15 min de pubs et de bandes-annonces. Ces règles valent partout : Séances, Ma semaine et ses scénarios.</p>
+          Une séance commence par environ 15 min de pubs et de bandes-annonces. Ces règles valent partout : Séances, Programmer et ses scénarios.</p>
         <label class="reglage">Attente minimale <output data-val="min"></output>
           <input type="range" data-regle="min" min="0" max="30" step="5"></label>
         <label class="bascule"><input type="checkbox" data-regle="pubs"> J'accepte d'arriver pendant les pubs (jusqu'à 10 min après l'heure)</label>
@@ -259,7 +259,7 @@
       <details class="reglages-ench" id="reglages-dispos" open>
           <summary>Mes règles d'enchaînement : <span data-resume-reglages></span></summary>
           <p class="aide petit">L'attente se compte entre ton arrivée (fin du film précédent, plus le trajet) et l'heure de la séance suivante.
-            Une séance commence par environ 15 min de pubs et de bandes-annonces. Ces règles valent partout : Séances, Ma semaine et ses scénarios.</p>
+            Une séance commence par environ 15 min de pubs et de bandes-annonces. Ces règles valent partout : Séances, Programmer et ses scénarios.</p>
           <label class="reglage">Attente minimale <output data-val="min"></output>
             <input type="range" data-regle="min" min="0" max="30" step="5"></label>
           <label class="bascule"><input type="checkbox" data-regle="pubs"> J'accepte d'arriver pendant les pubs (jusqu'à 10 min après l'heure)</label>
