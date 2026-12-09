@@ -5,11 +5,14 @@
 //   MODE=lointain   le mercredi et le samedi : tous les cinémas, de la fin de la semaine publiée jusqu'à 4 semaines (séances déjà
 //                   annoncées : avant-premières, reprises, ciné-clubs…), en sautant les jours où AlloCiné dit « rien jusqu'au … »
 //   MODE=agreger    rien n'est lu sur AlloCiné : réécrit seulement etat/versions, etat/films et les documents jours/… d'après la base
+//   MODE=controle   rien n'est lu sur AlloCiné ni écrit : compare offi.fr (L'Officiel des spectacles) à la base et liste les écarts
+//                   (le passage quotidien fait ce contrôle lui-même et relit sur AlloCiné les jours où il manque des séances)
 //   MODE=essai      quelques cinémas, aujourd'hui et demain, rien n'est écrit (aucun secret nécessaire) : vérifie qu'AlloCiné répond
 //
 // Variables : FIREBASE_SERVICE_ACCOUNT (clé du compte de service, secret GitHub), DRY_RUN=1 (tout lire, ne rien écrire),
 // PAUSE_MS (pause entre deux pages), SAUTER_SI_FAIT=1 (s'arrête si la semaine, ou la journée, est déjà relevée ; les passages planifiés choisissent plutôt leur mode avec choisir.js),
-// ESSAI_CINEMAS (identifiants séparés par des virgules, mode essai).
+// ESSAI_CINEMAS (identifiants séparés par des virgules, mode essai), OFFI=0 (pas de contrôle avec offi.fr au passage quotidien),
+// OFFI_CINEMAS (identifiants séparés par des virgules : contrôle limité à ces cinémas).
 //
 // Base Firestore (lisible par le site, voir firestore.rules) :
 //   cinemas/{id}                 { nom, adresse, arrondissement, actif, majLe }
@@ -25,7 +28,8 @@ import { UA_ALLOCINE, lireJour } from "./allocine.js";
 import { filmsDoubles } from "../web/logique/versions.js";
 import { agregerParJour, tenirDansLaLimite } from "../web/logique/tous.js";
 import { indexerFilms, tenirIndexDansLaLimite } from "../web/logique/index-films.js";
-import { HORIZON, plusJours, isoParis, joursComplet, semaineVisee, bilanComplet, aLireQuotidien, bilanQuotidien, refusRienDePublie, nouveauxCinemas, joursLointain, bilanLointain } from "./plan.js";
+import { HORIZON, plusJours, isoParis, joursComplet, semaineVisee, bilanComplet, aLireQuotidien, bilanQuotidien, refusRienDePublie, nouveauxCinemas, joursLointain, bilanLointain, ecartsOffi, PART_ECART } from "./plan.js";
+import { SALLES_OFFI, UA_OFFI, urlOffi, compterSeancesOffi } from "./offi.js";
 
 const MODE = process.env.MODE || "quotidien";
 const ESSAI = MODE === "essai";
@@ -41,7 +45,7 @@ const finir = (code = 0) => {
   process.exit(code);
 };
 
-if (!["complet", "quotidien", "lointain", "agreger", "essai"].includes(MODE)) { noter(`Mode inconnu : ${MODE}`); finir(1); }
+if (!["complet", "quotidien", "lointain", "agreger", "controle", "essai"].includes(MODE)) { noter(`Mode inconnu : ${MODE}`); finir(1); }
 
 // --- réseau : une requête AlloCiné, avec nouvelles tentatives sur les pannes passagères ---
 let premiereReponse = null;     // mode essai : pour afficher la forme des données reçues
@@ -63,6 +67,57 @@ async function lire(url) {
     }
   }
   throw new Error("AlloCiné ne répond pas (trop de demandes ou panne)");
+}
+
+// --- L'Officiel des spectacles (releve/offi.js) : nombre de séances par cinéma et par jour, une page par cinéma ---
+// Renvoie { offi: Map « c|j » → n, salles, echecs } ; une page qui ne répond pas est simplement sautée (le contrôle n'est qu'une aide).
+async function lireOffi(cinemas) {
+  const offi = new Map();
+  let salles = 0, echecs = 0, premiereErreur = null;
+  for (const c of cinemas) {
+    for (let essai = 0; essai < 2; essai++) {
+      try {
+        const rep = await fetch(urlOffi(SALLES_OFFI[c]), { headers: UA_OFFI, signal: AbortSignal.timeout(30000) });
+        if (!rep.ok) throw new Error(`HTTP ${rep.status}`);
+        const n = compterSeancesOffi(await rep.text(), aujourdhui);
+        if (!n.size) throw new Error("page sans jours lisibles");
+        for (const [j, nb] of n) offi.set(`${c}|${j}`, nb);
+        salles++;
+        break;
+      } catch (e) {
+        if (essai === 1) { echecs++; premiereErreur ||= `${c} : ${e.message}`; }
+        else await pause(5000);
+      }
+    }
+    await pause(2000);
+  }
+  if (echecs) noter(`L'Officiel des spectacles : ${echecs} pages de cinéma illisibles (${premiereErreur}).`);
+  return { offi, salles, echecs };
+}
+// Séances en base par cinéma et par jour, d'après les documents jours/{AAAA-MM-JJ} (une lecture par jour).
+async function compterBase(jours) {
+  const base = new Map();
+  const snaps = await db.getAll(...jours.map(j => db.collection("jours").doc(j)));
+  for (const snap of snaps) {
+    const d = snap.data();
+    if (!d) continue;
+    for (const s of d.salles || []) base.set(`${s.c}|${d.jour}`, (s.f || []).reduce((n, f) => n + (f.s?.length || 0), 0));
+  }
+  return base;
+}
+const cinemasOffi = () => (process.env.OFFI_CINEMAS ? process.env.OFFI_CINEMAS.split(",").map(x => x.trim()) : CINEMAS.map(c => c.id)).filter(c => SALLES_OFFI[c]);
+// jours contrôlés : demain et les 5 suivants (aujourd'hui : AlloCiné ne donne plus les séances déjà commencées)
+const joursControle = () => Array.from({ length: 6 }, (_, k) => plusJours(aujourdhui, k + 1));
+const nomCinema = (c) => CINEMAS.find(x => x.id === c)?.nom || c;
+const decrireEcart = (x) => `${nomCinema(x.c)} ${x.j} (offi.fr ${x.offi}, base ${x.base})`;
+async function controleOffi() {
+  const jours = joursControle();
+  const { offi, salles, echecs } = await lireOffi(cinemasOffi());
+  if (!salles) { noter("⚠️ L'Officiel des spectacles n'a pas répondu : pas de contrôle aujourd'hui."); return null; }
+  const base = await compterBase(jours);
+  const ecarts = ecartsOffi(offi, base, jours);
+  noter(`Contrôle avec L'Officiel des spectacles : ${salles} cinémas lus, ${ecarts.length} jours où la base a bien moins de séances${ecarts.length ? ` : ${ecarts.slice(0, 12).map(decrireEcart).join(", ")}${ecarts.length > 12 ? "…" : ""}` : ""}.`);
+  return { ecarts, salles, echecs };
 }
 
 // --- base (sauf essai et essai à blanc) ---
@@ -241,6 +296,18 @@ if (ESSAI) {
   finir(r.reussis ? 0 : 1);
 }
 
+// ============================== controle ==============================
+// Compare offi.fr à la base sans rien lire sur AlloCiné ni rien écrire. Essai à blanc (sans base) : affiche ce qu'offi.fr annonce.
+if (MODE === "controle") {
+  if (DRY_RUN) {
+    const { offi, salles } = await lireOffi(cinemasOffi());
+    for (const c of cinemasOffi()) noter(`${nomCinema(c)} : ${[...offi].filter(([k]) => k.startsWith(c + "|")).map(([k, n]) => `${k.slice(-5)} ${n}`).join(", ") || "rien de lu"}`);
+    noter(`L'Officiel des spectacles : ${salles} cinémas lus. Essai à blanc : pas de comparaison avec la base.`);
+    finir(salles ? 0 : 1);
+  }
+  finir((await controleOffi()) ? 0 : 1);
+}
+
 // ============================== agreger ==============================
 // Réécrit etat/versions et jours/… d'après les séances déjà en base (après une mise à jour du site, sans attendre un relevé).
 if (MODE === "agreger") {
@@ -386,7 +453,12 @@ if (MODE === "quotidien") {
     if (etat.quotidien?.jour === aujourdhui && etat.quotidien?.termine) { noter(`Vérification du ${aujourdhui} déjà faite (${etat.quotidien.fin}). Rien à faire.`); finir(0); }
   }
   const avant = systemeRef ? ((await systemeRef.get()).data()?.aRelire || []) : [];
-  const liste = aLireQuotidien(ids, aujourdhui, avant);
+  // contrôle avec L'Officiel des spectacles : les jours où la base a bien moins de séances sont relus sur AlloCiné ce matin
+  // (une seule fois : s'ils restent vides, c'est qu'AlloCiné n'a pas encore ces séances, et c'est signalé)
+  const controle = DRY_RUN || process.env.OFFI === "0" ? null : await controleOffi();
+  const avecOffi = [...avant];
+  for (const x of controle?.ecarts || []) if (!avecOffi.some(y => y.c === x.c && y.j === x.j)) avecOffi.push({ c: x.c, j: x.j, n: 1 });
+  const liste = aLireQuotidien(ids, aujourdhui, avecOffi);
   // cinémas ajoutés à cinemas.js depuis le dernier passage complet : lus sur toute la semaine dès ce matin et ajoutés à la
   // liste du site, sans attendre le mardi (une lecture de plus par passage)
   const listeAvant = cinemasRef ? ((await cinemasRef.get()).data()?.liste || null) : null;
@@ -402,7 +474,9 @@ if (MODE === "quotidien") {
   const refusRien = classerRefus(r.lus);
   const rattrapes = await rattraper(r.lus);
   const resultats = resultatsPourBilan(r.lus);
-  const { aEcrire, aRelire } = bilanQuotidien(resultats, ids, aujourdhui, avant);
+  const { aEcrire, aRelire } = bilanQuotidien(resultats, ids, aujourdhui, avecOffi);
+  // après relecture : écarts comblés par AlloCiné, et ceux qu'AlloCiné n'a pas encore (en retard sur offi.fr)
+  const enRetard = (controle?.ecarts || []).filter(x => { const lu = r.lus.get(`${x.c}|${x.j}`); return !lu || lu.echec || lu.films.reduce((n, f) => n + f.s.length, 0) < x.offi * PART_ECART; });
   const neufs = bilanComplet(resultats, nouveaux, joursNouveaux);
   neufs.aEcrire.forEach(k => aEcrire.add(k));
   for (const x of neufs.aRelire) if (!aRelire.some(y => y.c === x.c && y.j === x.j)) aRelire.push(x);
@@ -421,8 +495,10 @@ if (MODE === "quotidien") {
       await ecrireListeCinemas([...listeAvant, ...fiches.map(c => ({ id: c.id, nom: c.nom, adresse: c.adresse, arrondissement: c.arrondissement, actif: neufs.actifs.has(c.id) }))]);
       noter(`Nouveaux cinémas ajoutés à la liste du site : ${fiches.map(c => `${c.nom}${neufs.actifs.has(c.id) ? "" : " (aucune séance trouvée)"}`).join(", ")}.`);
     }
-    await etatRef.set({ quotidien: { jour: aujourdhui, debut: maintenant.toISOString(), fin: new Date().toISOString(), termine: true, jours: n, seances: compterSeances(r.lus, aEcrire), manques, aRelire: aRelire.length, erreur: null } }, { merge: true });
+    await etatRef.set({ quotidien: { jour: aujourdhui, debut: maintenant.toISOString(), fin: new Date().toISOString(), termine: true, jours: n, seances: compterSeances(r.lus, aEcrire), manques, aRelire: aRelire.length, erreur: null,
+      offi: controle ? { cinemas: controle.salles, ecarts: controle.ecarts.length, comble: controle.ecarts.length - enRetard.length, enRetard: enRetard.length } : null } }, { merge: true });
   }
+  if (controle?.ecarts.length) noter(`L'Officiel des spectacles : ${controle.ecarts.length - enRetard.length} écarts comblés en relisant AlloCiné${enRetard.length ? ` ; AlloCiné n'a pas encore ces séances : ${enRetard.slice(0, 12).map(decrireEcart).join(", ")}${enRetard.length > 12 ? "…" : ""}` : ""}.`);
   noter(`${aEcrire.size} jours de cinéma enregistrés (${compterSeances(r.lus, aEcrire)} séances) ; ${r.pages + rattrapes} pages lues en ${duree()} ; ${manques} sans réponse (${refusRien} refus « rien de publié » ignorés) ; ${aRelire.length} jours encore à relire ; ${efface} jours passés effacés ; ${nbDoubles} films proposés en VO et en VF.`);
   if (DRY_RUN) noter("Essai à blanc : rien n'a été écrit dans la base.");
   finir(0);

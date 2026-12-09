@@ -202,6 +202,28 @@ export function bilanLointain(resultats, existants = new Set()) {
   return { aEcrire, aEffacer };
 }
 
+/**
+ * Contrôle avec L'Officiel des spectacles (releve/offi.js) : jours où notre base a bien moins de séances qu'offi.fr.
+ * Le 9 décembre 2026, le Christine Cinéma Club était vide en base toute la semaine (lu à vide par le passage complet, jamais
+ * relu) alors qu'offi.fr et AlloCiné annonçaient une dizaine de séances par jour.
+ * @param offi  Map « cinema|jour » → nombre de séances sur offi.fr
+ * @param base  Map « cinema|jour » → nombre de séances en base (absent : 0)
+ * @param jours jours contrôlés (aujourd'hui exclu : AlloCiné ne donne plus les séances déjà commencées)
+ * @returns [{ c, j, offi, base }] : offi.fr a au moins ECART_MIN séances et la base moins de PART_ECART d'entre elles
+ */
+export const ECART_MIN = 4;
+export const PART_ECART = 0.6;
+export function ecartsOffi(offi, base, jours) {
+  const garde = new Set(jours), ecarts = [];
+  for (const [k, n] of offi) {
+    const [c, j] = k.split("|");
+    if (!garde.has(j) || n < ECART_MIN) continue;
+    const b = base.get(k) || 0;
+    if (b < n * PART_ECART) ecarts.push({ c, j, offi: n, base: b });
+  }
+  return ecarts.sort((a, b) => (a.c < b.c ? -1 : a.c > b.c ? 1 : a.j < b.j ? -1 : 1));
+}
+
 // Heure de Paris (0 à 23) d'un instant.
 export const heureParis = (d) => Number(d.toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" }).slice(0, 2));
 // Le programme de la semaine sort le mardi matin sur AlloCiné : pas de passage complet avant cette heure-là.

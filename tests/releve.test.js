@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { codeReservation, version, dureeMinutes, formatSeance, convertirFilm, lireJour } from "../releve/allocine.js";
 import { semaineVisee, joursComplet, bilanComplet, referenceSeances, estMaigre, aLireQuotidien, bilanQuotidien, refusRienDePublie, nouveauxCinemas, joursLointain, bilanLointain } from "../releve/plan.js";
 import { CINEMAS } from "../releve/cinemas.js";
+import { SALLES_OFFI, dateOnglet, compterSeancesOffi } from "../releve/offi.js";
+import { ecartsOffi } from "../releve/plan.js";
 import { urlReservation } from "../web/logique/reservation.js";
 
 const seance = (startsAt, diffusionVersion = "ORIGINAL", urls = []) => ({ startsAt, diffusionVersion, data: { ticketing: urls.length ? [{ provider: "default", urls }] : [] } });
@@ -220,4 +222,50 @@ test("choix du passage planifié d'après l'heure réelle (passages GitHub en re
   assert.equal(choisirPassage(new Date("2026-12-10T09:30:00Z"), { ...mer, quotidien: fini("2026-12-10", "2026-12-10T05:00:00Z"), lointain: fini("2026-12-09", "2026-12-09T09:30:00Z") }).mode, null);
   // lointain du mercredi manqué : rattrapé le jeudi
   assert.equal(choisirPassage(new Date("2026-12-10T09:30:00Z"), { ...mer, quotidien: fini("2026-12-10", "2026-12-10T05:00:00Z") }).mode, "lointain");
+});
+
+// --- contrôle avec L'Officiel des spectacles (releve/offi.js) ---
+const ongletOffi = (t, jour, nom, mois) => `<div class="nav-item">\n\t<a class="nav-link text-center text-uppercase " href="#${t}" role="tab" data-toggle="tab">\n\t\t${nom}<br>\n\t\t<b>${jour}</b><br>\n\t\t ${mois}\n\t</a>\n</div>`;
+const heuresOffi = (...h) => `<div class="event-times-container d-flex row m-0">${h.map(x => `\n<span class="badge badge-pill badge-secondary event-times">${x}</span>`).join("")}<br /></div>`;
+const panneauOffi = (t, ...films) => `<div role="tabpanel" class="tab-pane row fade  m-0" id="${t}"><div class="mini-fiche-container">${films.map((h, i) => `<div id="minifiche_${i}">${heuresOffi(...h)}</div>`).join("")}</div></div>`;
+
+test("offi.fr : chaque cinéma contrôlé existe dans la liste, adresses uniques", () => {
+  const ids = new Set(CINEMAS.map(c => c.id));
+  for (const c of Object.keys(SALLES_OFFI)) assert.ok(ids.has(c), c);
+  assert.equal(new Set(Object.values(SALLES_OFFI)).size, Object.keys(SALLES_OFFI).length);
+  for (const s of Object.values(SALLES_OFFI)) assert.match(s, /^[a-z0-9-]+-\d+$/);
+  assert.ok(Object.keys(SALLES_OFFI).length >= 75);
+});
+
+test("offi.fr : date d'un onglet de jour", () => {
+  assert.equal(dateOnglet(" 9", "Décembre", "2026-12-09"), "2026-12-09");
+  assert.equal(dateOnglet("15", "DÉCEMBRE", "2026-12-09"), "2026-12-15");
+  assert.equal(dateOnglet("2", "Janvier", "2026-12-30"), "2027-01-02");      // semaine à cheval sur deux années
+  assert.equal(dateOnglet("30", "Décembre", "2027-01-01"), "2026-12-30");
+  assert.equal(dateOnglet("9", "Brumaire", "2026-12-09"), null);
+  assert.equal(dateOnglet("20", "Mars", "2026-12-09"), null);               // trop loin
+});
+
+test("offi.fr : nombre de séances par jour d'une page de cinéma", () => {
+  const html = `<div id="tab_seances"><div class="nav nav-tabs day-tabs" role="tablist">
+    ${ongletOffi("t_0", " 9", "Mercredi", "Décembre")}${ongletOffi("t_1", "10", "Jeudi", "Décembre")}${ongletOffi("t_2", "12", "Samedi", "Décembre")}
+  </div><div class="tab-content">
+    ${panneauOffi("t_0", ["10:30", "13:45"], ["14:20"])}${panneauOffi("t_1", ["10:00"])}${panneauOffi("t_2", ["10:00", "13:10", "16:00"], ["12:40", "15:20"])}
+  </div></div><div class="tab-pane" id="onglet-acces">Plan</div>`;
+  const n = compterSeancesOffi(html, "2026-12-09");
+  assert.deepEqual([...n], [["2026-12-09", 3], ["2026-12-10", 1], ["2026-12-12", 5]]);     // pas d'onglet le vendredi : rien d'annoncé
+  assert.equal(compterSeancesOffi("<html>Erreur 404</html>", "2026-12-09").size, 0);
+});
+
+test("offi.fr : jours où la base a bien moins de séances", () => {
+  const offi = new Map([["C0015|2026-12-12", 10], ["C0015|2026-12-13", 8], ["C1621|2026-12-12", 31], ["C0060|2026-12-13", 20], ["C0089|2026-12-12", 1], ["C1621|2026-12-09", 30]]);
+  const base = new Map([["C1621|2026-12-12", 31], ["C0060|2026-12-13", 3], ["C1621|2026-12-09", 17], ["C0089|2026-12-12", 0]]);
+  const jours = ["2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14", "2026-12-15"];
+  assert.deepEqual(ecartsOffi(offi, base, jours), [
+    { c: "C0015", j: "2026-12-12", offi: 10, base: 0 },
+    { c: "C0015", j: "2026-12-13", offi: 8, base: 0 },
+    { c: "C0060", j: "2026-12-13", offi: 20, base: 3 },
+  ]);
+  // à quelques séances près, ce n'est pas un écart ; aujourd'hui (hors des jours contrôlés) non plus
+  assert.deepEqual(ecartsOffi(new Map([["A|2026-12-12", 20]]), new Map([["A|2026-12-12", 13]]), jours), []);
 });
