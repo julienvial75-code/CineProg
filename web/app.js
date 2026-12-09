@@ -1199,7 +1199,7 @@ const JOURS_ORDRE_CINE = ["mercredi", "jeudi", "vendredi", "samedi", "dimanche",
 const choixJour = (id, voulu = "samedi", tous = false) => `<select id="${id}" aria-label="Jour">${tous ? `<option value="">chaque jour</option>` : ""}${JOURS_ORDRE_CINE.map(j => `<option value="${j}" ${j === voulu ? "selected" : ""}>${j}</option>`).join("")}</select>`;
 const texteCondition = (c) => c.id === "auMoins" ? `Au moins ${plurielS(c.n, "film")} le ${c.jour}`
   : c.id === "filmJour" ? `Voir « ${c.titre || c.film} » le ${c.jour}` : c.id === "pasFilmJour" ? `Ne pas voir « ${c.titre || c.film} » le ${c.jour}`
-  : c.id === "finAvant" ? `Fini avant ${c.heure.replace(":", " h ")}${c.jour ? ` le ${c.jour}` : " chaque jour"}` : "Un seul cinéma par jour";
+  : c.id === "finAvant" ? `Fini avant ${c.heure.replace(":", " h ")}${c.jour ? ` le ${c.jour}` : " chaque jour"}` : c.id === "enchainer" ? `Plusieurs films le même jour : les enchaîner (au plus ${bornesAttente(etat.reglages).max} min d'attente, comme dans « Ma journée »)` : "Un seul cinéma par jour";
 function dessinerProgrammation() {
   const { preferences, conditions } = etat.programmation;
   const n = preferences.length + conditions.length;

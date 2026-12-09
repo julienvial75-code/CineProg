@@ -35,6 +35,7 @@ const MARGE_ELAGAGE = 300;          // une séance glissée entre deux autres pe
 
 // Préférences possibles (elles classent les scénarios ; on en coche autant qu'on veut, la première compte le plus).
 export const PREFERENCES = [
+  { id: "debut", titre: "Premier film le plus tôt possible" },
   { id: "tot", titre: "Finir la semaine le plus tôt possible" },
   { id: "tard", titre: "Finir la semaine le plus tard possible" },
   { id: "jour", titre: "Priorité à un jour", avecJour: true },
@@ -50,6 +51,7 @@ export const CONDITIONS = [
   { id: "pasFilmJour", titre: "Pas tel film tel jour" },          // { id, film, jour }
   { id: "finAvant", titre: "Fini avant telle heure" },            // { id, jour: "lundi" | null (tous), heure: "23:00" }
   { id: "unCinema", titre: "Un seul cinéma par jour" },           // { id }
+  { id: "enchainer", titre: "Plusieurs films le même jour : suivre la règle d'enchaînement" },   // { id }
 ];
 // Poids d'une préférence selon son rang (la première compte le plus).
 const poidsRang = (i) => [3, 2, 1.5, 1.2, 1, 1, 1][i] ?? 1;
@@ -199,15 +201,38 @@ function unTour(ctx, avecAilleurs, deja, retenus) {
   // « au moins N films tel jour » : seulement si ce jour est dans la période
   const auMoins = ctx.conditions.filter(c => c.id === "auMoins").map(c => ({ jour: ctx.jours.find(j => ctx.nomJour.get(j) === c.jour), n: Number(c.n) || 1 }))
     .filter(c => c.jour);
-  const conditionsOk = () => auMoins.every(c => parJour.get(c.jour).length >= c.n);
+  // « suivre la règle d'enchaînement » : deux films du même jour s'enchaînent (attente entre l'attente minimale et l'attente
+  // maximale réglées dans « Ma journée », trajet compris) ; deux séances déjà au calendrier entre elles ne comptent pas.
+  const enchainer = ctx.conditions.some(c => c.id === "enchainer");
+  const joursEnchaines = () => ctx.jours.every(j => {
+    const l = parJour.get(j);
+    for (let k = 1; k < l.length; k++) {
+      if (l[k - 1].fixe && l[k].fixe) continue;
+      if (l[k].p.debut - l[k - 1].p.fin - ctx.trajet(l[k - 1].cinema, l[k].cinema) > ctx.bornes.max) return false;
+    }
+    return true;
+  });
+  const conditionsOk = () => auMoins.every(c => parJour.get(c.jour).length >= c.n) && (!enchainer || joursEnchaines());
+  // « premier film le plus tôt possible » : points selon le début de la toute première séance de la période (comptés à la fin)
+  const iDebut = ctx.preferences.findIndex(p => p.id === "debut");
+  const MAX_DEBUT = ctx.jours.length * 1440 / 6;
+  const pointsDebut = () => {
+    if (iDebut < 0) return 0;
+    let premier = Infinity;
+    for (const j of ctx.jours) { const l = parJour.get(j); if (l.length) premier = Math.min(premier, ctx.rangJour.get(j) * 1440 + l[0].p.debut); }
+    return Number.isFinite(premier) ? poidsRang(iDebut) * (MAX_DEBUT - premier / 6) : 0;
+  };
+  const borneDebut = iDebut < 0 ? 0 : poidsRang(iDebut) * MAX_DEBUT;
   const unCinema = ctx.conditions.some(c => c.id === "unCinema");
   const explorer = (i) => {
     if (++noeuds > NOEUDS_MAX) return;
-    if (meilleur && score + reste[i] <= meilleur.score) return;
+    if (meilleur && score + reste[i] + borneDebut <= meilleur.score) return;
     if (i === films.length) {
       if (!conditionsOk()) return;
       if (signatures.has(signature(choix))) return;
-      meilleur = { score, nb: choix.size, choix: new Map(choix) };
+      const total = score + pointsDebut();
+      if (meilleur && total <= meilleur.score) return;
+      meilleur = { score: total, nb: choix.size, choix: new Map(choix) };
       return;
     }
     const f = films[i];
@@ -279,7 +304,7 @@ export function conditionValide(c) {
   if ((c.id === "filmJour" || c.id === "pasFilmJour") && NOMS_JOURS.includes(c.jour) && c.film != null && String(c.film))
     return { id: c.id, film: String(c.film), titre: String(c.titre ?? "").slice(0, 200), jour: c.jour };
   if (c.id === "finAvant" && HEURE.test(c.heure || "") && (!c.jour || NOMS_JOURS.includes(c.jour))) return { id: c.id, jour: c.jour || null, heure: c.heure };
-  if (c.id === "unCinema") return { id: c.id };
+  if (c.id === "unCinema" || c.id === "enchainer") return { id: c.id };
   return null;
 }
 export function lireReglagesProgrammation(texte) {
