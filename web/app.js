@@ -17,7 +17,7 @@ import {
   lireSalles, lieuCinema, raisonHorsCreneau, cinemasCherches, nomCourt, simplifier,
 } from "./logique/programme.js";
 import { parRubrique, rubriqueFilm } from "./logique/rubriques.js";
-import { programmerSemaine } from "./logique/programmation.js";
+import { programmerSemaine, PREFERENCES, lireReglagesProgrammation, basculerPreference, monterPreference, conditionValide, conditionsUtiles } from "./logique/programmation.js";
 import { semainesProposees, filmsDeLaSemaine, lireEnvies, basculerEnvie, lireRythme, rythmeDeLaSemaine, semaineModifiee, changerRythme, revenirALaBase, garderCommeBase, RYTHME_MAX } from "./logique/semaine.js";
 import { installerChoixDecor, appliquerDecor } from "./decor.js";
 import { poserCitation } from "./citations.js";
@@ -86,6 +86,7 @@ const etat = {
   // page « Ma semaine » : films cochés pour chaque semaine de cinéma (logique/semaine.js), et la semaine affichée (son mercredi)
   envies: lireEnvies(memoire.lire("envies"), isoJour(new Date())),
   rythme: lireRythme(memoire.lire("rythme"), isoJour(new Date())),   // nombre maximum de films par jour (réglage de base, semaines)
+  programmation: lireReglagesProgrammation(memoire.lire("programmation")),   // préférences et conditions de la Programmation automatique
   semaine: null,
   texteSemaine: "",
   revoir: false,            // « Revoir les films masqués » : ne plus masquer les films vus, écartés ni ceux programmés un autre jour
@@ -106,6 +107,7 @@ function rechargerEtat() {
   etat.ecartes = lireListe("ecartes");
   etat.envies = lireEnvies(memoire.lire("envies"), auj);
   etat.rythme = lireRythme(memoire.lire("rythme"), auj);
+  etat.programmation = lireReglagesProgrammation(memoire.lire("programmation"));
   etat.trajets = null;
   appliquerDecor(memoire.lire("decor"));
 }
@@ -1085,6 +1087,7 @@ async function afficherSemaine() {
   $("periode-semaine").textContent = semaine.jours.length > 1 ? `Du ${jourCourt(semaine.jours[0])} au ${jourCourt(semaine.jours.at(-1))} ${MOIS[Number(semaine.jours.at(-1).slice(5, 7)) - 1]}` : `Aujourd'hui, ${jourCourt(semaine.jours[0])}`;
   $("vo-semaine").checked = etat.vo;
   dessinerRythme(semaine);
+  dessinerProgrammation();
   if (!indexSemaine) {
     $("films-semaine").innerHTML = `<p class="vide">Chargement des films de la semaine…</p>`;
     const [index, doubles] = await Promise.all([chargerIndexFilms(), chargerDoubles().catch(() => new Set())]);
@@ -1180,8 +1183,77 @@ async function programmer() {
   scenarios = { semaine: semaine.id, liste: r.scenarios, impossible: r.impossible, conditionsImpossibles: r.conditionsImpossibles };
   dessinerScenarios();
 }
-// préférences et conditions choisies (livraison 4) ; aucune par défaut
-const reglagesProgrammation = () => ({ preferences: [], conditions: [] });
+// préférences et conditions choisies ; les conditions sur un film qui n'est plus coché sont laissées de côté
+const reglagesProgrammation = () => ({ preferences: etat.programmation.preferences,
+  conditions: conditionsUtiles(etat.programmation.conditions, filmsDuChoix().map(f => f.id)) });
+// films cochés de la semaine affichée (et ceux déjà au calendrier), avec leur titre : pour les conditions « tel film tel jour »
+function filmsDuChoix() {
+  const semaine = semaineAffichee();
+  if (!semaine || !indexSemaine) return [];
+  const titres = new Map(indexSemaine.films.map(f => [String(f.id), f.t]));
+  return [...new Set([...(etat.envies[semaine.id] || []), ...epinglesDeLaSemaine(semaine.jours).keys()])]
+    .map(id => ({ id, titre: titres.get(id) || id })).sort((a, b) => a.titre.localeCompare(b.titre, "fr"));
+}
+const enregistrerProgrammation = () => { memoire.ecrire("programmation", JSON.stringify(etat.programmation)); if (scenarios) { scenarios = null; dessinerScenarios(); } };
+const JOURS_ORDRE_CINE = ["mercredi", "jeudi", "vendredi", "samedi", "dimanche", "lundi", "mardi"];
+const choixJour = (id, voulu = "samedi", tous = false) => `<select id="${id}" aria-label="Jour">${tous ? `<option value="">chaque jour</option>` : ""}${JOURS_ORDRE_CINE.map(j => `<option value="${j}" ${j === voulu ? "selected" : ""}>${j}</option>`).join("")}</select>`;
+const texteCondition = (c) => c.id === "auMoins" ? `Au moins ${plurielS(c.n, "film")} le ${c.jour}`
+  : c.id === "filmJour" ? `Voir « ${c.titre || c.film} » le ${c.jour}` : c.id === "pasFilmJour" ? `Ne pas voir « ${c.titre || c.film} » le ${c.jour}`
+  : c.id === "finAvant" ? `Fini avant ${c.heure.replace(":", " h ")}${c.jour ? ` le ${c.jour}` : " chaque jour"}` : "Un seul cinéma par jour";
+function dessinerProgrammation() {
+  const { preferences, conditions } = etat.programmation;
+  const n = preferences.length + conditions.length;
+  $("resume-programmation").innerHTML = `Mes préférences et conditions <small>· ${n ? `${preferences.length} préférence${preferences.length > 1 ? "s" : ""}, ${conditions.length} condition${conditions.length > 1 ? "s" : ""}` : "aucune pour l'instant"}</small>`;
+  $("liste-preferences").innerHTML = PREFERENCES.map(p => {
+    const rang = preferences.findIndex(x => x.id === p.id), choisie = rang >= 0;
+    return `<li class="${choisie ? "choisie" : ""}"><label class="bascule"><input type="checkbox" data-preference="${p.id}" ${choisie ? "checked" : ""}>
+        ${choisie ? `<span class="rang">${rang + 1}</span>` : ""} ${echapper(p.titre)}</label>
+        ${p.avecJour ? choixJour(`jour-preference`, preferences.find(x => x.id === "jour")?.jour || "samedi") : ""}
+        ${choisie && rang > 0 ? `<button type="button" class="lien-jour" data-monter="${p.id}">Monter</button>` : ""}</li>`;
+  }).join("");
+  $("liste-conditions").innerHTML = conditions.length ? conditions.map((c, i) => `<li>${echapper(texteCondition(c))}
+      <button type="button" class="fermer" data-retirer-condition="${i}" aria-label="Retirer cette condition">✕</button></li>`).join("")
+    : `<li class="vide petit">Aucune condition.</li>`;
+  dessinerChampsCondition();
+}
+function dessinerChampsCondition() {
+  const type = $("type-condition").value;
+  const films = filmsDuChoix();
+  $("champs-condition").innerHTML = type === "auMoins" ? `<input type="number" id="n-condition" min="1" max="6" value="1" aria-label="Nombre de films"> ${choixJour("jour-condition")}`
+    : type === "filmJour" || type === "pasFilmJour" ? (films.length ? `<select id="film-condition" aria-label="Film">${films.map(f => `<option value="${echapper(f.id)}">${echapper(f.titre)}</option>`).join("")}</select> ${choixJour("jour-condition")}` : `<small>Coche d'abord des films.</small>`)
+    : type === "finAvant" ? `<input type="time" id="heure-condition" value="23:00" aria-label="Heure"> ${choixJour("jour-condition", "", true)}` : "";
+}
+$("choix-programmation").addEventListener("change", (ev) => {
+  const c = ev.target;
+  if (c.dataset.preference) {
+    etat.programmation = basculerPreference(etat.programmation, c.dataset.preference, $("jour-preference")?.value);
+  } else if (c.id === "jour-preference") {
+    etat.programmation = { ...etat.programmation, preferences: etat.programmation.preferences.map(p => p.id === "jour" ? { ...p, jour: c.value } : p) };
+  } else if (c.id === "type-condition") { dessinerChampsCondition(); return; }
+  else return;
+  enregistrerProgrammation();
+  dessinerProgrammation();
+});
+$("choix-programmation").addEventListener("click", (ev) => {
+  const m = ev.target.closest("[data-monter]");
+  const r = ev.target.closest("[data-retirer-condition]");
+  if (m) etat.programmation = monterPreference(etat.programmation, m.dataset.monter);
+  else if (r) etat.programmation = { ...etat.programmation, conditions: etat.programmation.conditions.filter((_, i) => i !== Number(r.dataset.retirerCondition)) };
+  else return;
+  enregistrerProgrammation();
+  dessinerProgrammation();
+});
+$("ajout-condition").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const id = $("type-condition").value;
+  const film = $("film-condition")?.value;
+  const c = conditionValide({ id, n: $("n-condition")?.value, jour: $("jour-condition")?.value || null, heure: $("heure-condition")?.value,
+    film, titre: filmsDuChoix().find(f => f.id === film)?.titre });
+  if (!c || etat.programmation.conditions.some(x => JSON.stringify(x) === JSON.stringify(c))) return;
+  etat.programmation = { ...etat.programmation, conditions: [...etat.programmation.conditions, c] };
+  enregistrerProgrammation();
+  dessinerProgrammation();
+});
 const heureMin = (m) => versHeure(Math.round(m));
 function dessinerScenarios() {
   const zone = $("scenarios");
@@ -1278,7 +1350,7 @@ $("rythme-garder").addEventListener("click", () => { etat.rythme = garderCommeBa
 $("vue-semaine").addEventListener("change", (ev) => {
   const c = ev.target;
   if (c.id === "vo-semaine") { etat.vo = c.checked; memoire.ecrire("vo", etat.vo ? "1" : "0"); $("vo").checked = etat.vo; afficherSemaine(); return; }
-  if (c.type !== "checkbox" || !c.value || c.disabled) return;
+  if (c.type !== "checkbox" || !c.closest("#films-semaine, #films-ailleurs") || c.disabled) return;
   etat.envies = basculerEnvie(etat.envies, etat.semaine, c.value, c.checked);
   enregistrerEnvies();
   if (scenarios) { scenarios = null; dessinerScenarios(); }

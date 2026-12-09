@@ -126,6 +126,26 @@
           <button type="button" class="secondaire" id="rythme-garder">En faire mon réglage de base</button>
         </p>
       </details>
+      <details class="rythme" id="choix-programmation">
+        <summary id="resume-programmation"></summary>
+        <h3 class="sous-titre">Mes préférences</h3>
+        <p class="aide petit">Elles servent à classer les scénarios. La première compte le plus : « Monter » change l'ordre.</p>
+        <ul class="preferences" id="liste-preferences"></ul>
+        <h3 class="sous-titre">Mes conditions obligatoires</h3>
+        <p class="aide petit">Un scénario qui ne les respecte pas n'est pas proposé.</p>
+        <ul class="conditions" id="liste-conditions"></ul>
+        <form class="ajout-condition" id="ajout-condition">
+          <select id="type-condition" aria-label="Condition">
+            <option value="auMoins">Au moins … films tel jour</option>
+            <option value="filmJour">Voir tel film tel jour</option>
+            <option value="pasFilmJour">Ne pas voir tel film tel jour</option>
+            <option value="finAvant">Fini avant telle heure</option>
+            <option value="unCinema">Un seul cinéma par jour</option>
+          </select>
+          <span id="champs-condition"></span>
+          <button type="submit" class="secondaire">Ajouter</button>
+        </form>
+      </details>
       <section class="scenarios" id="scenarios" hidden aria-live="polite"></section>
       <div class="outils">
         <input type="search" id="cherche-semaine" placeholder="Chercher un film" autocomplete="off" aria-label="Chercher un film">

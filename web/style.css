@@ -615,3 +615,12 @@ body:has(.panneau[open]) { overflow: hidden; }
 .ajoute { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-weight: 600; background: var(--accent-doux); border-radius: 10px; padding: 10px 14px; }
 .salle.envie, .jour-rythme span { white-space: normal; }
 .jour-rythme span { white-space: nowrap; }
+/* Préférences et conditions de la Programmation automatique */
+.sous-titre { font-size: 0.98rem; margin: 10px 0 2px; }
+.preferences, .conditions { list-style: none; margin: 4px 0 8px; padding: 0; }
+.preferences li, .conditions li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 0; }
+.preferences .rang { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--carte); font-size: 0.75rem; font-weight: 700; }
+.conditions .fermer { border: 0; background: none; color: var(--discret); cursor: pointer; }
+.ajout-condition { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 14px; }
+.ajout-condition select, .ajout-condition input, .preferences select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--bord); background: var(--carte); color: inherit; }
+.ajout-condition input[type=number] { width: 4em; }

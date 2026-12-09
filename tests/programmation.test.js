@@ -120,3 +120,22 @@ test("rapide même avec beaucoup de séances", () => {
   assert.equal(r.scenarios[0].nb, 11);           // 11 films au plus dans la semaine (1+1+2+3+4)
   assert.ok(r.scenarios.length >= 3);
 });
+
+import { lireReglagesProgrammation, basculerPreference, monterPreference, conditionValide, conditionsUtiles } from "../web/logique/programmation.js";
+test("préférences et conditions gardées : ordre, contraires exclus, valeurs abîmées écartées", () => {
+  let r = lireReglagesProgrammation(null);
+  assert.deepEqual(r, { preferences: [], conditions: [] });
+  r = basculerPreference(r, "tot");
+  r = basculerPreference(r, "jour", "dimanche");
+  r = basculerPreference(r, "tard");                       // remplace « tôt »
+  assert.deepEqual(r.preferences, [{ id: "jour", jour: "dimanche" }, { id: "tard" }]);
+  r = monterPreference(r, "tard");
+  assert.deepEqual(r.preferences.map(p => p.id), ["tard", "jour"]);
+  assert.deepEqual(basculerPreference(r, "jour").preferences, [{ id: "tard" }]);
+  assert.deepEqual(conditionValide({ id: "auMoins", jour: "samedi", n: "2" }), { id: "auMoins", jour: "samedi", n: 2 });
+  assert.equal(conditionValide({ id: "auMoins", jour: "samdi" }), null);
+  assert.deepEqual(conditionValide({ id: "finAvant", jour: "", heure: "23:00" }), { id: "finAvant", jour: null, heure: "23:00" });
+  const lu = lireReglagesProgrammation(JSON.stringify({ preferences: [{ id: "x" }, { id: "etaler" }, { id: "regrouper" }], conditions: [{ id: "unCinema" }, { id: "unCinema" }, 3] }));
+  assert.deepEqual(lu, { preferences: [{ id: "etaler" }], conditions: [{ id: "unCinema" }] });
+  assert.deepEqual(conditionsUtiles([{ id: "filmJour", film: "1", jour: "lundi" }, { id: "unCinema" }], ["2"]), [{ id: "unCinema" }]);
+});

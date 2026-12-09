@@ -266,3 +266,50 @@ function decrire(ctx, r) {
   };
 }
 const nettoyer = ({ p, ...s }) => ({ ...s, debut: p.debut, fin: p.fin });
+
+// ------------------------------------------------------------------------------------------------------------------
+// Préférences et conditions choisies, clé « cineprog.programmation », copiée dans le compte :
+// { preferences: [{ id, jour? }] (dans l'ordre : la première compte le plus), conditions: [{ id, … }] }.
+const NOMS_JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+const OPPOSEES = { tot: "tard", tard: "tot", etaler: "regrouper", regrouper: "etaler" };
+const HEURE = /^\d{2}:\d{2}$/;
+export function conditionValide(c) {
+  if (!c || typeof c !== "object") return null;
+  if (c.id === "auMoins" && NOMS_JOURS.includes(c.jour)) return { id: c.id, jour: c.jour, n: Math.max(1, Math.min(6, Math.round(Number(c.n) || 1))) };
+  if ((c.id === "filmJour" || c.id === "pasFilmJour") && NOMS_JOURS.includes(c.jour) && c.film != null && String(c.film))
+    return { id: c.id, film: String(c.film), titre: String(c.titre ?? "").slice(0, 200), jour: c.jour };
+  if (c.id === "finAvant" && HEURE.test(c.heure || "") && (!c.jour || NOMS_JOURS.includes(c.jour))) return { id: c.id, jour: c.jour || null, heure: c.heure };
+  if (c.id === "unCinema") return { id: c.id };
+  return null;
+}
+export function lireReglagesProgrammation(texte) {
+  let o;
+  try { o = JSON.parse(texte || "{}"); } catch { o = {}; }
+  if (!o || typeof o !== "object") o = {};
+  const ids = new Set(PREFERENCES.map(p => p.id)), vus = new Set(), preferences = [];
+  for (const p of Array.isArray(o.preferences) ? o.preferences : []) {
+    if (!ids.has(p?.id) || vus.has(p.id) || vus.has(OPPOSEES[p.id])) continue;
+    vus.add(p.id);
+    preferences.push(p.id === "jour" ? { id: "jour", jour: NOMS_JOURS.includes(p.jour) ? p.jour : "samedi" } : { id: p.id });
+  }
+  const conditions = [];
+  for (const c of Array.isArray(o.conditions) ? o.conditions : []) {
+    const v = conditionValide(c);
+    if (v && !conditions.some(x => JSON.stringify(x) === JSON.stringify(v))) conditions.push(v);
+  }
+  return { preferences, conditions: conditions.slice(0, 20) };
+}
+// Coche ou décoche une préférence (cochée : en dernier ; son contraire est décoché).
+export function basculerPreference(r, id, jour = null) {
+  if (r.preferences.some(p => p.id === id)) return { ...r, preferences: r.preferences.filter(p => p.id !== id) };
+  const p = id === "jour" ? { id, jour: jour || "samedi" } : { id };
+  return { ...r, preferences: [...r.preferences.filter(x => x.id !== OPPOSEES[id]), p] };
+}
+// Fait passer une préférence avant la précédente.
+export function monterPreference(r, id) {
+  const l = [...r.preferences], i = l.findIndex(p => p.id === id);
+  if (i > 0) [l[i - 1], l[i]] = [l[i], l[i - 1]];
+  return { ...r, preferences: l };
+}
+// Les conditions qui portent sur un film qui n'est plus coché ne servent plus.
+export const conditionsUtiles = (conditions, films) => conditions.filter(c => !c.film || films.includes(String(c.film)));
