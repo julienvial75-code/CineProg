@@ -562,3 +562,18 @@ body:has(.panneau[open]) { overflow: hidden; }
 .pastilles-salles small { color: inherit; opacity: .6; font-weight: 400; }
 .cinema.avec-pastilles { scroll-margin-top: calc(var(--h-entete) + var(--h-jours) + 47px); }
 .cinema.avec-pastilles h2 { top: calc(var(--h-entete) + var(--h-jours) + 47px); }
+
+/* Ma semaine (Programmation automatique) : les films de la semaine à cocher, par rubrique */
+#vue-semaine { padding-bottom: 70px; }
+.rubrique-semaine h2 { font-size: 1.05rem; margin: 18px 0 8px; color: var(--accent); }
+.rubrique-semaine h2 small { color: var(--discret); font-weight: 400; font-size: 0.85rem; }
+.salle.envie { align-items: center; }
+.salle.envie .affiche.petite { flex: 0 0 36px; width: 36px; height: 48px; border-radius: 4px; object-fit: cover; background: var(--bord); }
+.salle.envie span { min-width: 0; }
+.salle.envie small.ou, .salle.envie small.au-cal { font-size: 0.8rem; }
+.salle.envie small.au-cal { color: var(--accent); font-weight: 600; }
+.salle.envie.fixe { cursor: default; }
+.etiquette-rare { font-size: 0.72rem; font-weight: 700; color: var(--carte); background: var(--accent); border-radius: 999px; padding: 1px 7px; vertical-align: 1px; }
+.ailleurs-semaine { margin: 18px 0 6px; }
+.ailleurs-semaine > summary { cursor: pointer; font-weight: 700; padding: 10px 0; color: var(--accent); }
+#segment-semaine[hidden] { display: none; }

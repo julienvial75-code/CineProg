@@ -24,6 +24,7 @@
     <a class="marque" aria-label="MatchCut, accueil" href="#seances"><span>Match</span><svg class="logo" viewBox="0 0 64 64" width="32" height="32" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6 14h22l-6 36H6z M10 18h3v3h-3z M10 26h3v3h-3z M10 34h3v3h-3z M10 42h3v3h-3z"/><path fill="currentColor" fill-rule="evenodd" d="M42 14h16v36H36z M51 18h3v3h-3z M51 26h3v3h-3z M51 34h3v3h-3z M51 42h3v3h-3z"/><circle class="plein" cx="20" cy="32" r="5"/><circle class="coupe" cx="44" cy="32" r="5" fill="none" stroke-width="2.5"/><path class="coupe" d="M36 6 28 58" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 3"/></svg><span class="cut">Cut</span></a>
     <nav class="onglets" aria-label="Sections">
       <a href="#seances" data-onglet="seances">Séances</a>
+      <a href="#semaine" data-onglet="semaine"><span class="long">Ma </span>semaine</a>
       <a href="#calendrier" data-onglet="calendrier">Calendrier <span class="compteur" id="nb-epingles"></span></a>
       <a href="#salles" data-onglet="salles"><span class="long">Mes </span>salles <span class="compteur" id="nb-salles"></span></a>
       <a href="#dispos" data-onglet="dispos"><span class="long">Mes </span>dispos</a>
@@ -108,6 +109,30 @@
         <button type="button" class="bouton" id="journee-complete">Programmation complète</button>
       </footer>
     </dialog>
+
+    <!-- Ma semaine (Programmation automatique) : les films de la semaine de cinéma à cocher, par rubrique -->
+    <section id="vue-semaine" hidden>
+      <div class="titre-page">
+        <h1>Ma semaine</h1>
+        <div class="segment" role="group" aria-label="Semaine" id="segment-semaine" hidden></div>
+      </div>
+      <p class="aide"><b id="periode-semaine"></b>. Coche les films que tu veux voir : ils viennent de tes salles, et ceux qui ne passent qu'ailleurs sont plus bas.</p>
+      <div class="outils">
+        <input type="search" id="cherche-semaine" placeholder="Chercher un film" autocomplete="off" aria-label="Chercher un film">
+        <label class="bascule"><input type="checkbox" id="vo-semaine"> VO seulement</label>
+      </div>
+      <nav class="raccourcis-rubriques" id="raccourcis-semaine" aria-label="Aller à une rubrique" hidden></nav>
+      <div id="films-semaine"></div>
+      <details class="ailleurs-semaine" id="ailleurs-semaine" hidden>
+        <summary id="resume-ailleurs"></summary>
+        <div id="films-ailleurs"></div>
+      </details>
+      <p class="aide petit" id="masques-semaine"></p>
+      <div class="barre-bas" id="barre-semaine" hidden>
+        <span id="choix-semaine"></span>
+        <button type="button" class="secondaire" id="effacer-envies">Tout décocher</button>
+      </div>
+    </section>
 
     <!-- Calendrier des séances épinglées (étape 7) -->
     <section id="vue-calendrier" hidden>

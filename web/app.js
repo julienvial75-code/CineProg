@@ -14,9 +14,10 @@ import { CLES, fusionner, exportDonnees } from "./logique/synchro.js";
 import { lireEpingles, versEpingle, cleEpingle, estEpinglee, basculerEpingle, filmsProgrammesAilleurs, nbAVenir, seancesDuJour, semainesCalendrier, fichierIcs, MAX_PAR_JOUR } from "./logique/calendrier.js";
 import {
   rechercherCinemas, parArrondissement, joursProposes, libelleJour, finProgrammeComplet, HORIZON_JOURS, seancesAPlat, filtrerSeances, parFilm, parCinema,
-  lireSalles, lieuCinema, raisonHorsCreneau, cinemasCherches, nomCourt,
+  lireSalles, lieuCinema, raisonHorsCreneau, cinemasCherches, nomCourt, simplifier,
 } from "./logique/programme.js";
 import { parRubrique, rubriqueFilm } from "./logique/rubriques.js";
+import { semainesProposees, filmsDeLaSemaine, lireEnvies, basculerEnvie } from "./logique/semaine.js";
 import { installerChoixDecor, appliquerDecor } from "./decor.js";
 import { poserCitation } from "./citations.js";
 
@@ -81,6 +82,10 @@ const etat = {
   soirees: lireEpingles(memoire.lire("soirees"), isoJour(new Date())),
   vus: lireListe("vus"),            // films déjà vus, masqués partout tant qu'ils sont au programme (logique/vus.js)
   ecartes: lireListe("ecartes"),    // films qui ne m'intéressent pas : même format et même règle que les vus
+  // page « Ma semaine » : films cochés pour chaque semaine de cinéma (logique/semaine.js), et la semaine affichée (son mercredi)
+  envies: lireEnvies(memoire.lire("envies"), isoJour(new Date())),
+  semaine: null,
+  texteSemaine: "",
   revoir: false,            // « Revoir les films masqués » : ne plus masquer les films vus, écartés ni ceux programmés un autre jour
   plusIdees: false,         // montrer toutes les idées de programmes, pas seulement les 2 premières
 };
@@ -97,6 +102,7 @@ function rechargerEtat() {
   etat.soirees = lireEpingles(memoire.lire("soirees"), auj);
   etat.vus = lireListe("vus");
   etat.ecartes = lireListe("ecartes");
+  etat.envies = lireEnvies(memoire.lire("envies"), auj);
   etat.trajets = null;
   appliquerDecor(memoire.lire("decor"));
 }
@@ -129,7 +135,7 @@ installerChoixDecor({ lire: () => memoire.lire("decor"), ecrire: (v) => memoire.
 function afficherOnglet() {
   let onglet = location.hash.slice(1);
   if (onglet === "enchainer") { history.replaceState(null, "", "#seances"); onglet = "seances"; }   // ancienne page, réunie à Séances
-  const onglets = ["seances", "salles", "dispos", "calendrier", "compte"];
+  const onglets = ["seances", "semaine", "salles", "dispos", "calendrier", "compte"];
   if (!onglets.includes(onglet)) onglet = etat.salles.length ? "seances" : "salles";
   for (const o of onglets) $(`vue-${o}`).hidden = onglet !== o;
   if (onglet !== "seances") fermerPanneau();
@@ -138,6 +144,7 @@ function afficherOnglet() {
   poserCitation();   // citation de film sous le titre de la page, accordée au décor (citations.js, reprise d'Oner)
   if (onglet === "salles") afficherSalles(); else if (onglet === "dispos") afficherDispos();
   else if (onglet === "calendrier") afficherCalendrier();
+  else if (onglet === "semaine") afficherSemaine();
   else if (onglet === "compte") afficherCompte(); else afficherSeances();
   window.scrollTo(0, 0);
 }
@@ -1043,6 +1050,133 @@ $("soiree").addEventListener("click", (ev) => {
   afficherSeances({ sansCharger: true });
   montrerSuite();
 });
+
+// ============================== ma semaine (Programmation automatique) ==============================
+// Les films de la semaine de cinéma (mercredi → mardi, d'aujourd'hui au mardi en milieu de semaine), rangés par rubrique, à
+// cocher : ceux qu'on veut voir. Tirés de l'index etat/films (une lecture par visite, déjà faite pour la barre des jours).
+// Les films de mes salles d'abord ; ceux qui ne passent qu'ailleurs, sous un pli. Le mardi, une fois le programme suivant
+// relevé, « Semaine suivante » s'ajoute. Les films déjà au calendrier cette semaine sont cochés d'office.
+let indexSemaine = null;          // l'index etat/films, une fois lu
+const enregistrerEnvies = () => memoire.ecrire("envies", JSON.stringify(etat.envies));
+const JOURS_COURTS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+const jourCourt = (iso) => `${JOURS_COURTS[new Date(iso + "T12:00:00").getDay()]} ${Number(iso.slice(8))}`;
+const plurielS = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+// séances épinglées pendant la semaine affichée, par film : Map id → [séance épinglée]
+function epinglesDeLaSemaine(jours) {
+  const res = new Map();
+  for (const j of jours) for (const s of etat.soirees[j] || []) {
+    const id = String(s.film);
+    if (!res.has(id)) res.set(id, []);
+    res.get(id).push({ ...s, jour: j });
+  }
+  return res;
+}
+async function afficherSemaine() {
+  const auj = aujourdhui();
+  const semaines = semainesProposees(auj, semaineCompletePubliee);
+  if (!semaines.some(x => x.id === etat.semaine)) etat.semaine = semaines[0].id;
+  const semaine = semaines.find(x => x.id === etat.semaine);
+  const seg = $("segment-semaine");
+  seg.hidden = semaines.length < 2;
+  seg.innerHTML = semaines.map(x => `<button type="button" data-semaine="${x.id}" aria-pressed="${x.id === semaine.id}">${x.suivante ? "Semaine suivante" : "Cette semaine"}</button>`).join("");
+  $("periode-semaine").textContent = semaine.jours.length > 1 ? `Du ${jourCourt(semaine.jours[0])} au ${jourCourt(semaine.jours.at(-1))} ${MOIS[Number(semaine.jours.at(-1).slice(5, 7)) - 1]}` : `Aujourd'hui, ${jourCourt(semaine.jours[0])}`;
+  $("vo-semaine").checked = etat.vo;
+  if (!indexSemaine) {
+    $("films-semaine").innerHTML = `<p class="vide">Chargement des films de la semaine…</p>`;
+    const [index, doubles] = await Promise.all([chargerIndexFilms(), chargerDoubles().catch(() => new Set())]);
+    doublesParis = doubles;
+    if (!indexValide(index)) {
+      $("films-semaine").innerHTML = `<p class="vide">La liste des films n'est pas encore prête. Reviens un peu plus tard.</p>`;
+      $("ailleurs-semaine").hidden = true;
+      return;
+    }
+    indexSemaine = index;
+    if (location.hash !== "#semaine") return;
+  }
+  dessinerSemaine(semaine);
+}
+function dessinerSemaine(semaine) {
+  const epingles = epinglesDeLaSemaine(semaine.jours);
+  const masques = new Set([...idsVus(etat.vus), ...idsVus(etat.ecartes)].filter(id => !epingles.has(id)));
+  const { mes, ailleurs, masques: nbMasques } = filmsDeLaSemaine(indexSemaine, semaine.jours,
+    { salles: etat.salles, masques, vo: etat.vo, doubles: doublesParis });
+  const coches = new Set([...(etat.envies[semaine.id] || []), ...epingles.keys()]);
+  const q = simplifier(etat.texteSemaine);
+  const trouve = (f) => !q || simplifier(`${f.titre} ${f.titreOriginal || ""}`).includes(q);
+  const filtrer = (groupes) => groupes.map(r => ({ ...r, films: r.films.filter(trouve) })).filter(r => r.films.length);
+  const mesF = filtrer(mes), ailleursF = filtrer(ailleurs);
+  const carte = (f) => {
+    const ep = epingles.get(f.id);
+    const lieux = f.cinemas.map(nomCinema);
+    const ou = f.ailleurs ? `<small class="ou">À ${echapper(lieux.slice(0, 3).join(", "))}${lieux.length > 3 ? ` et ${lieux.length - 3} autre${lieux.length > 4 ? "s" : ""}` : ""}</small>` : "";
+    const detail = [minutes(f.duree), f.annee, `${plurielS(f.nbSeances, "séance")} sur ${plurielS(f.nbJours, "jour")}`,
+      !f.ailleurs ? plurielS(f.cinemas.length, "salle") : null].filter(Boolean).map(echapper).join(" · ");
+    const plus = !f.ailleurs && f.nbAilleurs ? `<small class="ou">Aussi dans ${f.autresCinemas > 1 ? `${f.autresCinemas} autres cinémas` : "un autre cinéma"}</small>` : "";
+    const cal = ep ? `<small class="au-cal">Au calendrier : ${ep.map(s => `${jourCourt(s.jour)} ${echapper(s.heure)}`).join(", ")}</small>` : "";
+    return `<label class="salle envie${ep ? " fixe" : ""}">
+        <input type="checkbox" value="${echapper(f.id)}" ${coches.has(f.id) ? "checked" : ""} ${ep ? "disabled" : ""}>
+        ${affiche({ affiche: f.affiche }).replace('class="affiche"', 'class="affiche petite"')}
+        <span><b>${echapper(f.titre)}</b>${f.rare ? ` <span class="etiquette-rare" title="Peu de séances cette semaine : à caser en priorité">Rare</span>` : ""}
+          <small>${detail}</small>${ou}${plus}${cal}</span>
+      </label>`;
+  };
+  const rubriques = (groupes, prefixe) => groupes.map(r => `
+    <section class="rubrique-semaine" id="${prefixe}-${r.id}">
+      <h2>${echapper(r.titre)} <small>${plurielS(r.films.length, "film")}</small></h2>
+      ${r.films.map(carte).join("")}
+    </section>`).join("");
+  $("raccourcis-semaine").innerHTML = mesF.length > 1 ? mesF.map(r => `<button type="button" data-aller="semaine-${r.id}">${echapper(r.court)} <small>${r.films.length}</small></button>`).join("") : "";
+  $("raccourcis-semaine").hidden = mesF.length < 2;
+  const sansSalles = !etat.salles.length;
+  $("films-semaine").innerHTML = mesF.length ? rubriques(mesF, "semaine")
+    : sansSalles ? `<p class="vide">Choisis d'abord <a href="#salles">tes salles</a> : leurs films de la semaine s'afficheront ici.</p>`
+    : `<p class="vide">${q ? `Aucun film de tes salles ne correspond à « ${echapper(etat.texteSemaine)} ».` : "Aucun film dans tes salles pour cette période."}</p>`;
+  const nbAilleurs = ailleursF.reduce((t, r) => t + r.films.length, 0);
+  $("ailleurs-semaine").hidden = !nbAilleurs;
+  $("ailleurs-semaine").open ||= !!q && !mesF.length;
+  $("resume-ailleurs").textContent = `Ailleurs : ${plurielS(nbAilleurs, "film")} qui ne passe${nbAilleurs > 1 ? "nt" : ""} pas dans tes salles`;
+  $("films-ailleurs").innerHTML = rubriques(ailleursF, "ailleurs");
+  $("masques-semaine").textContent = nbMasques ? `${plurielS(nbMasques, "film")} déjà vu${nbMasques > 1 ? "s" : ""} ou « Pas pour moi » ${nbMasques > 1 ? "ne sont" : "n'est"} pas proposé${nbMasques > 1 ? "s" : ""}.` : "";
+  majBarreSemaine(semaine, coches);
+}
+function majBarreSemaine(semaine, coches) {
+  const n = coches.size;
+  $("barre-semaine").hidden = !n;
+  $("choix-semaine").textContent = `${plurielS(n, "film")} coché${n > 1 ? "s" : ""}`;
+  $("effacer-envies").hidden = !(etat.envies[semaine.id] || []).length;
+}
+$("vue-semaine").addEventListener("change", (ev) => {
+  const c = ev.target;
+  if (c.id === "vo-semaine") { etat.vo = c.checked; memoire.ecrire("vo", etat.vo ? "1" : "0"); $("vo").checked = etat.vo; afficherSemaine(); return; }
+  if (c.type !== "checkbox" || !c.value || c.disabled) return;
+  etat.envies = basculerEnvie(etat.envies, etat.semaine, c.value, c.checked);
+  enregistrerEnvies();
+  const semaine = semainesProposees(aujourdhui(), semaineCompletePubliee).find(x => x.id === etat.semaine);
+  if (semaine) majBarreSemaine(semaine, new Set([...(etat.envies[semaine.id] || []), ...epinglesDeLaSemaine(semaine.jours).keys()]));
+});
+$("vue-semaine").addEventListener("click", (ev) => {
+  const sem = ev.target.closest("[data-semaine]");
+  if (sem) { etat.semaine = sem.dataset.semaine; afficherSemaine(); return; }
+  const aller = ev.target.closest("[data-aller]");
+  if (aller) $(aller.dataset.aller)?.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+$("effacer-envies").addEventListener("click", () => {
+  const { [etat.semaine]: _, ...reste } = etat.envies;
+  etat.envies = reste;
+  enregistrerEnvies();
+  afficherSemaine();
+});
+let minuteurSemaine = null;
+$("cherche-semaine").addEventListener("input", (ev) => {
+  clearTimeout(minuteurSemaine);
+  minuteurSemaine = setTimeout(() => { etat.texteSemaine = ev.target.value; afficherSemaine(); }, 150);
+});
+$("vue-semaine").addEventListener("error", (ev) => {
+  const img = ev.target;
+  if (img.tagName !== "IMG") return;
+  if (img.dataset.originale && img.src !== img.dataset.originale) img.src = img.dataset.originale;
+  else img.replaceWith(Object.assign(document.createElement("div"), { className: "affiche petite" }));
+}, true);
 
 // ============================== calendrier (étape 7) ==============================
 // Les séances des journées composées sur la page Séances, semaine par semaine, du lundi de la semaine en cours.
