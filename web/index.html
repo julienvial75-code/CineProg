@@ -94,14 +94,14 @@
       <div class="panneau-corps">
         <div id="soiree"></div>
         <details class="reglages-ench" id="reglages-ench">
-          <summary>Mes règles : <span id="resume-reglages"></span></summary>
+          <summary>Mes règles : <span data-resume-reglages></span></summary>
           <p class="aide petit">L'attente se compte entre ton arrivée (fin du film précédent, plus le trajet) et l'heure de la séance suivante.
-            Une séance commence par environ 15 min de pubs et de bandes-annonces.</p>
-          <label class="reglage">Attente minimale <output id="val-min"></output>
-            <input type="range" id="attente-min" min="0" max="30" step="5"></label>
-          <label class="bascule"><input type="checkbox" id="pendant-pubs"> J'accepte d'arriver pendant les pubs (jusqu'à 10 min après l'heure)</label>
-          <label class="reglage">Attente maximale <output id="val-max"></output>
-            <input type="range" id="attente-max" min="20" max="90" step="5"></label>
+            Une séance commence par environ 15 min de pubs et de bandes-annonces. Ces règles valent partout : Séances, Ma semaine et ses scénarios.</p>
+          <label class="reglage">Attente minimale <output data-val="min"></output>
+            <input type="range" data-regle="min" min="0" max="30" step="5"></label>
+          <label class="bascule"><input type="checkbox" data-regle="pubs"> J'accepte d'arriver pendant les pubs (jusqu'à 10 min après l'heure)</label>
+          <label class="reglage">Attente maximale <output data-val="max"></output>
+            <input type="range" data-regle="max" min="20" max="90" step="5"></label>
         </details>
       </div>
       <footer class="panneau-pied" id="pied-panneau">
@@ -125,6 +125,16 @@
           <button type="button" class="secondaire" id="rythme-base">Revenir à mon réglage de base</button>
           <button type="button" class="secondaire" id="rythme-garder">En faire mon réglage de base</button>
         </p>
+      </details>
+      <details class="reglages-ench" id="reglages-semaine">
+        <summary>Mes règles d'enchaînement : <span data-resume-reglages></span></summary>
+        <p class="aide petit">L'attente se compte entre ton arrivée (fin du film précédent, plus le trajet) et l'heure de la séance suivante.
+          Une séance commence par environ 15 min de pubs et de bandes-annonces. Ces règles valent partout : Séances, Ma semaine et ses scénarios.</p>
+        <label class="reglage">Attente minimale <output data-val="min"></output>
+          <input type="range" data-regle="min" min="0" max="30" step="5"></label>
+        <label class="bascule"><input type="checkbox" data-regle="pubs"> J'accepte d'arriver pendant les pubs (jusqu'à 10 min après l'heure)</label>
+        <label class="reglage">Attente maximale <output data-val="max"></output>
+          <input type="range" data-regle="max" min="20" max="90" step="5"></label>
       </details>
       <details class="rythme" id="choix-programmation">
         <summary id="resume-programmation"></summary>
@@ -238,6 +248,16 @@
           <span class="etat-form" id="etat-empechement" aria-live="polite"></span>
         </div>
       </div>
+      <details class="reglages-ench" id="reglages-dispos" open>
+          <summary>Mes règles d'enchaînement : <span data-resume-reglages></span></summary>
+          <p class="aide petit">L'attente se compte entre ton arrivée (fin du film précédent, plus le trajet) et l'heure de la séance suivante.
+            Une séance commence par environ 15 min de pubs et de bandes-annonces. Ces règles valent partout : Séances, Ma semaine et ses scénarios.</p>
+          <label class="reglage">Attente minimale <output data-val="min"></output>
+            <input type="range" data-regle="min" min="0" max="30" step="5"></label>
+          <label class="bascule"><input type="checkbox" data-regle="pubs"> J'accepte d'arriver pendant les pubs (jusqu'à 10 min après l'heure)</label>
+          <label class="reglage">Attente maximale <output data-val="max"></output>
+            <input type="range" data-regle="max" min="20" max="90" step="5"></label>
+        </details>
       <p class="centre"><a class="bouton" href="#seances">Voir les séances</a></p>
     </section>
 

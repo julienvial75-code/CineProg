@@ -18,7 +18,7 @@
 // Méthode : voir chercher() plus bas : plans de chaque jour, puis assemblage jour après jour (programmation dynamique).
 // Le score d'un scénario = 100 000 points par film casé, plus les points des préférences.
 import { jourSemaine } from "./jours.js";
-import { REGLAGES_DEFAUT, plageSeance, bornesAttente } from "./enchainements.js";
+import { REGLAGES_DEFAUT, plageSeance, bornesAttente, completerReglages } from "./enchainements.js";
 import { horsDisponibilite } from "./disponibilites.js";
 import { empechementDeSeance } from "./empechements.js";
 
@@ -64,7 +64,7 @@ const enMin = (h) => { const [a, b] = String(h || "").split(":").map(Number); re
 export function programmerSemaine({ seances = [], jours = [], films = [], fixes = [], rythme = {}, salles = [], trajets = null,
   reglages = REGLAGES_DEFAUT, dispos = null, empechements = [], maintenant = null, vo = false, doubles = new Set(),
   preferences = [], conditions = [], nbScenarios = NB_SCENARIOS } = {}) {
-  const ctx = preparer({ seances, jours, films, fixes, rythme, salles, trajets, reglages, dispos, empechements, maintenant, vo, doubles, preferences, conditions });
+  const ctx = preparer({ seances, jours, films, fixes, rythme, salles, trajets, reglages: completerReglages(reglages), dispos, empechements, maintenant, vo, doubles, preferences, conditions });
   // 1er passage : mes salles seulement (les films qui n'y passent pas du tout : partout)
   let res = chercher(ctx, nbScenarios, false);
   // un film qui n'a pas trouvé de place dans mes salles mais passe ailleurs : 2e passage avec les autres cinémas pour lui
