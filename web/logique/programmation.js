@@ -35,7 +35,7 @@ const MARGE_ELAGAGE = 300;          // une séance glissée entre deux autres pe
 
 // Préférences possibles (elles classent les scénarios ; on en coche autant qu'on veut, la première compte le plus).
 export const PREFERENCES = [
-  { id: "debut", titre: "Premier film le plus tôt possible" },
+  { id: "debut", titre: "Premier film de la journée le plus tôt possible" },
   { id: "tot", titre: "Finir la semaine le plus tôt possible" },
   { id: "tard", titre: "Finir la semaine le plus tard possible" },
   { id: "jour", titre: "Priorité à un jour", avecJour: true },
@@ -128,7 +128,11 @@ function preparer(o) {
     const chezMoi = ok.filter(c => !c.ailleurs);
     films.push({ id, titre, chezMoi: chezMoi.length ? chezMoi : ok, ailleursPossibles: chezMoi.length ? ok.filter(c => c.ailleurs) : [] });
   }
-  return { ...o, bornes, rangJour, nomJour, fixesParJour, trajet, compatibles, films, impossible, conditions };
+  // première séance possible de chaque jour, parmi les films à placer (préférence « premier film de la journée le plus tôt »)
+  const premiereSeance = new Map();
+  for (const f of films) for (const c of [...f.chezMoi, ...f.ailleursPossibles]) premiereSeance.set(c.jour, Math.min(premiereSeance.get(c.jour) ?? Infinity, c.p.debut));
+  for (const [j, l] of fixesParJour) for (const x of l) premiereSeance.set(j, Math.min(premiereSeance.get(j) ?? Infinity, x.p.debut));
+  return { ...o, bornes, rangJour, nomJour, fixesParJour, trajet, compatibles, films, impossible, conditions, premiereSeance };
 }
 
 // Points d'une séance prise seule (préférences « jour », « tôt », « tard », séance ailleurs, choix déjà proposé).
@@ -158,6 +162,10 @@ function pointsJour(ctx, l) {
     if (a <= 120) attente += Math.max(0, a);       // au-delà de 2 h : deux sorties, pas de l'attente
   }
   const n = l.length;
+  const iDebut = ctx.preferences.findIndex(p => p.id === "debut");
+  // « premier film de la journée le plus tôt possible » : chaque journée commence au plus près de la première séance possible
+  // ce jour-là (une journée de plus ne coûte rien si elle commence à la première heure)
+  if (iDebut >= 0) pts -= poidsRang(iDebut) * Math.max(0, l[0].p.debut - (ctx.premiereSeance.get(l[0].jour) ?? l[0].p.debut)) / 2;
   // sans préférence, un peu moins de trajet et d'attente départage les scénarios
   pts -= (trajets + attente) / 10;
   ctx.preferences.forEach((pr, i) => {
@@ -213,26 +221,14 @@ function unTour(ctx, avecAilleurs, deja, retenus) {
     return true;
   });
   const conditionsOk = () => auMoins.every(c => parJour.get(c.jour).length >= c.n) && (!enchainer || joursEnchaines());
-  // « premier film le plus tôt possible » : points selon le début de la toute première séance de la période (comptés à la fin)
-  const iDebut = ctx.preferences.findIndex(p => p.id === "debut");
-  const MAX_DEBUT = ctx.jours.length * 1440 / 6;
-  const pointsDebut = () => {
-    if (iDebut < 0) return 0;
-    let premier = Infinity;
-    for (const j of ctx.jours) { const l = parJour.get(j); if (l.length) premier = Math.min(premier, ctx.rangJour.get(j) * 1440 + l[0].p.debut); }
-    return Number.isFinite(premier) ? poidsRang(iDebut) * (MAX_DEBUT - premier / 6) : 0;
-  };
-  const borneDebut = iDebut < 0 ? 0 : poidsRang(iDebut) * MAX_DEBUT;
   const unCinema = ctx.conditions.some(c => c.id === "unCinema");
   const explorer = (i) => {
     if (++noeuds > NOEUDS_MAX) return;
-    if (meilleur && score + reste[i] + borneDebut <= meilleur.score) return;
+    if (meilleur && score + reste[i] <= meilleur.score) return;
     if (i === films.length) {
       if (!conditionsOk()) return;
       if (signatures.has(signature(choix))) return;
-      const total = score + pointsDebut();
-      if (meilleur && total <= meilleur.score) return;
-      meilleur = { score: total, nb: choix.size, choix: new Map(choix) };
+      meilleur = { score, nb: choix.size, choix: new Map(choix) };
       return;
     }
     const f = films[i];
@@ -257,10 +253,13 @@ function unTour(ctx, avecAilleurs, deja, retenus) {
 }
 // borne du gain possible d'une journée par film ajouté (« regrouper ») : sans quoi l'élagage serait trop sévère
 function bonusMaxJour(ctx) {
+  let b = 0;
   const i = ctx.preferences.findIndex(p => p.id === "regrouper");
-  if (i < 0) return 0;
-  const max = Math.max(1, ...Object.values(ctx.rythme).map(Number).filter(Number.isFinite));
-  return poidsRang(i) * (2 * max - 1) * 60;
+  if (i >= 0) b += poidsRang(i) * (2 * Math.max(1, ...Object.values(ctx.rythme).map(Number).filter(Number.isFinite)) - 1) * 60;
+  // une séance plus matinale glissée en tête de journée fait regagner des points
+  const d = ctx.preferences.findIndex(p => p.id === "debut");
+  if (d >= 0) b += poidsRang(d) * 720;
+  return b;
 }
 const signature = (choix) => [...choix.values()].map(c => `${c.film}@${c.jour}|${c.heure}|${c.cinema}`).sort().join(";");
 
