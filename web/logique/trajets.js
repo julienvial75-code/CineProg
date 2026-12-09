@@ -41,3 +41,57 @@ export function trajetsEntre(ids, table) {
       .filter(v => v.min != null).sort((x, y) => x.min - y.min),
   }));
 }
+
+// --- marge et temps corrigés à la main (demande de Julien, 9 déc. 2026) ---
+// Le calcul ne voit ni le temps pour sortir d'une salle et trouver la suivante, ni les cinémas enfouis (Forum des Halles,
+// niveau −3) : Beaubourg → Les Halles donnait 8 min, Google Maps en compte 12 en métro, 14 à pied. D'où une marge sur chaque
+// trajet entre deux cinémas, et des temps que chacun peut corriger lui-même (ils remplacent le calcul, marge comprise).
+export const MARGE_TRAJET = 4;
+export const TRAJET_PERSO_MAX = 120;
+export const clePaire = cle;
+
+// Temps corrigés gardés dans le navigateur : { "A↔B": minutes } (texte illisible ou valeurs abîmées écartés).
+export function lireTrajetsPerso(texte) {
+  let o;
+  try { o = JSON.parse(texte || "{}"); } catch { o = {}; }
+  if (!o || typeof o !== "object" || Array.isArray(o)) return {};
+  const res = {};
+  for (const [k, v] of Object.entries(o)) {
+    const [a, b] = k.split("↔");
+    if (a && b && a !== b && Number.isInteger(v) && v >= 0 && v <= TRAJET_PERSO_MAX) res[cle(a, b)] = v;
+  }
+  return res;
+}
+// Corrige (minutes) ou rend au calcul (null) le trajet entre a et b.
+export function corrigerTrajet(perso, a, b, minutes) {
+  const res = { ...perso }, k = cle(a, b);
+  if (minutes == null || minutes === "") delete res[k];
+  else res[k] = Math.max(0, Math.min(TRAJET_PERSO_MAX, Math.round(Number(minutes))));
+  return res;
+}
+// Table utilisée partout (Séances, Ma journée, Ma semaine, Calendrier) : calcul + marge, sauf temps corrigé à la main.
+// calcule(a, b) rend le temps sans retouche ; corrige(a, b) dit si le temps vient d'une correction.
+export function ajusterTable(base, { marge = MARGE_TRAJET, perso = {} } = {}) {
+  base = base || creerTableTrajets();
+  const persoOk = lireTrajetsPerso(JSON.stringify(perso || {}));
+  const tempsTrajet = (a, b) => {
+    if (!a || !b) return null;
+    if (a === b) return 0;
+    const p = persoOk[cle(a, b)];
+    if (p != null) return p;
+    const t = base.tempsTrajet(a, b);
+    return t == null ? null : t + marge;
+  };
+  const brutes = base.paires();
+  const paires = () => {
+    const vues = new Set(brutes.map(([a, b]) => cle(a, b)));
+    return [...brutes.map(([a, b]) => [a, b, tempsTrajet(a, b)]),
+      ...Object.entries(persoOk).filter(([k]) => !vues.has(k)).map(([k, v]) => [...k.split("↔"), v])];
+  };
+  return {
+    tempsTrajet, paires,
+    tempsMax: Math.max(0, base.tempsMax ? base.tempsMax + marge : 0, ...Object.values(persoOk)),
+    calcule: (a, b) => base.tempsTrajet(a, b),
+    corrige: (a, b) => a !== b && persoOk[cle(a, b)] != null,
+  };
+}

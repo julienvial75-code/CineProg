@@ -3,7 +3,7 @@
 // Les salles choisies, les disponibilités et les préférences d'affichage restent dans le navigateur (aucun compte).
 import { chargerCinemas, chargerSeances, chargerTous, dernierReleve, chargerTrajets, chargerDoubles, semaineComplete, chargerIndexFilms } from "./donnees.js";
 import { indexValide, seancesParJour, joursAvecSeances, jourAffiche } from "./logique/index-films.js";
-import { decoderTable, trajetsEntre, creerTableTrajets } from "./logique/trajets.js";
+import { decoderTable, trajetsEntre, creerTableTrajets, ajusterTable, lireTrajetsPerso, corrigerTrajet, clePaire, MARGE_TRAJET } from "./logique/trajets.js";
 import { isoJour, JOURS, plusJours, versHeure } from "./logique/jours.js";
 import { lireDispos, erreurDisponibilites } from "./logique/disponibilites.js";
 import { lireEmpechements, erreurEmpechement, empechementsAVenir, quandEmpechement } from "./logique/empechements.js";
@@ -75,7 +75,9 @@ const etat = {
   inactifs: false,
   cinemas: [],
   parId: new Map(),
-  trajets: null,            // table des temps de trajet (decoderTable), chargée à la première ouverture de « Mes salles »
+  trajets: null,            // table des temps de trajet utilisée partout : calcul + marge, sauf temps corrigés (ajusterTable)
+  trajetsCalcul: null,      // table du calcul mensuel telle que lue dans la base (decoderTable), lue une fois
+  trajetsPerso: {},         // temps corrigés à la main { "A↔B": minutes }
   reglages: lireReglages(memoire.lire("reglages")),      // attente minimale et maximale entre deux séances (étape 6)
   nbFilms: [2, 3].includes(Number(memoire.lire("nbFilms"))) ? Number(memoire.lire("nbFilms")) : 0,   // idées : le plus possible, 2 ou 3 films
   // séances épinglées sur le calendrier (étape 7), par jour : { "AAAA-MM-JJ": [{ cinema, film, heure, titre, duree, v, f, n, r }] }.
@@ -108,6 +110,7 @@ function rechargerEtat() {
   etat.envies = lireEnvies(memoire.lire("envies"), auj);
   etat.rythme = lireRythme(memoire.lire("rythme"), auj);
   etat.programmation = lireReglagesProgrammation(memoire.lire("programmation"));
+  etat.trajetsPerso = lireTrajetsPerso(memoire.lire("trajetsPerso"));
   etat.trajets = null;
   appliquerDecor(memoire.lire("decor"));
 }
@@ -190,8 +193,11 @@ $("liste-salles").addEventListener("change", (ev) => {
 // table des temps de trajet, lue une fois ; null si elle n'est pas encore calculée
 async function tableTrajets() {
   if (!etat.trajets) {
-    const doc = await chargerTrajets();
-    if (doc?.cinemas?.length) etat.trajets = decoderTable(doc);
+    if (!etat.trajetsCalcul) {
+      const doc = await chargerTrajets();
+      if (doc?.cinemas?.length) etat.trajetsCalcul = decoderTable(doc);
+    }
+    if (etat.trajetsCalcul) etat.trajets = ajusterTable(etat.trajetsCalcul, { perso: etat.trajetsPerso });
   }
   return etat.trajets;
 }
@@ -203,10 +209,53 @@ async function afficherTrajets() {
   if (!(await tableTrajets())) { bloc.hidden = true; return; }
   const lignes = trajetsEntre(sallesTriees(), etat.trajets).filter(l => l.voisins.length);
   bloc.hidden = !lignes.length;
+  const t = etat.trajets;
   $("liste-trajets").innerHTML = lignes.map(l => `
     <li><b>${echapper(nomCinema(l.id))}</b>
-      <span>${l.voisins.slice(0, VOISINS_MONTRES).map(v => `${echapper(nomCinema(v.id))} <strong>${v.min} min</strong>`).join(" · ")}${l.voisins.length > VOISINS_MONTRES ? " · …" : ""}</span></li>`).join("");
+      <span>${l.voisins.slice(0, VOISINS_MONTRES).map(v => `${echapper(nomCinema(v.id))} <strong>${v.min} min${t.corrige(l.id, v.id) ? " ✎" : ""}</strong>`).join(" · ")}${l.voisins.length > VOISINS_MONTRES ? " · …" : ""}</span></li>`).join("");
+  // corriger un trajet soi-même
+  const options = sallesTriees().map(id => `<option value="${echapper(id)}">${echapper(nomCinema(id))}</option>`).join("");
+  for (const id of ["trajet-de", "trajet-a"]) {
+    const sel = $(id), avant = sel.value;
+    sel.innerHTML = options;
+    if (avant && etat.salles.includes(avant)) sel.value = avant;
+  }
+  if ($("trajet-de").value === $("trajet-a").value && etat.salles.length > 1) $("trajet-a").selectedIndex = $("trajet-de").selectedIndex ? 0 : 1;
+  proposerTempsTrajet();
+  const corriges = Object.entries(etat.trajetsPerso).map(([k, v]) => [...k.split("↔"), v]);
+  $("trajets-corriges").innerHTML = corriges.map(([a, b, v]) => {
+    const c = t.calcule(a, b);
+    return `<li><span class="paire">${echapper(nomCinema(a))} ↔ ${echapper(nomCinema(b))} : <strong>${v} min</strong>${c != null ? ` <small>(calcul : ${c + MARGE_TRAJET} min)</small>` : ""}</span>
+      <button type="button" class="fermer" data-oublier-trajet="${echapper(`${a}↔${b}`)}" aria-label="Revenir au temps calculé">✕</button></li>`;
+  }).join("");
+  $("trajets-corriges").hidden = !corriges.length;
 }
+// le champ « minutes » montre le temps retenu pour la paire choisie
+function proposerTempsTrajet() {
+  const a = $("trajet-de").value, b = $("trajet-a").value;
+  const v = a && b && a !== b ? etat.trajets?.tempsTrajet(a, b) : null;
+  $("trajet-min").value = v ?? "";
+}
+function changerTrajetsPerso(perso) {
+  etat.trajetsPerso = perso;
+  memoire.ecrire("trajetsPerso", JSON.stringify(perso));
+  if (etat.trajetsCalcul) etat.trajets = ajusterTable(etat.trajetsCalcul, { perso });
+  afficherTrajets();
+}
+$("trajet-de").addEventListener("change", proposerTempsTrajet);
+$("trajet-a").addEventListener("change", proposerTempsTrajet);
+$("corriger-trajet").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const a = $("trajet-de").value, b = $("trajet-a").value, v = $("trajet-min").value;
+  if (!a || !b || a === b || v === "" || !Number.isFinite(Number(v))) return;
+  changerTrajetsPerso(corrigerTrajet(etat.trajetsPerso, a, b, Number(v)));
+});
+$("trajets-corriges").addEventListener("click", (ev) => {
+  const x = ev.target.closest("[data-oublier-trajet]");
+  if (!x) return;
+  const [a, b] = x.dataset.oublierTrajet.split("↔");
+  changerTrajetsPerso(corrigerTrajet(etat.trajetsPerso, a, b, null));
+});
 $("cherche-salle").addEventListener("input", (ev) => { etat.texteSalle = ev.target.value; afficherSalles(); });
 $("inactifs").addEventListener("change", (ev) => { etat.inactifs = ev.target.checked; afficherSalles(); });
 $("effacer-salles").addEventListener("click", () => { etat.salles = []; enregistrerSalles(); afficherSalles(); });

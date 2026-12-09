@@ -198,8 +198,16 @@
       </div>
       <details class="trajets" id="trajets" hidden>
         <summary>Temps de trajet entre mes salles</summary>
-        <p class="aide">Porte à porte, un soir de semaine, attente du métro comprise : à pied ou en transports, le plus rapide.</p>
+        <p class="aide">Porte à porte, un soir de semaine, attente du métro comprise : à pied ou en transports, le plus rapide,
+          plus 4 min pour sortir d'une salle et trouver la suivante. Un temps te paraît faux ? Corrige-le : ton temps sert partout (✎).</p>
         <ul id="liste-trajets"></ul>
+        <form class="corriger-trajet" id="corriger-trajet">
+          <select id="trajet-de" aria-label="De"></select>
+          <select id="trajet-a" aria-label="À"></select>
+          <label><input type="number" id="trajet-min" min="0" max="120" step="1" aria-label="Minutes"> min</label>
+          <button type="submit" class="secondaire">Corriger</button>
+        </form>
+        <ul class="trajets-corriges" id="trajets-corriges" hidden></ul>
       </details>
       <div id="liste-salles"></div>
       <div class="barre-bas" id="barre-salles" hidden>
