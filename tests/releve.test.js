@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { codeReservation, version, dureeMinutes, formatSeance, convertirFilm, lireJour } from "../releve/allocine.js";
-import { semaineVisee, joursComplet, bilanComplet, aLireQuotidien, bilanQuotidien, refusRienDePublie, nouveauxCinemas, joursLointain, bilanLointain } from "../releve/plan.js";
+import { semaineVisee, joursComplet, bilanComplet, referenceSeances, estMaigre, aLireQuotidien, bilanQuotidien, refusRienDePublie, nouveauxCinemas, joursLointain, bilanLointain } from "../releve/plan.js";
 import { CINEMAS } from "../releve/cinemas.js";
 import { urlReservation } from "../web/logique/reservation.js";
 
@@ -119,6 +119,32 @@ test("bilan du passage complet : jours vides, pas encore publiés, cinéma muet,
   assert.deepEqual(aRelire.filter(x => x.c === "A"), [{ c: "A", j: "2026-12-12", n: 3 }, { c: "A", j: "2026-12-15", n: 3 }]);
   assert.equal(aRelire.filter(x => x.c === "M").length, 7);
   assert.ok(aRelire.filter(x => x.c === "M").every(x => x.n === 1));
+});
+
+test("jours maigres : enregistrés puis relus chaque matin jusqu'à ce qu'ils se remplissent (MK2 Quai de Loire, 8 décembre 2026)", () => {
+  const jours = joursComplet("2026-12-08");
+  const res = new Map();
+  // vrais chiffres du relevé du mardi 8 décembre : vendredi, samedi, dimanche presque vides
+  [28, 30, 24, 0, 1, 1, 25, 24].forEach((n, i) => res.set(`Q|${jours[i]}`, { films: n ? Math.ceil(n / 4) : 0, seances: n }));
+  // petite salle : 2 séances un jour, 4 les autres (référence trop basse pour parler de jour maigre)
+  [4, 4, 2, 4, 4, 4, 4, 4].forEach((n, i) => res.set(`P|${jours[i]}`, { films: 1, seances: n }));
+  assert.equal(referenceSeances([28, 30, 24, 0, 1, 1, 25, 24]), 24);
+  assert.ok(estMaigre(1, 24) && !estMaigre(12, 24) && !estMaigre(1, 4));
+  const { aEcrire, aRelire } = bilanComplet(res, ["Q", "P"], jours);
+  assert.ok(["2026-12-11", "2026-12-12", "2026-12-13"].every(j => aEcrire.has(`Q|${j}`)), "enregistrés tels quels");
+  assert.deepEqual(aRelire, ["2026-12-11", "2026-12-12", "2026-12-13"].map(j => ({ c: "Q", j, n: 6, ref: 24 })));
+
+  // le lendemain : le samedi s'est rempli, le dimanche reste maigre, le vendredi est devenu « demain »
+  const liste = aLireQuotidien(["Q", "P"], "2026-12-09", aRelire);
+  assert.deepEqual(liste.filter(x => x.relire).map(x => x.j), ["2026-12-11", "2026-12-12", "2026-12-13"]);
+  const lus = new Map([["Q|2026-12-11", { films: 1, seances: 1 }], ["Q|2026-12-12", { films: 7, seances: 26 }], ["Q|2026-12-13", { films: 1, seances: 1 }]]);
+  const { aEcrire: ecrits, aRelire: ensuite } = bilanQuotidien(lus, ["Q", "P"], "2026-12-09", aRelire);
+  assert.ok(ecrits.has("Q|2026-12-12"));
+  assert.deepEqual(ensuite, [{ c: "Q", j: "2026-12-11", n: 5, ref: 24 }, { c: "Q", j: "2026-12-13", n: 5, ref: 24 }]);
+  // relu, mais sans plus aucune séance : on garde ce qui est en base
+  const vide = bilanQuotidien(new Map([["Q|2026-12-13", { films: 0, seances: 0 }]]), ["Q"], "2026-12-09", [{ c: "Q", j: "2026-12-13", n: 1, ref: 24 }]);
+  assert.equal(vide.aEcrire.has("Q|2026-12-13"), false);
+  assert.deepEqual(vide.aRelire, []);
 });
 
 test("passage quotidien : aujourd'hui, demain et jours à relire", () => {
