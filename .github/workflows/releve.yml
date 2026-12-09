@@ -10,7 +10,8 @@
 #      3. sinon les jours lointains (jusqu'à 4 semaines) s'ils n'ont pas été relevés depuis le dernier mercredi ou samedi ;
 #      4. sinon rien (le passage s'arrête en quelques secondes).
 #    Beaucoup de passages planifiés, surtout le mardi, pour qu'au moins un parte à temps malgré les retards.
-#  - Sur une pull request qui touche releve/ : un essai sur 3 cinémas, sans rien écrire, pour vérifier qu'AlloCiné répond.
+#  - Sur une pull request qui touche releve/ : un essai sur 3 cinémas, sans rien écrire, pour vérifier qu'AlloCiné répond, et
+#    la lecture de 3 pages de L'Officiel des spectacles (offi.fr), qui sert de contrôle au passage quotidien.
 #  - Réveil Cloudflare (reveil/, mis en ligne par reveil.yml) : lance un passage « auto » à l'heure exacte, à 6 h, 9 h, 12 h, 15 h et 18 h,
 #    car GitHub tarde ; les passages planifiés ci-dessous restent en secours.
 #  - À la main (onglet Actions) : le mode choisi, sans tenir compte de l'état (sauf « auto »).
@@ -37,9 +38,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "complet : tous les cinémas sur 8 jours (2 à 3 h) · quotidien : aujourd'hui et demain · lointain : séances annoncées jusqu'à 4 semaines (2 à 3 h) · agreger : rien lu sur AlloCiné, réécrit seulement les documents « Tous les cinémas », l'index de recherche et le filtre VO (1 min) · essai : 3 cinémas, rien d'écrit · auto : choisit d'après l'heure et l'état de la base, comme les passages planifiés (lancé à 6 h, 9 h, 12 h, 15 h et 18 h par le réveil Cloudflare, reveil/)"
+        description: "complet : tous les cinémas sur 8 jours (2 à 3 h) · quotidien : aujourd'hui et demain · lointain : séances annoncées jusqu'à 4 semaines (2 à 3 h) · agreger : rien lu sur AlloCiné, réécrit seulement les documents « Tous les cinémas », l'index de recherche et le filtre VO (1 min) · controle : compare L'Officiel des spectacles (offi.fr) à la base et liste les écarts, rien d'écrit (3 min) · essai : 3 cinémas, rien d'écrit · auto : choisit d'après l'heure et l'état de la base, comme les passages planifiés (lancé à 6 h, 9 h, 12 h, 15 h et 18 h par le réveil Cloudflare, reveil/)"
         type: choice
-        options: [quotidien, complet, lointain, agreger, essai, auto]
+        options: [quotidien, complet, lointain, agreger, controle, essai, auto]
         default: quotidien
       a_blanc:
         description: "Essai à blanc (tout lire, ne rien écrire dans la base)"
@@ -84,6 +85,12 @@ jobs:
           MODE: lointain
           DRY_RUN: "1"
           LOINTAIN_CINEMAS: C0159,C2954,C0179,C0073,C0004,C1559
+      - if: steps.mode.outputs.mode == 'essai'
+        run: node index.js
+        env:
+          MODE: controle
+          DRY_RUN: "1"
+          OFFI_CINEMAS: C1621,C0015,C0060
       - id: auto
         if: steps.mode.outputs.mode == 'auto'
         run: node choisir.js
