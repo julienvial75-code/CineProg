@@ -78,11 +78,9 @@ test("disponibilités, empêchements et séances déjà commencées", () => {
   assert.ok(sc.manquants.some(m => m.id === "c" && /passé/.test(m.raison)));
 });
 
-test("préférences : finir tôt, finir tard, priorité au samedi", () => {
+test("préférence : priorité au samedi", () => {
   const seances = [s("a", "2026-12-10", "20:00"), s("a", "2026-12-12", "20:00"), s("a", "2026-12-13", "20:00")];
   const premier = (preferences) => programmerSemaine({ ...base, seances, films: ["a"], preferences }).scenarios[0].nouvelles[0].jour;
-  assert.equal(premier([{ id: "tot" }]), "2026-12-10");
-  assert.equal(premier([{ id: "tard" }]), "2026-12-13");
   assert.equal(premier([{ id: "jour", jour: "samedi" }]), "2026-12-12");
 });
 
@@ -101,7 +99,7 @@ test("conditions obligatoires : au moins N films tel jour, tel film tel jour, fi
   assert.ok(sc.nouvelles.every(x => x.jour === "2026-12-12"));
   sc = lancer([{ id: "filmJour", film: "a", jour: "dimanche" }]);
   assert.equal(sc.nouvelles.find(x => x.film === "a").jour, "2026-12-13");
-  sc = lancer([{ id: "finAvant", jour: null, heure: "21:00" }], [{ id: "tard" }]);
+  sc = lancer([{ id: "finAvant", jour: null, heure: "21:00" }], [{ id: "jour", jour: "dimanche" }]);
   assert.ok(sc.nouvelles.every(x => x.heure !== "21:30"));
   sc = lancer([{ id: "unCinema" }, { id: "auMoins", jour: "samedi", n: 2 }]);
   assert.equal(sc, undefined);                   // samedi : a à C1, b à C2 seulement
@@ -125,13 +123,15 @@ import { lireReglagesProgrammation, basculerPreference, monterPreference, condit
 test("préférences et conditions gardées : ordre, contraires exclus, valeurs abîmées écartées", () => {
   let r = lireReglagesProgrammation(null);
   assert.deepEqual(r, { preferences: [], conditions: [] });
-  r = basculerPreference(r, "tot");
+  r = basculerPreference(r, "etaler");
   r = basculerPreference(r, "jour", "dimanche");
-  r = basculerPreference(r, "tard");                       // remplace « tôt »
-  assert.deepEqual(r.preferences, [{ id: "jour", jour: "dimanche" }, { id: "tard" }]);
-  r = monterPreference(r, "tard");
-  assert.deepEqual(r.preferences.map(p => p.id), ["tard", "jour"]);
-  assert.deepEqual(basculerPreference(r, "jour").preferences, [{ id: "tard" }]);
+  r = basculerPreference(r, "regrouper");                  // remplace « étaler »
+  assert.deepEqual(r.preferences, [{ id: "jour", jour: "dimanche" }, { id: "regrouper" }]);
+  r = monterPreference(r, "regrouper");
+  assert.deepEqual(r.preferences.map(p => p.id), ["regrouper", "jour"]);
+  assert.deepEqual(basculerPreference(r, "jour").preferences, [{ id: "regrouper" }]);
+  // « tôt » / « tard », retirées le 9 déc. 2026, disparaissent des réglages déjà gardés
+  assert.deepEqual(lireReglagesProgrammation(JSON.stringify({ preferences: [{ id: "tard" }, { id: "attente" }] })).preferences, [{ id: "attente" }]);
   assert.deepEqual(conditionValide({ id: "auMoins", jour: "samedi", n: "2" }), { id: "auMoins", jour: "samedi", n: 2 });
   assert.equal(conditionValide({ id: "auMoins", jour: "samdi" }), null);
   assert.deepEqual(conditionValide({ id: "finAvant", jour: "", heure: "23:00" }), { id: "finAvant", jour: null, heure: "23:00" });
@@ -143,18 +143,18 @@ test("préférences et conditions gardées : ordre, contraires exclus, valeurs a
 test("préférence « premier film de la journée le plus tôt possible » et condition « suivre la règle d'enchaînement »", () => {
   // samedi : a à 11 h ou 20 h, b à 14 h ou 22 h (rythme 3) : avec la préférence, la journée commence à 11 h
   const matin = [s("a", "2026-12-12", "11:00"), s("a", "2026-12-12", "20:00"), s("b", "2026-12-12", "14:00"), s("b", "2026-12-12", "22:00")];
-  const sc = programmerSemaine({ ...base, seances: matin, films: ["a", "b"], preferences: [{ id: "debut" }, { id: "tard" }] }).scenarios[0];
+  const sc = programmerSemaine({ ...base, seances: matin, films: ["a", "b"], preferences: [{ id: "debut" }] }).scenarios[0];
   assert.equal(sc.parJour[0].seances[0].heure, "11:00");
-  const tard = programmerSemaine({ ...base, seances: matin, films: ["a", "b"], preferences: [{ id: "tard" }] }).scenarios[0];
-  assert.notEqual(tard.parJour[0].seances[0].heure, "11:00");
   const seances = [s("b", "2026-12-13", "11:00"), s("b", "2026-12-13", "16:00"), s("c", "2026-12-13", "13:00")];
   // dimanche : b à 11 h ou 16 h, c à 13 h (fin 14 h 55). Enchaîner : b à 16 h (65 min d'attente) est trop loin de c ;
   // b à 11 h finit 12 h 55, c à 13 h : 5 min d'attente, ça s'enchaîne.
-  const avec = programmerSemaine({ ...base, seances, films: ["b", "c"], conditions: [{ id: "enchainer" }], preferences: [{ id: "tard" }] }).scenarios;
+  const avec = programmerSemaine({ ...base, seances, films: ["b", "c"], conditions: [{ id: "enchainer" }] }).scenarios;
   assert.ok(avec.length >= 1);
   for (const x of avec) assert.equal(x.nouvelles.find(y => y.film === "b").heure, "11:00");
-  const sans = programmerSemaine({ ...base, seances, films: ["b", "c"], preferences: [{ id: "tard" }] }).scenarios[0];
-  assert.equal(sans.nouvelles.find(y => y.film === "b").heure, "16:00");
+  // b seulement à 16 h : 65 min après c, la condition interdit les deux le même jour ; sans elle, les deux passent
+  const loin = [s("b", "2026-12-13", "16:00"), s("c", "2026-12-13", "13:00")];
+  assert.equal(programmerSemaine({ ...base, seances: loin, films: ["b", "c"], conditions: [{ id: "enchainer" }] }).scenarios[0].nb, 1);
+  assert.equal(programmerSemaine({ ...base, seances: loin, films: ["b", "c"] }).scenarios[0].nb, 2);
 });
 
 test("un film très programmé garde des séances chaque jour (bug du 9 décembre : Dune écarté)", () => {

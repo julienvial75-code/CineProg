@@ -32,8 +32,6 @@ const CANDIDATS_PAR_JOUR = 40;      // séances gardées par film et par jour (u
 // Préférences possibles (elles classent les scénarios ; on en coche autant qu'on veut, la première compte le plus).
 export const PREFERENCES = [
   { id: "debut", titre: "Premier film de la journée le plus tôt possible" },
-  { id: "tot", titre: "Finir la semaine le plus tôt possible" },
-  { id: "tard", titre: "Finir la semaine le plus tard possible" },
   { id: "jour", titre: "Priorité à un jour", avecJour: true },
   { id: "etaler", titre: "Étaler les films sur la semaine" },
   { id: "regrouper", titre: "Regrouper les films sur peu de jours" },
@@ -138,17 +136,13 @@ function texteRaisons(raisons, n) {
   if (l.length === 1) return n === 1 ? `sa seule séance : ${l[0][0]}` : `ses ${n} séances : ${l[0][0]}`;
   return `aucune de ses ${n} séances ne va : ${l.map(([r, k]) => `${k} ${r}`).join(", ")}`;
 }
-// Points d'une séance prise seule (préférences « jour », « tôt », « tard », séance ailleurs, choix déjà proposé).
+// Points d'une séance prise seule (préférence « jour », séance ailleurs, choix déjà proposé).
+// « Finir la semaine le plus tôt / tard possible » retirées à la demande de Julien (9 déc. 2026).
 function pointsSeance(ctx, c) {
   let pts = c.ailleurs ? -PENALITE_AILLEURS : 0;
   if (c.v === "VF" && ctx.doubles?.has(c.film)) pts -= PENALITE_VF;      // la VO d'abord, quand le film existe aussi en VO
-  const n = ctx.jours.length;
   ctx.preferences.forEach((pr, i) => {
     const w = poidsRang(i);
-    const rang = ctx.rangJour.get(c.jour);
-    // « tôt » / « tard » : chaque film vu le plus tôt (ou le plus tard) possible dans la semaine ; la fin de la semaine suit
-    if (pr.id === "tot") pts += w * ((n - 1 - rang) * 120 - c.p.fin / 12);
-    if (pr.id === "tard") pts += w * (rang * 120 + c.p.debut / 12);
     if (pr.id === "jour" && pr.jour === ctx.nomJour.get(c.jour)) pts += w * 400;
   });
   return pts;
@@ -316,7 +310,7 @@ const nettoyer = ({ p, ...s }) => ({ ...s, debut: p.debut, fin: p.fin });
 // Préférences et conditions choisies, clé « cineprog.programmation », copiée dans le compte :
 // { preferences: [{ id, jour? }] (dans l'ordre : la première compte le plus), conditions: [{ id, … }] }.
 const NOMS_JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
-const OPPOSEES = { tot: "tard", tard: "tot", etaler: "regrouper", regrouper: "etaler" };
+const OPPOSEES = { etaler: "regrouper", regrouper: "etaler" };
 const HEURE = /^\d{2}:\d{2}$/;
 export function conditionValide(c) {
   if (!c || typeof c !== "object") return null;
