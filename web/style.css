@@ -577,3 +577,16 @@ body:has(.panneau[open]) { overflow: hidden; }
 .ailleurs-semaine { margin: 18px 0 6px; }
 .ailleurs-semaine > summary { cursor: pointer; font-weight: 700; padding: 10px 0; color: var(--accent); }
 #segment-semaine[hidden] { display: none; }
+/* Rythme de la semaine : nombre maximum de films par jour */
+.rythme { background: var(--carte); border: 1px solid var(--bord); border-radius: 10px; padding: 0 14px; margin: 10px 0 12px; }
+.rythme > summary { cursor: pointer; padding: 11px 0; }
+.rythme > summary small { color: var(--discret); }
+.grille-rythme { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 14px; margin: 4px 0 10px; }
+.jour-rythme { display: flex; align-items: center; gap: 8px; }
+.jour-rythme span { flex: 1 1 auto; font-weight: 600; }
+.jour-rythme.passe { opacity: 0.45; }
+.jour-rythme output { min-width: 1.4em; text-align: center; font-weight: 700; font-size: 1.05rem; }
+.jour-rythme .pas { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--bord); background: var(--carte); color: inherit; font-size: 1.1rem; line-height: 1; cursor: pointer; }
+.jour-rythme .pas:disabled { opacity: 0.35; cursor: default; }
+.actions-rythme { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.actions-rythme button[hidden] { display: none; }

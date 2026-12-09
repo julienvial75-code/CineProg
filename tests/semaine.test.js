@@ -112,3 +112,34 @@ test("deux appareils : les films cochés s'additionnent", () => {
   assert.deepEqual(reunirEnvies({ a: ["1", "2"] }, { a: ["2", "3"], b: ["4"] }), { a: ["2", "3", "1"], b: ["4"] });
   assert.deepEqual(JSON.parse(reunir("envies", JSON.stringify({ a: ["1"] }), JSON.stringify({ a: ["2"] }))), { a: ["2", "1"] });
 });
+
+import { lireRythme, rythmeDeLaSemaine, changerRythme, revenirALaBase, garderCommeBase, semaineModifiee, RYTHME_DEFAUT } from "../web/logique/semaine.js";
+test("rythme : réglage de base pré-réglé, changé pour une semaine seulement", () => {
+  let r = lireRythme(null);
+  assert.deepEqual(r.base, RYTHME_DEFAUT);
+  assert.deepEqual(rythmeDeLaSemaine(r, "2026-12-09"), RYTHME_DEFAUT);
+  r = changerRythme(r, "2026-12-09", "samedi", 4);
+  assert.equal(rythmeDeLaSemaine(r, "2026-12-09").samedi, 4);
+  assert.equal(rythmeDeLaSemaine(r, "2026-12-16").samedi, 3);     // la semaine suivante garde la base
+  assert.ok(semaineModifiee(r, "2026-12-09"));
+  // revenir à la valeur de base : la semaine n'est plus gardée à part
+  assert.deepEqual(changerRythme(r, "2026-12-09", "samedi", 3).semaines, {});
+  assert.deepEqual(revenirALaBase(r, "2026-12-09").semaines, {});
+  const b = garderCommeBase(r, "2026-12-09");
+  assert.equal(b.base.samedi, 4);
+  assert.deepEqual(b.semaines, {});
+  // bornes
+  assert.equal(changerRythme(r, null, "lundi", -2).base.lundi, 0);
+  assert.equal(changerRythme(r, null, "lundi", 99).base.lundi, 6);
+  assert.equal(changerRythme(r, null, "jour inconnu", 2), r);
+});
+test("rythme lu : semaine finie oubliée, valeurs abîmées remplacées", () => {
+  const texte = JSON.stringify({ base: { lundi: 2, mardi: "x", samedi: 9 }, semaines: { "2026-12-02": { lundi: 5 }, "2026-12-09": { lundi: 1 } } });
+  const r = lireRythme(texte, "2026-12-10");
+  assert.equal(r.base.lundi, 2);
+  assert.equal(r.base.mardi, 0);
+  assert.equal(r.base.samedi, 6);
+  assert.deepEqual(Object.keys(r.semaines), ["2026-12-09"]);
+  assert.equal(r.semaines["2026-12-09"].dimanche, 4);
+  assert.deepEqual(lireRythme("{").base, RYTHME_DEFAUT);
+});

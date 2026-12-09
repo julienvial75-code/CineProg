@@ -17,7 +17,7 @@ import {
   lireSalles, lieuCinema, raisonHorsCreneau, cinemasCherches, nomCourt, simplifier,
 } from "./logique/programme.js";
 import { parRubrique, rubriqueFilm } from "./logique/rubriques.js";
-import { semainesProposees, filmsDeLaSemaine, lireEnvies, basculerEnvie } from "./logique/semaine.js";
+import { semainesProposees, filmsDeLaSemaine, lireEnvies, basculerEnvie, lireRythme, rythmeDeLaSemaine, semaineModifiee, changerRythme, revenirALaBase, garderCommeBase, RYTHME_MAX } from "./logique/semaine.js";
 import { installerChoixDecor, appliquerDecor } from "./decor.js";
 import { poserCitation } from "./citations.js";
 
@@ -84,6 +84,7 @@ const etat = {
   ecartes: lireListe("ecartes"),    // films qui ne m'intéressent pas : même format et même règle que les vus
   // page « Ma semaine » : films cochés pour chaque semaine de cinéma (logique/semaine.js), et la semaine affichée (son mercredi)
   envies: lireEnvies(memoire.lire("envies"), isoJour(new Date())),
+  rythme: lireRythme(memoire.lire("rythme"), isoJour(new Date())),   // nombre maximum de films par jour (réglage de base, semaines)
   semaine: null,
   texteSemaine: "",
   revoir: false,            // « Revoir les films masqués » : ne plus masquer les films vus, écartés ni ceux programmés un autre jour
@@ -103,6 +104,7 @@ function rechargerEtat() {
   etat.vus = lireListe("vus");
   etat.ecartes = lireListe("ecartes");
   etat.envies = lireEnvies(memoire.lire("envies"), auj);
+  etat.rythme = lireRythme(memoire.lire("rythme"), auj);
   etat.trajets = null;
   appliquerDecor(memoire.lire("decor"));
 }
@@ -1081,6 +1083,7 @@ async function afficherSemaine() {
   seg.innerHTML = semaines.map(x => `<button type="button" data-semaine="${x.id}" aria-pressed="${x.id === semaine.id}">${x.suivante ? "Semaine suivante" : "Cette semaine"}</button>`).join("");
   $("periode-semaine").textContent = semaine.jours.length > 1 ? `Du ${jourCourt(semaine.jours[0])} au ${jourCourt(semaine.jours.at(-1))} ${MOIS[Number(semaine.jours.at(-1).slice(5, 7)) - 1]}` : `Aujourd'hui, ${jourCourt(semaine.jours[0])}`;
   $("vo-semaine").checked = etat.vo;
+  dessinerRythme(semaine);
   if (!indexSemaine) {
     $("films-semaine").innerHTML = `<p class="vide">Chargement des films de la semaine…</p>`;
     const [index, doubles] = await Promise.all([chargerIndexFilms(), chargerDoubles().catch(() => new Set())]);
@@ -1145,6 +1148,37 @@ function majBarreSemaine(semaine, coches) {
   $("choix-semaine").textContent = `${plurielS(n, "film")} coché${n > 1 ? "s" : ""}`;
   $("effacer-envies").hidden = !(etat.envies[semaine.id] || []).length;
 }
+// Rythme de la semaine : une ligne par jour, du mercredi au mardi ; les jours passés sont grisés.
+const enregistrerRythme = () => memoire.ecrire("rythme", JSON.stringify(etat.rythme));
+function dessinerRythme(semaine) {
+  const g = rythmeDeLaSemaine(etat.rythme, semaine.id);
+  const jours = Array.from({ length: 7 }, (_, i) => plusJours(semaine.id, i));
+  const restants = new Set(semaine.jours);
+  const total = semaine.jours.reduce((t, j) => t + g[JOURS[(new Date(j + "T12:00:00").getDay() + 6) % 7]], 0);
+  const modifiee = semaineModifiee(etat.rythme, semaine.id);
+  $("resume-rythme").innerHTML = `Mon rythme : <b>${plurielS(total, "film")} au plus</b> ${semaine.jours.length > 1 ? "d'ici mardi" : "aujourd'hui"} <small>${modifiee ? "· changé pour cette semaine" : "· réglage de base"}</small>`;
+  $("grille-rythme").innerHTML = jours.map(j => {
+    const nom = JOURS[(new Date(j + "T12:00:00").getDay() + 6) % 7], n = g[nom], passe = !restants.has(j);
+    return `<div class="jour-rythme${passe ? " passe" : ""}">
+        <span>${jourCourt(j)}</span>
+        <button type="button" class="pas" data-rythme="${nom}" data-pas="-1" aria-label="Un film de moins le ${nom}" ${passe || n <= 0 ? "disabled" : ""}>−</button>
+        <output aria-label="${nom}">${n}</output>
+        <button type="button" class="pas" data-rythme="${nom}" data-pas="1" aria-label="Un film de plus le ${nom}" ${passe || n >= RYTHME_MAX ? "disabled" : ""}>+</button>
+      </div>`;
+  }).join("");
+  $("rythme-base").hidden = !modifiee;
+  $("rythme-garder").hidden = !modifiee;
+}
+$("grille-rythme").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-rythme]");
+  if (!b) return;
+  const g = rythmeDeLaSemaine(etat.rythme, etat.semaine);
+  etat.rythme = changerRythme(etat.rythme, etat.semaine, b.dataset.rythme, g[b.dataset.rythme] + Number(b.dataset.pas));
+  enregistrerRythme();
+  afficherSemaine();
+});
+$("rythme-base").addEventListener("click", () => { etat.rythme = revenirALaBase(etat.rythme, etat.semaine); enregistrerRythme(); afficherSemaine(); });
+$("rythme-garder").addEventListener("click", () => { etat.rythme = garderCommeBase(etat.rythme, etat.semaine); enregistrerRythme(); afficherSemaine(); });
 $("vue-semaine").addEventListener("change", (ev) => {
   const c = ev.target;
   if (c.id === "vo-semaine") { etat.vo = c.checked; memoire.ecrire("vo", etat.vo ? "1" : "0"); $("vo").checked = etat.vo; afficherSemaine(); return; }

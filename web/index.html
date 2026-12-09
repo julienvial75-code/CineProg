@@ -117,6 +117,15 @@
         <div class="segment" role="group" aria-label="Semaine" id="segment-semaine" hidden></div>
       </div>
       <p class="aide"><b id="periode-semaine"></b>. Coche les films que tu veux voir : ils viennent de tes salles, et ceux qui ne passent qu'ailleurs sont plus bas.</p>
+      <details class="rythme" id="rythme">
+        <summary id="resume-rythme"></summary>
+        <p class="aide petit">Combien de films au plus tu peux voir chaque jour. Ton réglage de base revient chaque semaine ; ce que tu changes ici ne vaut que pour cette semaine.</p>
+        <div class="grille-rythme" id="grille-rythme"></div>
+        <p class="actions-rythme">
+          <button type="button" class="secondaire" id="rythme-base">Revenir à mon réglage de base</button>
+          <button type="button" class="secondaire" id="rythme-garder">En faire mon réglage de base</button>
+        </p>
+      </details>
       <div class="outils">
         <input type="search" id="cherche-semaine" placeholder="Chercher un film" autocomplete="off" aria-label="Chercher un film">
         <label class="bascule"><input type="checkbox" id="vo-semaine"> VO seulement</label>

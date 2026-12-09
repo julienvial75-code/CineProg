@@ -9,7 +9,7 @@
 //   - les films de mes salles d'abord ; ceux qui ne passent que dans d'autres cinémas sont proposés à part (« Ailleurs ») ;
 //   - quatre rubriques : Nouveautés, Avant-premières, Reprises, En salles en ce moment (web/logique/rubriques.js) ;
 //   - un film déjà vu ou « Pas pour moi » n'est pas proposé.
-import { plusJours } from "./jours.js";
+import { plusJours, JOURS } from "./jours.js";
 import { RUBRIQUES, rubriqueFilm, debutSemaineCinema } from "./rubriques.js";
 import { seancesParJour } from "./index-films.js";
 
@@ -104,3 +104,49 @@ export function reunirEnvies(a, b) {
   for (const [semaine, l] of Object.entries(a || {})) res[semaine] = [...new Set([...(res[semaine] || []), ...l])];
   return res;
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Rythme : le nombre maximum de films par jour de la semaine (demande de Julien, 9 décembre 2026). Un réglage de base,
+// enregistré, et pour une semaine donnée une grille qui part du réglage de base et qu'on modifie librement.
+// Clé « cineprog.rythme », copiée dans le compte : { base: { lundi: 0, … }, semaines: { "AAAA-MM-JJ" (mercredi): { lundi: 0, … } } }.
+export const RYTHME_DEFAUT = { lundi: 0, mardi: 0, mercredi: 1, jeudi: 1, vendredi: 2, samedi: 3, dimanche: 4 };
+export const RYTHME_MAX = 6;
+const grille = (g, defaut) => Object.fromEntries(JOURS.map(j => {
+  const n = Number(g?.[j]);
+  return [j, Number.isInteger(n) && n >= 0 ? Math.min(n, RYTHME_MAX) : defaut[j]];
+}));
+const memeGrille = (a, b) => JOURS.every(j => a[j] === b[j]);
+export function lireRythme(texte, aujourdhui = null) {
+  let o;
+  try { o = JSON.parse(texte || "{}"); } catch { o = {}; }
+  if (!o || typeof o !== "object" || Array.isArray(o)) o = {};
+  const base = grille(o.base, RYTHME_DEFAUT), semaines = {};
+  for (const [s, g] of Object.entries(o.semaines && typeof o.semaines === "object" ? o.semaines : {})) {
+    if (!estJour(s) || (aujourdhui && plusJours(s, 6) < aujourdhui) || !g || typeof g !== "object") continue;
+    const x = grille(g, base);
+    if (!memeGrille(x, base)) semaines[s] = x;
+  }
+  return { base, semaines };
+}
+// La grille d'une semaine : la sienne si elle a été modifiée, sinon le réglage de base.
+export const rythmeDeLaSemaine = (rythme, semaine) => ({ ...(rythme.semaines[semaine] || rythme.base) });
+export const semaineModifiee = (rythme, semaine) => !!rythme.semaines[semaine];
+// Change le nombre de films d'un jour : pour une semaine (semaine = son mercredi), ou dans le réglage de base (semaine = null).
+// Une semaine qui revient au réglage de base n'est plus gardée à part.
+export function changerRythme(rythme, semaine, jour, n) {
+  if (!JOURS.includes(jour)) return rythme;
+  const v = Math.max(0, Math.min(RYTHME_MAX, Math.round(Number(n) || 0)));
+  if (!semaine) {
+    const base = { ...rythme.base, [jour]: v };
+    // les semaines déjà modifiées gardent leur grille ; celles qui retombent sur la nouvelle base ne sont plus gardées à part
+    const semaines = Object.fromEntries(Object.entries(rythme.semaines).filter(([, g]) => !memeGrille(g, base)));
+    return { base, semaines };
+  }
+  const g = { ...rythmeDeLaSemaine(rythme, semaine), [jour]: v };
+  const semaines = { ...rythme.semaines };
+  if (memeGrille(g, rythme.base)) delete semaines[semaine]; else semaines[semaine] = g;
+  return { ...rythme, semaines };
+}
+// Revenir au réglage de base pour une semaine ; ou garder la grille de la semaine comme nouveau réglage de base.
+export function revenirALaBase(rythme, semaine) { const { [semaine]: _, ...semaines } = rythme.semaines; return { ...rythme, semaines }; }
+export function garderCommeBase(rythme, semaine) { return { base: rythmeDeLaSemaine(rythme, semaine), semaines: revenirALaBase(rythme, semaine).semaines }; }
