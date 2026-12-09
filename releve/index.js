@@ -126,7 +126,7 @@ function classerRefus(lus) {
   for (const k of rien) lus.set(k, MODE === "complet" ? { films: [], refus: true } : { ...lus.get(k), abandon: true });
   return rien.size;
 }
-const resultatsPourBilan = (lus) => new Map([...lus].map(([k, r]) => [k, r.echec ? { echec: true, ...(r.refus ? { refus: true } : {}) } : { films: r.films.length }]));
+const resultatsPourBilan = (lus) => new Map([...lus].map(([k, r]) => [k, r.echec ? { echec: true, ...(r.refus ? { refus: true } : {}) } : { films: r.films.length, seances: r.films.reduce((n, f) => n + f.s.length, 0) }]));
 const docSeances = (k, films) => {
   const [c, j] = k.split("|");
   return [db.collection("seances").doc(`${c}_${j}`), { cinema: c, jour: j, majLe: Timestamp.fromDate(new Date()), films }];

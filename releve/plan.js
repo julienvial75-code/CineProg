@@ -40,9 +40,24 @@ export function semaineVisee(aujourdhui) {
 // Nombre de passages quotidiens pendant lesquels un jour est relu avant d'être abandonné.
 export const ESSAIS_ECHEC = 3, ESSAIS_PAS_PUBLIE = 3, ESSAIS_SALLE_MUETTE = 1;
 
+// Jour « maigre » : bien moins de séances que les autres jours du même cinéma. Le mardi 8 décembre 2026 au matin, AlloCiné
+// n'avait presque rien pour le vendredi, le samedi et le dimanche (1 séance au lieu de 25 au MK2 Quai de Loire, pareil dans
+// une cinquantaine de salles), alors que le mercredi, le jeudi et le lundi étaient complets : ces jours étaient enregistrés
+// presque vides et plus jamais relus avant la veille. Un jour maigre est enregistré tel quel, puis relu chaque matin jusqu'à
+// ce qu'il se remplisse (ou qu'il arrive : il est alors relu comme « demain »).
+export const ESSAIS_MAIGRE = 6;
+export const PART_MAIGRE = 0.4;         // moins de 40 % de la référence du cinéma
+export const REFERENCE_MIN = 5;         // cinéma à moins de 5 séances par jour d'habitude : pas de jour maigre
+// Référence d'un cinéma : nombre médian de séances de ses jours qui en ont.
+export function referenceSeances(nombres) {
+  const l = nombres.filter(n => n > 0).sort((a, b) => a - b);
+  return l.length >= 3 ? l[Math.floor(l.length / 2)] : 0;
+}
+export const estMaigre = (seances, ref) => ref >= REFERENCE_MIN && (seances || 0) < ref * PART_MAIGRE;
+
 /**
  * Bilan d'un passage complet.
- * @param resultats Map « cinema|jour » → { films: n } (lu) ou { echec: true } (pas de réponse correcte)
+ * @param resultats Map « cinema|jour » → { films: n, seances?: n } (lu) ou { echec: true } (pas de réponse correcte)
  * @param cinemas   identifiants relevés ; jours : jours relevés (dans l'ordre)
  * @returns {
  *   aEcrire: Set « cinema|jour » des jours à enregistrer (y compris vides : jour sans séance avant le dernier jour publié),
@@ -54,7 +69,9 @@ export const ESSAIS_ECHEC = 3, ESSAIS_PAS_PUBLIE = 3, ESSAIS_SALLE_MUETTE = 1;
  *  - un jour vide AVANT le dernier jour où le cinéma a des séances est un vrai jour sans séance : enregistré vide ;
  *  - un jour vide APRÈS ce dernier jour veut dire « pas encore publié » : rien n'est enregistré, il est relu chaque matin ;
  *  - un cinéma sans aucune séance de la semaine est relu une fois le lendemain (programme publié en retard) ;
- *  - un jour sans réponse correcte n'efface rien et est relu chaque matin.
+ *  - un jour sans réponse correcte n'efface rien et est relu chaque matin ;
+ *  - un jour « maigre » (estMaigre) avant le dernier jour publié est enregistré tel quel et relu chaque matin
+ *    ({ c, j, n, ref } : ref, la référence du cinéma, dit quand il sera assez rempli).
  */
 export function bilanComplet(resultats, cinemas, jours) {
   const aEcrire = new Set(), aRelire = [], actifs = new Set();
@@ -64,9 +81,14 @@ export function bilanComplet(resultats, cinemas, jours) {
     const avecSeances = lus.filter(x => x.r?.films > 0).map(x => x.j);
     const dernier = avecSeances[avecSeances.length - 1] || null;
     if (dernier) actifs.add(c);
+    const ref = referenceSeances(lus.map(x => x.r?.seances || 0));
     for (const { j, r } of lus) {
       if (!r || r.echec) { aRelire.push({ c, j, n: ESSAIS_ECHEC }); continue; }
-      if (r.films > 0 || (dernier && j < dernier)) { aEcrire.add(`${c}|${j}`); continue; }
+      if (r.films > 0 || (dernier && j < dernier)) {
+        aEcrire.add(`${c}|${j}`);
+        if (j >= demain && j <= dernier && estMaigre(r.seances, ref)) aRelire.push({ c, j, n: ESSAIS_MAIGRE, ref });
+        continue;
+      }
       // vide après le dernier jour publié, ou cinéma muet toute la semaine
       if (dernier) aRelire.push({ c, j, n: ESSAIS_PAS_PUBLIE });
       else if (j >= demain) aRelire.push({ c, j, n: ESSAIS_SALLE_MUETTE });
@@ -99,6 +121,7 @@ export function aLireQuotidien(cinemas, aujourdhui, aRelire = []) {
  * @returns { aEcrire: Set, aRelire: [{ c, j, n }] }
  * Aujourd'hui et demain : enregistrés même vides (« rien de publié » d'AlloCiné est fiable ; une séance annulée doit disparaître).
  * Jours à relire : enregistrés seulement s'ils ont des séances ; sinon relus encore (n - 1 fois), puis abandonnés.
+ * Jour maigre (ref) : enregistré seulement s'il a plus de séances qu'avant ; relu encore tant qu'il reste maigre.
  */
 export function bilanQuotidien(resultats, cinemas, aujourdhui, aRelireAvant = []) {
   const aEcrire = new Set(), aRelire = [];
@@ -115,6 +138,11 @@ export function bilanQuotidien(resultats, cinemas, aujourdhui, aRelireAvant = []
     if (proches.has(x.j)) {
       // déjà lu comme jour proche : ne reste à relire que s'il n'a pas répondu et que demain existe encore
       if ((!r || r.echec) && x.j > aujourdhui && x.n > 1) aRelire.push({ ...x, n: x.n - 1 });
+      continue;
+    }
+    if (x.ref) {
+      if (r && !r.echec && r.films > 0) aEcrire.add(cle);
+      if ((!r || r.echec || estMaigre(r.seances, x.ref)) && x.n > 1) aRelire.push({ ...x, n: x.n - 1 });
       continue;
     }
     if (r && !r.echec && r.films > 0) { aEcrire.add(cle); continue; }
