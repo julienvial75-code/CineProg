@@ -29,7 +29,7 @@ const PENALITE_AILLEURS = 400;      // une séance hors de mes salles
 const PENALITE_DEJA_PROPOSE = 150;
 const PENALITE_VF = 60;             // une séance en VF d'un film proposé aussi en VO  // un choix (film, jour) déjà dans un scénario retenu
 export const NB_SCENARIOS = 5;
-const CANDIDATS_MAX = 80;           // séances gardées par film (les mieux notées)
+const CANDIDATS_PAR_JOUR = 16;      // séances gardées par film et par jour (les mieux notées) : chaque jour garde les siennes
 const NOEUDS_MAX = 60000;           // exploration par tour
 const MARGE_ELAGAGE = 300;          // une séance glissée entre deux autres peut réduire l'attente : marge pour ne pas trop élaguer
 
@@ -109,22 +109,23 @@ function preparer(o) {
     const toutes = o.seances.filter(s => String(s.film) === id && garder.has(s.jour));
     const titre = toutes[0]?.titre || id;
     if (!toutes.length) { impossible.push({ id, titre, raison: "plus de séance cette semaine" }); continue; }
-    let raison = null;
+    const raisons = new Map();
+    const noter = (r) => raisons.set(r, (raisons.get(r) || 0) + 1);
     const ok = [];
     for (const s of toutes) {
-      if (o.vo && s.v === "VF" && o.doubles.has(id)) { raison ||= "seulement en VF"; continue; }
+      if (o.vo && s.v === "VF" && o.doubles.has(id)) { noter("en VF"); continue; }
       const p = plageSeance(s, reglages);
-      if (o.maintenant && s.jour === o.maintenant.jour && p.debut + reglages.retardTolere < o.maintenant.minutes) { raison ||= "déjà passé"; continue; }
-      if (!(o.rythme[nomJour.get(s.jour)] > 0)) { raison = raison === "pas quand tu es libre" ? raison : "pas les jours où ton rythme le permet"; continue; }
-      if (horsDisponibilite(o.dispos, s.jour, p) || empechementDeSeance(o.empechements, s.jour, p)) { raison = "pas quand tu es libre"; continue; }
-      if (!finAvant(s, p)) { raison = "pas avant l'heure de fin choisie"; continue; }
-      if (conditions.some(c => c.id === "filmJour" && String(c.film) === id && c.jour !== nomJour.get(s.jour))) { raison = "pas le jour imposé"; continue; }
-      if (conditions.some(c => c.id === "pasFilmJour" && String(c.film) === id && c.jour === nomJour.get(s.jour))) { raison = "pas un autre jour"; continue; }
+      if (o.maintenant && s.jour === o.maintenant.jour && p.debut + reglages.retardTolere < o.maintenant.minutes) { noter("déjà passée"); continue; }
+      if (!(o.rythme[nomJour.get(s.jour)] > 0)) { noter("un jour où ton rythme est à 0"); continue; }
+      if (horsDisponibilite(o.dispos, s.jour, p) || empechementDeSeance(o.empechements, s.jour, p)) { noter("quand tu n'es pas libre"); continue; }
+      if (!finAvant(s, p)) { noter("finit trop tard pour tes conditions"); continue; }
+      if (conditions.some(c => c.id === "filmJour" && String(c.film) === id && c.jour !== nomJour.get(s.jour))) { noter("pas le jour imposé"); continue; }
+      if (conditions.some(c => c.id === "pasFilmJour" && String(c.film) === id && c.jour === nomJour.get(s.jour))) { noter("le jour exclu"); continue; }
       const c = { ...s, film: id, p, ailleurs: !mesSalles.has(s.cinema) };
-      if (!(fixesParJour.get(s.jour) || []).every(f => compatibles(c, f))) { raison = "en même temps que tes séances déjà au calendrier"; continue; }
+      if (!(fixesParJour.get(s.jour) || []).every(f => compatibles(c, f))) { noter("en même temps qu'une séance déjà au calendrier"); continue; }
       ok.push(c);
     }
-    if (!ok.length) { impossible.push({ id, titre, raison: raison || "aucune séance possible" }); continue; }
+    if (!ok.length) { impossible.push({ id, titre, raison: texteRaisons(raisons, toutes.length) }); continue; }
     const chezMoi = ok.filter(c => !c.ailleurs);
     films.push({ id, titre, chezMoi: chezMoi.length ? chezMoi : ok, ailleursPossibles: chezMoi.length ? ok.filter(c => c.ailleurs) : [] });
   }
@@ -135,6 +136,12 @@ function preparer(o) {
   return { ...o, bornes, rangJour, nomJour, fixesParJour, trajet, compatibles, films, impossible, conditions, premiereSeance };
 }
 
+// « aucune de ses 7 séances ne va : 4 quand tu n'es pas libre, 3 un jour où ton rythme est à 0 »
+function texteRaisons(raisons, n) {
+  const l = [...raisons].sort((a, b) => b[1] - a[1]);
+  if (l.length === 1) return n === 1 ? `sa seule séance : ${l[0][0]}` : `ses ${n} séances : ${l[0][0]}`;
+  return `aucune de ses ${n} séances ne va : ${l.map(([r, k]) => `${k} ${r}`).join(", ")}`;
+}
 // Points d'une séance prise seule (préférences « jour », « tôt », « tard », séance ailleurs, choix déjà proposé).
 function pointsSeance(ctx, c, deja) {
   let pts = c.ailleurs ? -PENALITE_AILLEURS : 0;
@@ -195,7 +202,13 @@ function unTour(ctx, avecAilleurs, deja, retenus) {
   // candidats de chaque film, les mieux notés d'abord ; les films les plus rares en premier
   const films = ctx.films.map(f => {
     const l = [...f.chezMoi, ...(avecAilleurs ? f.ailleursPossibles : [])].map(c => ({ c, pts: pointsSeance(ctx, c, deja) }))
-      .sort((a, b) => b.pts - a.pts).slice(0, CANDIDATS_MAX);
+      .sort((a, b) => b.pts - a.pts);
+    // un film très programmé (une grosse sortie : des dizaines de séances par jour) garde des séances CHAQUE jour, pas
+    // seulement les premiers jours de la semaine (bug du 9 déc. 2026 : Dune écarté, ses 80 séances gardées tombant toutes
+    // les jours déjà pleins)
+    const parJour = new Map();
+    const gardes = l.filter(x => { const n = parJour.get(x.c.jour) || 0; parJour.set(x.c.jour, n + 1); return n < CANDIDATS_PAR_JOUR; });
+    l.length = 0; l.push(...gardes);
     return { ...f, candidats: l, meilleur: l.length ? Math.max(0, l[0].pts) : 0 };
   }).sort((a, b) => a.candidats.length - b.candidats.length);
   // optimiste : ce qu'il reste à gagner à partir du film i
@@ -279,7 +292,7 @@ function decrire(ctx, r) {
   }).filter(j => j.seances.length);
   const derniere = toutes.at(-1);
   const liens = parJour.flatMap(j => j.seances.slice(1));
-  const manquants = [...ctx.films.filter(f => !r.choix.has(f.id)).map(f => ({ id: f.id, titre: f.titre, raison: "tes jours sont déjà pleins" })),
+  const manquants = [...ctx.films.filter(f => !r.choix.has(f.id)).map(f => ({ id: f.id, titre: f.titre, raison: pourquoiPasPlace(ctx, f, toutes) })),
     ...ctx.impossible];
   return {
     nb: r.nb, score: r.score, seances: toutes.map(nettoyer), nouvelles: nouvelles.map(nettoyer), parJour, manquants,
@@ -288,6 +301,22 @@ function decrire(ctx, r) {
     attenteTotale: liens.reduce((t, s) => t + (s.attente > 0 && s.attente <= 120 ? s.attente : 0), 0),
     ailleurs: nouvelles.filter(s => s.ailleurs).length,
   };
+}
+// Pourquoi un film n'a pas trouvé de place dans ce scénario : jours pleins (rythme), films qui occupent ses horaires, conditions.
+function pourquoiPasPlace(ctx, f, toutes) {
+  let pleins = 0;
+  const gene = new Map();
+  for (const c of [...f.chezMoi, ...f.ailleursPossibles]) {
+    const l = toutes.filter(x => x.jour === c.jour);
+    if (l.length >= (ctx.rythme[ctx.nomJour.get(c.jour)] || 0)) { pleins++; continue; }
+    const x = l.find(y => !ctx.compatibles(c, y));
+    if (x) gene.set(x.titre || x.film, (gene.get(x.titre || x.film) || 0) + 1);
+  }
+  const bouts = [];
+  if (pleins) bouts.push("ses autres séances tombent les jours déjà pleins");
+  if (gene.size) bouts.push(`en même temps que ${[...gene].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t]) => t).join(", ")}`);
+  if (!bouts.length) bouts.push(ctx.conditions.length ? "tes conditions obligatoires l'en empêchent" : "pas de place trouvée");
+  return bouts.join(" ; ");
 }
 const nettoyer = ({ p, ...s }) => ({ ...s, debut: p.debut, fin: p.fin });
 

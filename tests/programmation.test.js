@@ -156,3 +156,21 @@ test("préférence « premier film de la journée le plus tôt possible » et co
   const sans = programmerSemaine({ ...base, seances, films: ["b", "c"], preferences: [{ id: "tard" }] }).scenarios[0];
   assert.equal(sans.nouvelles.find(y => y.film === "b").heure, "16:00");
 });
+
+test("un film très programmé garde des séances chaque jour (bug du 9 décembre : Dune écarté)", () => {
+  // mercredi et jeudi : rythme 1, déjà pris par x et y ; « gros » a 60 séances par jour ces deux jours-là et une seule samedi
+  const seances = [s("x", "2026-12-09", "20:00"), s("y", "2026-12-10", "20:00")];
+  for (const j of ["2026-12-09", "2026-12-10"]) for (let m = 0; m < 60; m++) seances.push(s("gros", j, `${String(10 + Math.floor(m / 6)).padStart(2, "0")}:${String((m % 6) * 10).padStart(2, "0")}`, `C${m % 2 + 1}`));
+  seances.push(s("gros", "2026-12-12", "14:00"));
+  const sc = programmerSemaine({ ...base, seances, films: ["x", "y", "gros"] }).scenarios[0];
+  assert.equal(sc.nb, 3);
+  assert.equal(sc.nouvelles.find(v => v.film === "gros").jour, "2026-12-12");
+});
+
+test("raisons d'un film absent : toutes ses séances comptées, ou ce qui l'a gêné dans le scénario", () => {
+  const seances = [s("a", "2026-12-14", "20:00"), s("a", "2026-12-15", "20:00"), s("a", "2026-12-12", "08:00")];
+  const r = programmerSemaine({ ...base, seances, films: ["a"], dispos: { samedi: { debut: "10:00", fin: "23:00" } } });
+  assert.match(r.impossible[0].raison, /aucune de ses 3 séances ne va : 2 un jour où ton rythme est à 0, 1 quand tu n'es pas libre/);
+  const r2 = programmerSemaine({ ...base, seances: [s("b", "2026-12-09", "20:00"), s("c", "2026-12-09", "20:30")], films: ["b", "c"] });
+  assert.match(r2.scenarios[0].manquants[0].raison, /jours déjà pleins/);
+});
