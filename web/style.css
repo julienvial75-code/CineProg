@@ -564,7 +564,8 @@ body:has(.panneau[open]) { overflow: hidden; }
 .cinema.avec-pastilles h2 { top: calc(var(--h-entete) + var(--h-jours) + 47px); }
 
 /* Ma semaine (Programmation automatique) : les films de la semaine à cocher, par rubrique */
-#vue-semaine { padding-bottom: 70px; }
+#vue-semaine { padding-bottom: 150px; }
+#vue-semaine .rythme, #vue-semaine .scenarios, #vue-semaine .rubrique-semaine { scroll-margin-bottom: 150px; }
 .rubrique-semaine h2 { font-size: 1.05rem; margin: 18px 0 8px; color: var(--accent); }
 .rubrique-semaine h2 small { color: var(--discret); font-weight: 400; font-size: 0.85rem; }
 .salle.envie { align-items: center; }
@@ -624,3 +625,6 @@ body:has(.panneau[open]) { overflow: hidden; }
 .ajout-condition { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 14px; }
 .ajout-condition select, .ajout-condition input, .preferences select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--bord); background: var(--carte); color: inherit; }
 .ajout-condition input[type=number] { width: 4em; }
+.ajout-condition select, .preferences select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
+#champs-condition { display: contents; }
+.preferences .bascule { white-space: normal; }
