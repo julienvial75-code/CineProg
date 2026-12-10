@@ -173,8 +173,9 @@ export function plansFetes({ $, anime, effet, el, hasard, etincelles, ecran, L }
       }
       // le radio-réveil sous le nom : 5:59… 6:00
       const reveil = carton("ov-reveil", `<span class="avant">5:59</span><span class="apres">6:00</span>`, coupe + 350);
-      anime(reveil.querySelector(".avant"), [{ opacity: 1 }, { opacity: 0 }], { duration: 1, delay: coupe + 950 });
-      anime(reveil.querySelector(".apres"), [{ opacity: 1 }, { opacity: .3 }, { opacity: 1 }, { opacity: .3 }, { opacity: 1 }], { duration: 900, delay: coupe + 950, easing: "steps(5, end)" });
+      // « forwards » et non « both » : avant son tour, « 6:00 » reste caché (sinon il se superpose à « 5:59 »)
+      effet(reveil.querySelector(".avant"), [{ opacity: 0 }, { opacity: 0 }], { duration: 1, delay: coupe + 950 });
+      effet(reveil.querySelector(".apres"), [{ opacity: 1 }, { opacity: .3 }, { opacity: 1 }, { opacity: .3 }, { opacity: 1 }], { duration: 900, delay: coupe + 950, easing: "steps(5, end)" });
       return coupe;
     },
 
