@@ -91,6 +91,11 @@ jobs:
           MODE: controle
           DRY_RUN: "1"
           OFFI_CINEMAS: C1621,C0015,C0060
+      - if: steps.mode.outputs.mode == 'essai'
+        run: node index.js
+        env:
+          MODE: essai
+          ESSAI_CINEMAS: C0015,C1621
       - id: auto
         if: steps.mode.outputs.mode == 'auto'
         run: node choisir.js
