@@ -63,13 +63,16 @@ test("chevauchements et enchaînements serrés signalés dans la journée", () =
   assert.deepEqual(ok.map(x => x.etat), ["libre", "libre"]);
 });
 
-test("semaines du calendrier : du lundi de la semaine en cours à la dernière séance épinglée", () => {
+test("semaines du calendrier : du mercredi au mardi, de la semaine en cours à la dernière séance épinglée", () => {
   const vide = semainesCalendrier({}, AUJ);
-  assert.deepEqual(vide.map(w => w.lundi), ["2026-11-30", "2026-12-07"]);
-  assert.deepEqual(vide[0].jours.slice(0, 4).map(j => [j.iso, j.nom, j.passe, j.aujourdhui]),
-    [["2026-11-30", "lundi", true, false], ["2026-12-01", "mardi", true, false], ["2026-12-02", "mercredi", true, false], ["2026-12-03", "jeudi", false, true]]);
+  assert.deepEqual(vide.map(w => w.debut), ["2026-12-02", "2026-12-09"]);
+  assert.deepEqual(vide[0].jours.map(j => [j.iso, j.nom, j.passe, j.aujourdhui]).slice(0, 3),
+    [["2026-12-02", "mercredi", true, false], ["2026-12-03", "jeudi", false, true], ["2026-12-04", "vendredi", false, false]]);
+  assert.deepEqual([vide[0].jours.at(-1).iso, vide[0].jours.at(-1).nom], ["2026-12-08", "mardi"]);
   const loin = semainesCalendrier({ "2026-12-16": [versEpingle(s("a", "20:00"))] }, AUJ);
-  assert.deepEqual(loin.map(w => w.lundi), ["2026-11-30", "2026-12-07", "2026-12-14"]);
+  assert.deepEqual(loin.map(w => w.debut), ["2026-12-02", "2026-12-09", "2026-12-16"]);
+  // un mardi appartient encore à la semaine commencée le mercredi d'avant
+  assert.deepEqual(semainesCalendrier({}, "2026-12-08").map(w => w.debut), ["2026-12-02", "2026-12-09"]);
 });
 
 test("export .ics : heure de Paris, séance de nuit le lendemain, texte échappé, lignes pliées", () => {

@@ -8,7 +8,8 @@
 // Les jours passés depuis plus de GARDER_JOURS jours sont oubliés.
 //
 // Module pur : testé dans tests/calendrier.test.js.
-import { plusJours, jourSemaine, JOURS } from "./jours.js";
+import { plusJours, jourSemaine } from "./jours.js";
+import { debutSemaineCinema } from "./rubriques.js";
 import { plageSeance, verifierSeance, bornesAttente, REGLAGES_DEFAUT } from "./enchainements.js";
 
 export const GARDER_JOURS = 7;           // assez pour revoir toute la semaine en cours
@@ -92,14 +93,14 @@ export function seancesDuJour(epingles, jour, { trajets, reglages = REGLAGES_DEF
   });
 }
 
-// Semaines à montrer, du lundi de la semaine en cours jusqu'à la semaine de la dernière séance épinglée (au moins `min`) :
-// [{ lundi, jours: [{ iso, nom, passe, aujourdhui }] }].
+// Semaines à montrer, comme les semaines de cinéma (les films sortent le mercredi) : du mercredi de la semaine en cours au mardi
+// suivant, jusqu'à la semaine de la dernière séance épinglée (au moins `min`) : [{ debut, jours: [{ iso, nom, passe, aujourdhui }] }].
 export function semainesCalendrier(epingles, aujourdhui, { min = 2 } = {}) {
-  const lundi = plusJours(aujourdhui, -JOURS.indexOf(jourSemaine(aujourdhui)));
+  const mercredi = debutSemaineCinema(aujourdhui);
   const dernier = Object.keys(epingles).sort().at(-1) || aujourdhui;
   const semaines = [];
-  for (let l = lundi; semaines.length < min || l <= dernier; l = plusJours(l, 7)) {
-    semaines.push({ lundi: l, jours: JOURS.map((nom, i) => { const iso = plusJours(l, i); return { iso, nom, passe: iso < aujourdhui, aujourdhui: iso === aujourdhui }; }) });
+  for (let d = mercredi; semaines.length < min || d <= dernier; d = plusJours(d, 7)) {
+    semaines.push({ debut: d, jours: Array.from({ length: 7 }, (_, i) => { const iso = plusJours(d, i); return { iso, nom: jourSemaine(iso), passe: iso < aujourdhui, aujourdhui: iso === aujourdhui }; }) });
     if (semaines.length > 10) break;
   }
   return semaines;
