@@ -17,7 +17,7 @@ import {
   lireSalles, lieuCinema, raisonHorsCreneau, cinemasCherches, nomCourt, simplifier,
 } from "./logique/programme.js";
 import { parRubrique, rubriqueFilm } from "./logique/rubriques.js";
-import { programmerSemaine, PREFERENCES, lireReglagesProgrammation, basculerPreference, monterPreference, conditionValide, conditionsUtiles } from "./logique/programmation.js";
+import { programmerSemaine, PREFERENCES, CONDITIONS, MODES_REPARTITION, lireReglagesProgrammation, basculerPreference, reglerPreference, monterPreference, conditionValide, conditionsUtiles } from "./logique/programmation.js";
 import { semainesProposees, filmsDeLaSemaine, lireEnvies, basculerEnvie, lireRythme, rythmeDeLaSemaine, semaineModifiee, changerRythme, revenirALaBase, garderCommeBase, RYTHME_MAX } from "./logique/semaine.js";
 import { installerChoixDecor, appliquerDecor } from "./decor.js";
 import { poserCitation } from "./citations.js";
@@ -1268,9 +1268,11 @@ function dessinerProgrammation() {
     return `<li class="${choisie ? "choisie" : ""}"><label class="bascule"><input type="checkbox" data-preference="${p.id}" ${choisie ? "checked" : ""}>
         ${choisie ? `<span class="rang">${rang + 1}</span>` : ""} ${echapper(p.titre)}</label>
         ${p.avecJour ? choixJour(`jour-preference`, preferences.find(x => x.id === "jour")?.jour || "samedi") : ""}
+        ${p.avecMode ? `<select id="mode-preference" aria-label="Répartition des films">${MODES_REPARTITION.map(m => `<option value="${m.id}" ${(preferences.find(x => x.id === "repartition")?.mode || "etaler") === m.id ? "selected" : ""}>${echapper(m.titre)}</option>`).join("")}</select>` : ""}
         ${choisie && rang > 0 ? `<button type="button" class="lien-jour" data-monter="${p.id}">Monter</button>` : ""}</li>`;
   }).join("");
-  $("liste-conditions").innerHTML = conditions.length ? conditions.map((c, i) => `<li>${echapper(texteCondition(c))}
+  const aideCondition = (id) => CONDITIONS.find(x => x.id === id)?.aide || "";
+  $("liste-conditions").innerHTML = conditions.length ? conditions.map((c, i) => `<li><span>${echapper(texteCondition(c))}<small class="aide-condition">${echapper(aideCondition(c.id))}</small></span>
       <button type="button" class="fermer" data-retirer-condition="${i}" aria-label="Retirer cette condition">✕</button></li>`).join("")
     : `<li class="vide petit">Aucune condition.</li>`;
   dessinerChampsCondition();
@@ -1281,13 +1283,17 @@ function dessinerChampsCondition() {
   $("champs-condition").innerHTML = type === "auMoins" ? `<input type="number" id="n-condition" min="1" max="6" value="1" aria-label="Nombre de films"> ${choixJour("jour-condition")}`
     : type === "filmJour" || type === "pasFilmJour" ? (films.length ? `<select id="film-condition" aria-label="Film">${films.map(f => `<option value="${echapper(f.id)}">${echapper(f.titre)}</option>`).join("")}</select> ${choixJour("jour-condition")}` : `<small>Coche d'abord des films.</small>`)
     : type === "finAvant" ? `<input type="time" id="heure-condition" value="23:00" aria-label="Heure"> ${choixJour("jour-condition", "", true)}` : "";
+  $("aide-type-condition").textContent = CONDITIONS.find(x => x.id === type)?.aide || "";
 }
 $("choix-programmation").addEventListener("change", (ev) => {
   const c = ev.target;
   if (c.dataset.preference) {
-    etat.programmation = basculerPreference(etat.programmation, c.dataset.preference, $("jour-preference")?.value);
+    const p = c.dataset.preference;
+    etat.programmation = basculerPreference(etat.programmation, p, p === "jour" ? $("jour-preference")?.value : p === "repartition" ? $("mode-preference")?.value : null);
   } else if (c.id === "jour-preference") {
-    etat.programmation = { ...etat.programmation, preferences: etat.programmation.preferences.map(p => p.id === "jour" ? { ...p, jour: c.value } : p) };
+    etat.programmation = reglerPreference(etat.programmation, "jour", c.value);
+  } else if (c.id === "mode-preference") {
+    etat.programmation = reglerPreference(etat.programmation, "repartition", c.value);
   } else if (c.id === "type-condition") { dessinerChampsCondition(); return; }
   else return;
   enregistrerProgrammation();
@@ -1331,6 +1337,7 @@ function dessinerScenarios() {
     ${liste.map((sc, i) => `
       <details class="scenario" ${i === 0 ? "open" : ""}>
         <summary><b>Scénario ${i + 1}</b> <span>${echapper(resumeScenario(sc))}</span></summary>
+        ${sc.raisons?.length ? `<p class="raisons-sc"><b>Classé ${i + 1}<sup>${i ? "e" : "er"}</sup> :</b> ${sc.raisons.map(echapper).join(" · ")}</p>` : ""}
         ${listeManquants(sc.manquants)}
         <ol class="jours-scenario">${sc.parJour.map(j => `
           <li><b class="jour-sc">${jourCourt(j.jour)}</b><ul>${j.seances.map(x => `

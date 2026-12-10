@@ -87,8 +87,9 @@ test("préférence : priorité au samedi", () => {
 test("préférences : étaler ou regrouper", () => {
   const seances = [s("a", "2026-12-12", "14:00"), s("a", "2026-12-13", "14:00"), s("b", "2026-12-12", "17:00"), s("b", "2026-12-13", "17:00")];
   const jours = (preferences) => new Set(programmerSemaine({ ...base, seances, films: ["a", "b"], preferences }).scenarios[0].nouvelles.map(x => x.jour)).size;
-  assert.equal(jours([{ id: "regrouper" }]), 1);
-  assert.equal(jours([{ id: "etaler" }]), 2);
+  assert.equal(jours([{ id: "repartition", mode: "regrouper" }]), 1);
+  assert.equal(jours([{ id: "repartition", mode: "etaler" }]), 2);
+  assert.equal(jours([{ id: "regrouper" }]), 1);                     // ancien identifiant, converti
 });
 
 test("conditions obligatoires : au moins N films tel jour, tel film tel jour, fini avant telle heure, un seul cinéma", () => {
@@ -112,31 +113,34 @@ test("rapide même avec beaucoup de séances", () => {
   const heures = ["10:00", "11:30", "13:15", "14:00", "15:45", "16:30", "18:00", "19:15", "20:00", "21:30", "22:15"];
   for (let f = 0; f < 12; f++) for (const j of JOURS) for (const [k, h] of heures.entries()) if ((f + k) % 3 === 0) seances.push(s(`f${f}`, j, h, ["C1", "C2"][(f + k) % 2], 90 + f * 5));
   const t = Date.now();
-  const r = programmerSemaine({ ...base, seances, films: Array.from({ length: 12 }, (_, f) => `f${f}`), preferences: [{ id: "jour", jour: "samedi" }, { id: "trajets" }] });
+  const r = programmerSemaine({ ...base, seances, films: Array.from({ length: 12 }, (_, f) => `f${f}`), preferences: [{ id: "jour", jour: "samedi" }, { id: "perdu" }] });
   const duree = Date.now() - t;
   assert.ok(duree < 4000, `${duree} ms`);
   assert.equal(r.scenarios[0].nb, 11);           // 11 films au plus dans la semaine (1+1+2+3+4)
   assert.ok(r.scenarios.length >= 3);
 });
 
-import { lireReglagesProgrammation, basculerPreference, monterPreference, conditionValide, conditionsUtiles } from "../web/logique/programmation.js";
+import { lireReglagesProgrammation, basculerPreference, reglerPreference, monterPreference, conditionValide, conditionsUtiles } from "../web/logique/programmation.js";
 test("préférences et conditions gardées : ordre, contraires exclus, valeurs abîmées écartées", () => {
   let r = lireReglagesProgrammation(null);
   assert.deepEqual(r, { preferences: [], conditions: [] });
-  r = basculerPreference(r, "etaler");
+  r = basculerPreference(r, "repartition", "regrouper");
   r = basculerPreference(r, "jour", "dimanche");
-  r = basculerPreference(r, "regrouper");                  // remplace « étaler »
-  assert.deepEqual(r.preferences, [{ id: "jour", jour: "dimanche" }, { id: "regrouper" }]);
-  r = monterPreference(r, "regrouper");
-  assert.deepEqual(r.preferences.map(p => p.id), ["regrouper", "jour"]);
-  assert.deepEqual(basculerPreference(r, "jour").preferences, [{ id: "regrouper" }]);
+  assert.deepEqual(r.preferences, [{ id: "repartition", mode: "regrouper" }, { id: "jour", jour: "dimanche" }]);
+  r = reglerPreference(r, "repartition", "etaler");
+  r = monterPreference(r, "jour");
+  assert.deepEqual(r.preferences, [{ id: "jour", jour: "dimanche" }, { id: "repartition", mode: "etaler" }]);
+  assert.deepEqual(basculerPreference(r, "jour").preferences, [{ id: "repartition", mode: "etaler" }]);
   // « tôt » / « tard », retirées le 9 déc. 2026, disparaissent des réglages déjà gardés
-  assert.deepEqual(lireReglagesProgrammation(JSON.stringify({ preferences: [{ id: "tard" }, { id: "attente" }] })).preferences, [{ id: "attente" }]);
+  assert.deepEqual(lireReglagesProgrammation(JSON.stringify({ preferences: [{ id: "tard" }, { id: "attente" }] })).preferences, [{ id: "perdu" }]);
+  // « attente » et « trajets » réunis en « temps perdu », « étaler » / « regrouper » en un seul choix (10 déc. 2026)
+  assert.deepEqual(lireReglagesProgrammation(JSON.stringify({ preferences: [{ id: "trajets" }, { id: "regrouper" }, { id: "attente" }, { id: "etaler" }] })).preferences,
+    [{ id: "perdu" }, { id: "repartition", mode: "regrouper" }]);
   assert.deepEqual(conditionValide({ id: "auMoins", jour: "samedi", n: "2" }), { id: "auMoins", jour: "samedi", n: 2 });
   assert.equal(conditionValide({ id: "auMoins", jour: "samdi" }), null);
   assert.deepEqual(conditionValide({ id: "finAvant", jour: "", heure: "23:00" }), { id: "finAvant", jour: null, heure: "23:00" });
-  const lu = lireReglagesProgrammation(JSON.stringify({ preferences: [{ id: "x" }, { id: "etaler" }, { id: "regrouper" }], conditions: [{ id: "unCinema" }, { id: "unCinema" }, 3] }));
-  assert.deepEqual(lu, { preferences: [{ id: "etaler" }], conditions: [{ id: "unCinema" }] });
+  const lu = lireReglagesProgrammation(JSON.stringify({ preferences: [{ id: "x" }, { id: "repartition", mode: "n'importe" }], conditions: [{ id: "unCinema" }, { id: "unCinema" }, 3] }));
+  assert.deepEqual(lu, { preferences: [{ id: "repartition", mode: "etaler" }], conditions: [{ id: "unCinema" }] });
   assert.deepEqual(conditionsUtiles([{ id: "filmJour", film: "1", jour: "lundi" }, { id: "unCinema" }], ["2"]), [{ id: "unCinema" }]);
 });
 
@@ -189,4 +193,15 @@ test("la recherche trouve le meilleur assemblage même quand il faut tout décal
   const sc = programmerSemaine({ ...base, rythme: R, seances, films: ["a", "b", "c"], preferences: [{ id: "debut" }] }).scenarios[0];
   assert.equal(sc.nb, 3);
   assert.deepEqual(sc.nouvelles.map(x => x.heure), ["10:00", "10:00", "10:00"]);
+});
+
+test("raisons du classement affichées sur chaque scénario", () => {
+  const seances = [s("a", "2026-12-12", "11:00"), s("a", "2026-12-12", "20:00"), s("b", "2026-12-12", "13:15"), s("b", "2026-12-12", "22:00")];
+  const sc = programmerSemaine({ ...base, seances, films: ["a", "b"], preferences: [{ id: "debut" }, { id: "perdu" }, { id: "jour", jour: "samedi" }, { id: "repartition", mode: "regrouper" }] }).scenarios[0];
+  assert.deepEqual(sc.raisons.slice(0, 1), ["1 journée sur 1 commence à la première séance possible"]);
+  assert.match(sc.raisons[1], /min perdues|aucune minute/);
+  assert.equal(sc.raisons[2], "2 films le samedi");
+  assert.equal(sc.raisons[3], "films sur 1 jour");
+  const sans = programmerSemaine({ ...base, seances, films: ["a", "b"] }).scenarios[0];
+  assert.equal(sans.raisons.length, 1);                                // sans préférence : le temps perdu
 });

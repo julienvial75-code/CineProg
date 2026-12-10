@@ -33,19 +33,30 @@ const CANDIDATS_PAR_JOUR = 40;      // séances gardées par film et par jour (u
 export const PREFERENCES = [
   { id: "debut", titre: "Premier film de la journée le plus tôt possible" },
   { id: "jour", titre: "Priorité à un jour", avecJour: true },
-  { id: "etaler", titre: "Étaler les films sur la semaine" },
-  { id: "regrouper", titre: "Regrouper les films sur peu de jours" },
-  { id: "trajets", titre: "Le moins de trajets" },
-  { id: "attente", titre: "Le moins d'attente entre deux films" },
+  { id: "repartition", titre: "Répartition des films", avecMode: true },          // { id, mode: "etaler" | "regrouper" }
+  { id: "perdu", titre: "Le moins de temps perdu (attente + trajets)" },
 ];
+// Réglages de Julien (10 déc. 2026) : « le moins de trajets » et « le moins d'attente » réunis en « temps perdu » ; « étaler » et
+// « regrouper » deviennent un seul choix à deux positions. Les anciens identifiants sont convertis à la lecture.
+export const MODES_REPARTITION = [
+  { id: "etaler", titre: "étalés sur la semaine" },
+  { id: "regrouper", titre: "regroupés sur peu de jours" },
+];
+const ANCIENNES = { attente: { id: "perdu" }, trajets: { id: "perdu" }, etaler: { id: "repartition", mode: "etaler" }, regrouper: { id: "repartition", mode: "regrouper" } };
 // Conditions obligatoires possibles.
 export const CONDITIONS = [
-  { id: "auMoins", titre: "Au moins N films tel jour" },          // { id, jour: "samedi", n }
-  { id: "filmJour", titre: "Tel film tel jour" },                 // { id, film, jour }
-  { id: "pasFilmJour", titre: "Pas tel film tel jour" },          // { id, film, jour }
-  { id: "finAvant", titre: "Fini avant telle heure" },            // { id, jour: "lundi" | null (tous), heure: "23:00" }
-  { id: "unCinema", titre: "Un seul cinéma par jour" },           // { id }
-  { id: "enchainer", titre: "Plusieurs films le même jour : suivre la règle d'enchaînement" },   // { id }
+  { id: "auMoins", titre: "Au moins N films tel jour",            // { id, jour: "samedi", n }
+    aide: "Utile les semaines où tu as coché moins de films que ton rythme n'en permet : sinon tous les jours sont déjà remplis." },
+  { id: "filmJour", titre: "Tel film tel jour",                   // { id, film, jour }
+    aide: "Toujours respectée : le film n'est placé que ce jour-là (ou pas du tout)." },
+  { id: "pasFilmJour", titre: "Pas tel film tel jour",            // { id, film, jour }
+    aide: "Toujours respectée : le film n'est jamais placé ce jour-là." },
+  { id: "finAvant", titre: "Fini avant telle heure",              // { id, jour: "lundi" | null (tous), heure: "23:00" }
+    aide: "Très efficace : aucune séance qui finit plus tard, pubs comprises." },
+  { id: "unCinema", titre: "Un seul cinéma par jour",             // { id }
+    aide: "Moins de choix : utile si tu ne veux jamais changer de salle dans la journée." },
+  { id: "enchainer", titre: "Plusieurs films le même jour : suivre la règle d'enchaînement",   // { id }
+    aide: "Garde-fou : « le moins de temps perdu » enchaîne déjà les films ; ceci interdit les grands trous dans une journée." },
 ];
 // Poids d'une préférence selon son rang (la première compte le plus).
 const poidsRang = (i) => [3, 2, 1.5, 1.2, 1, 1, 1][i] ?? 1;
@@ -62,6 +73,7 @@ const enMin = (h) => { const [a, b] = String(h || "").split(":").map(Number); re
 export function programmerSemaine({ seances = [], jours = [], films = [], fixes = [], rythme = {}, salles = [], trajets = null,
   reglages = REGLAGES_DEFAUT, dispos = null, empechements = [], maintenant = null, vo = false, doubles = new Set(),
   preferences = [], conditions = [], nbScenarios = NB_SCENARIOS } = {}) {
+  preferences = lireReglagesProgrammation(JSON.stringify({ preferences })).preferences;   // anciens identifiants convertis
   const ctx = preparer({ seances, jours, films, fixes, rythme, salles, trajets, reglages: completerReglages(reglages), dispos, empechements, maintenant, vo, doubles, preferences, conditions });
   // 1er passage : mes salles seulement (les films qui n'y passent pas du tout : partout)
   let res = chercher(ctx, nbScenarios, false);
@@ -168,10 +180,8 @@ function pointsJour(ctx, l) {
   pts -= (trajets + attente) / 10;
   ctx.preferences.forEach((pr, i) => {
     const w = poidsRang(i);
-    if (pr.id === "trajets") pts -= w * trajets * 4;
-    if (pr.id === "attente") pts -= w * attente * 2;
-    if (pr.id === "etaler") pts -= w * (n * n) * 60;
-    if (pr.id === "regrouper") pts += w * (n * n) * 60;
+    if (pr.id === "perdu") pts -= w * (attente + trajets) * 2;
+    if (pr.id === "repartition") pts += (pr.mode === "regrouper" ? 1 : -1) * w * (n * n) * 60;
   });
   return pts;
 }
@@ -286,7 +296,27 @@ function decrire(ctx, r) {
     trajetTotal: liens.reduce((t, s) => t + (s.trajet || 0), 0),
     attenteTotale: liens.reduce((t, s) => t + (s.attente > 0 && s.attente <= 120 ? s.attente : 0), 0),
     ailleurs: nouvelles.filter(s => s.ailleurs).length,
+    raisons: raisonsClassement(ctx, parJour, liens),
   };
+}
+// Pourquoi ce scénario est classé là, préférence par préférence (dans leur ordre) : de quoi voir l'effet de ses réglages.
+function raisonsClassement(ctx, parJour, liens) {
+  const perdu = Math.round(liens.reduce((t, s) => t + Math.max(0, s.attente || 0) + (s.trajet || 0), 0));
+  const textePerdu = perdu ? `${perdu} min perdues entre deux films (attente + trajets)` : "aucune minute perdue entre deux films";
+  const prefs = ctx.preferences.length ? ctx.preferences : [{ id: "perdu" }];
+  return prefs.map(p => {
+    if (p.id === "perdu") return textePerdu;
+    if (p.id === "debut") {
+      const tot = parJour.filter(j => j.seances[0].debut <= (ctx.premiereSeance.get(j.jour) ?? Infinity)).length;
+      return `${tot} journée${tot > 1 ? "s" : ""} sur ${parJour.length} commence${tot > 1 ? "nt" : ""} à la première séance possible`;
+    }
+    if (p.id === "jour") {
+      const n = parJour.find(j => ctx.nomJour.get(j.jour) === p.jour)?.seances.length || 0;
+      return `${n} film${n > 1 ? "s" : ""} le ${p.jour}`;
+    }
+    if (p.id === "repartition") return `films sur ${parJour.length} jour${parJour.length > 1 ? "s" : ""}`;
+    return null;
+  }).filter(Boolean);
 }
 // Pourquoi un film n'a pas trouvé de place dans ce scénario : jours pleins (rythme), films qui occupent ses horaires, conditions.
 function pourquoiPasPlace(ctx, f, toutes) {
@@ -310,7 +340,6 @@ const nettoyer = ({ p, ...s }) => ({ ...s, debut: p.debut, fin: p.fin });
 // Préférences et conditions choisies, clé « cineprog.programmation », copiée dans le compte :
 // { preferences: [{ id, jour? }] (dans l'ordre : la première compte le plus), conditions: [{ id, … }] }.
 const NOMS_JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
-const OPPOSEES = { etaler: "regrouper", regrouper: "etaler" };
 const HEURE = /^\d{2}:\d{2}$/;
 export function conditionValide(c) {
   if (!c || typeof c !== "object") return null;
@@ -326,10 +355,11 @@ export function lireReglagesProgrammation(texte) {
   try { o = JSON.parse(texte || "{}"); } catch { o = {}; }
   if (!o || typeof o !== "object") o = {};
   const ids = new Set(PREFERENCES.map(p => p.id)), vus = new Set(), preferences = [];
-  for (const p of Array.isArray(o.preferences) ? o.preferences : []) {
-    if (!ids.has(p?.id) || vus.has(p.id) || vus.has(OPPOSEES[p.id])) continue;
+  for (const brute of Array.isArray(o.preferences) ? o.preferences : []) {
+    const p = ANCIENNES[brute?.id] || brute;
+    if (!ids.has(p?.id) || vus.has(p.id)) continue;
     vus.add(p.id);
-    preferences.push(p.id === "jour" ? { id: "jour", jour: NOMS_JOURS.includes(p.jour) ? p.jour : "samedi" } : { id: p.id });
+    preferences.push(normaliserPreference(p));
   }
   const conditions = [];
   for (const c of Array.isArray(o.conditions) ? o.conditions : []) {
@@ -338,12 +368,18 @@ export function lireReglagesProgrammation(texte) {
   }
   return { preferences, conditions: conditions.slice(0, 20) };
 }
-// Coche ou décoche une préférence (cochée : en dernier ; son contraire est décoché).
-export function basculerPreference(r, id, jour = null) {
-  if (r.preferences.some(p => p.id === id)) return { ...r, preferences: r.preferences.filter(p => p.id !== id) };
-  const p = id === "jour" ? { id, jour: jour || "samedi" } : { id };
-  return { ...r, preferences: [...r.preferences.filter(x => x.id !== OPPOSEES[id]), p] };
+function normaliserPreference(p) {
+  if (p.id === "jour") return { id: "jour", jour: NOMS_JOURS.includes(p.jour) ? p.jour : "samedi" };
+  if (p.id === "repartition") return { id: "repartition", mode: p.mode === "regrouper" ? "regrouper" : "etaler" };
+  return { id: p.id };
 }
+// Coche ou décoche une préférence (cochée : en dernier). option : le jour (« jour ») ou le mode (« repartition »).
+export function basculerPreference(r, id, option = null) {
+  if (r.preferences.some(p => p.id === id)) return { ...r, preferences: r.preferences.filter(p => p.id !== id) };
+  return { ...r, preferences: [...r.preferences, normaliserPreference({ id, jour: option, mode: option })] };
+}
+// Change le jour ou le mode d'une préférence déjà cochée.
+export const reglerPreference = (r, id, option) => ({ ...r, preferences: r.preferences.map(p => p.id === id ? normaliserPreference({ id, jour: option, mode: option }) : p) });
 // Fait passer une préférence avant la précédente.
 export function monterPreference(r, id) {
   const l = [...r.preferences], i = l.findIndex(p => p.id === id);
