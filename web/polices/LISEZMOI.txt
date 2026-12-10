@@ -11,3 +11,9 @@ sous-ensemble « latin », graisse 400, repris du paquet npm @fontsource/limelig
 
 IM Fell English SC (décor des 131 ans du cinéma, le 28 décembre), d'Igino Marini, sous licence SIL Open Font License 1.1 (https://openfontlicense.org) :
 sous-ensemble « latin », graisse 400, repris du paquet npm @fontsource/im-fell-english-sc 5.3.1.
+
+Décors d'un jour (10 décembre 2026), sous licence SIL Open Font License 1.1 (https://openfontlicense.org), sous-ensemble « latin »,
+repris des paquets npm @fontsource 5.3.1 :
+Alfa Slab One 400 (Jour de la marmotte), de José Miguel Solé · Pacifico 400 (Chandeleur), de Vernon Adams ·
+Dancing Script 700 (Saint-Valentin), d'Impallari Type · Audiowide 400 (May the 4th) et Righteous 400 (Retour vers le futur),
+d'Astigmatic · Creepster 400 (Halloween), de Font Diner. Aucune n'est la typographie d'un film.

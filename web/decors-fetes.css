@@ -1,0 +1,455 @@
+/* Décors d'un jour (demande de Julien, 10 décembre 2026), imposés à tous le jour dit (logique/saison.js) :
+   Galette des rois (6 janvier), Jour de la marmotte (2 février), Chandeleur (3 février), Saint-Valentin (14 février),
+   May the 4th (4 mai), Retour vers le futur (21 octobre), Halloween (31 octobre).
+   Une base commune (plus bas, « BASE COMMUNE ») réglée par des variables propres à chaque décor, puis ce qui n'appartient
+   qu'à chacun : en-tête, vignette du menu, scène animée (scene-fetes.js), écran d'ouverture (ouverture-fetes.js).
+   Les décors évoquent les films sans rien leur reprendre : ni logo, ni personnage, ni typographie, ni musique (tout est dessiné ici).
+   Polices hébergées sur le site (polices/, licence SIL Open Font License, voir polices/LISEZMOI.txt). */
+@font-face { font-family: "Alfa Slab One"; font-style: normal; font-weight: 400; font-display: swap; src: url("polices/AlfaSlabOne-400.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Pacifico"; font-style: normal; font-weight: 400; font-display: swap; src: url("polices/Pacifico-400.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Dancing Script"; font-style: normal; font-weight: 700; font-display: swap; src: url("polices/DancingScript-700.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Audiowide"; font-style: normal; font-weight: 400; font-display: swap; src: url("polices/Audiowide-400.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Righteous"; font-style: normal; font-weight: 400; font-display: swap; src: url("polices/Righteous-400.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Creepster"; font-style: normal; font-weight: 400; font-display: swap; src: url("polices/Creepster-400.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+/* ================= LES COULEURS DE CHAQUE DÉCOR =================
+   --titre : police des titres ; --surface : champs, horaires, salles ; --surface-2 : têtes de panneaux ; --entete : fond de l'en-tête ;
+   --lien : nom des cinémas (toujours dans les rouges) ; --or : seconde couleur (filets, heures) ; --ombre : ombre des cartes. */
+
+/* Galette des rois : la frangipane et la pâte dorée, l'or de la couronne en papier, le bleu roi. Décor clair. */
+body[data-genre=rois] {
+  --fond:#f5ead2; --texte:#3a2410; --discret:#7a5a36; --carte:#fffaf0; --bord:#dcc395;
+  --accent:#2a3f8f; --accent-doux:rgba(42,63,143,.12); --sur-accent:#fffaf0; --nuit:#2a3f8f; --or:#c08a1e;
+  --surface:#fbf2de; --surface-2:#f3e4c2; --entete:rgba(250,240,218,.95); --lien:#a8322a; --ombre:rgba(110,70,20,.16);
+  --titre:"Cinzel Decorative","Cinzel",Georgia,serif;
+  color-scheme: light;
+  background:
+    radial-gradient(ellipse 70% 40% at 50% -6%, rgba(255,214,120,.45), transparent 70%),
+    repeating-conic-gradient(from 0deg at 50% 118%, rgba(192,138,30,.06) 0 6deg, transparent 6deg 12deg), #f5ead2;
+  background-attachment: fixed;
+}
+/* Jour de la marmotte (Un jour sans fin) : un matin de neige dans une petite ville, le radio-réveil, l'écharpe rouge. Décor clair. */
+body[data-genre=marmotte] {
+  --fond:#e9eff5; --texte:#1d2935; --discret:#5a6878; --carte:#ffffff; --bord:#c5d1dd;
+  --accent:#c4452c; --accent-doux:rgba(196,69,44,.12); --sur-accent:#fff; --nuit:#2f5f8f; --or:#8a5a30;
+  --surface:#f3f7fa; --surface-2:#e4ecf3; --entete:rgba(246,249,252,.95); --lien:#b93a22; --ombre:rgba(40,70,100,.14);
+  --titre:"Alfa Slab One",Georgia,serif;
+  color-scheme: light;
+  background:
+    radial-gradient(ellipse 80% 40% at 50% -10%, rgba(255,226,180,.55), transparent 70%),
+    radial-gradient(ellipse 140% 30% at 50% 108%, #ffffff, transparent 70%), linear-gradient(#dfe8f1, #eef3f8 40%), #e9eff5;
+  background-attachment: fixed;
+}
+/* Chandeleur : la crêpe dorée, le beurre, le bleu et le blanc d'une marinière bretonne. Décor clair. */
+body[data-genre=chandeleur] {
+  --fond:#fcf3df; --texte:#24283a; --discret:#686676; --carte:#fffdf6; --bord:#e7d2a6;
+  --accent:#1f4e9c; --accent-doux:rgba(31,78,156,.12); --sur-accent:#fff; --nuit:#1f4e9c; --or:#d58d24;
+  --surface:#fff7e6; --surface-2:#f8ead0; --entete:rgba(255,250,238,.95); --lien:#c0392b; --ombre:rgba(140,90,20,.15);
+  --titre:"Pacifico",cursive;
+  color-scheme: light;
+  background:
+    radial-gradient(ellipse 80% 40% at 50% -8%, rgba(255,214,140,.5), transparent 70%),
+    radial-gradient(ellipse 120% 30% at 50% 110%, rgba(31,78,156,.07), transparent 70%), #fcf3df;
+  background-attachment: fixed;
+}
+/* Saint-Valentin : bordeaux profond, rose vif, cœurs qui battent, l'or des chocolats. Décor sombre. */
+body[data-genre=valentin] {
+  --fond:#25091a; --texte:#ffeef3; --discret:#d79db3; --carte:rgba(56,15,34,.93); --bord:#5e2442;
+  --accent:#ff4f81; --accent-doux:rgba(255,79,129,.16); --sur-accent:#fff; --nuit:#ffb3c8; --or:#f5c26b;
+  --surface:#3a1328; --surface-2:#2f0e21; --entete:rgba(34,8,23,.95); --lien:#ff7aa0; --ombre:rgba(0,0,0,.4);
+  --titre:"Dancing Script",cursive;
+  color-scheme: dark;
+  background:
+    radial-gradient(ellipse 70% 45% at 50% -8%, rgba(255,79,129,.22), transparent 70%),
+    radial-gradient(ellipse 120% 40% at 50% 112%, rgba(245,194,107,.08), transparent 70%), #25091a;
+  background-attachment: fixed;
+}
+/* May the 4th : l'espace noir semé d'étoiles, la lame verte, l'or de deux soleils couchants. Décor sombre. */
+body[data-genre=etoiles] {
+  --fond:#04050b; --texte:#e9edf7; --discret:#9aa3b8; --carte:rgba(13,16,29,.93); --bord:#262c44;
+  --accent:#4cff7a; --accent-doux:rgba(76,255,122,.13); --sur-accent:#04140a; --nuit:#9fc4ff; --or:#ffc94a;
+  --surface:#0e1120; --surface-2:#0a0c18; --entete:rgba(4,5,11,.95); --lien:#ff5a5a; --ombre:rgba(0,0,0,.5);
+  --titre:"Audiowide",sans-serif;
+  color-scheme: dark;
+  background:
+    radial-gradient(1px 1px at 11% 14%, #fff, transparent), radial-gradient(1px 1px at 63% 8%, #ffffffc0, transparent),
+    radial-gradient(1.5px 1.5px at 37% 61%, #ffffffa0, transparent), radial-gradient(1px 1px at 84% 44%, #fff, transparent),
+    radial-gradient(1px 1px at 23% 86%, #ffffffa0, transparent), radial-gradient(1px 1px at 52% 31%, #ffffff90, transparent),
+    radial-gradient(1px 1px at 93% 81%, #ffffffb0, transparent), radial-gradient(1.5px 1.5px at 6% 52%, #ffffff90, transparent),
+    radial-gradient(ellipse 60% 35% at 80% 110%, rgba(255,201,74,.10), transparent 70%), #04050b;
+  background-attachment: fixed;
+}
+/* Retour vers le futur : une nuit des années 1980, l'orange des traînées de feu, le bleu électrique des éclairs, l'ambre des dates. Décor sombre. */
+body[data-genre=futur] {
+  --fond:#0d0a17; --texte:#f3eefc; --discret:#a69cbf; --carte:rgba(25,19,41,.93); --bord:#3a2f57;
+  --accent:#ff7a1a; --accent-doux:rgba(255,122,26,.15); --sur-accent:#140a02; --nuit:#7fd8ff; --or:#4fd8ff;
+  --surface:#1a142a; --surface-2:#140f22; --entete:rgba(13,10,23,.95); --lien:#ff8f4a; --ombre:rgba(0,0,0,.45);
+  --titre:"Righteous",sans-serif;
+  color-scheme: dark;
+  background:
+    linear-gradient(transparent 62%, rgba(255,122,26,.06) 62% 62.4%, transparent 62.4%) fixed,
+    repeating-linear-gradient(90deg, rgba(79,216,255,.05) 0 1px, transparent 1px 64px),
+    radial-gradient(ellipse 70% 40% at 50% -8%, rgba(79,216,255,.16), transparent 70%),
+    radial-gradient(ellipse 120% 40% at 50% 112%, rgba(255,122,26,.12), transparent 70%), #0d0a17;
+  background-attachment: fixed;
+}
+/* Halloween : la nuit violette, l'orange des citrouilles, une lune pâle, des toiles d'araignée. Décor sombre. */
+body[data-genre=halloween] {
+  --fond:#120a14; --texte:#f6efe6; --discret:#b3a3b8; --carte:rgba(31,17,35,.93); --bord:#43294b;
+  --accent:#ff7a1a; --accent-doux:rgba(255,122,26,.15); --sur-accent:#170a00; --nuit:#b48cff; --or:#a66bff;
+  --surface:#1f1224; --surface-2:#190e1d; --entete:rgba(18,10,20,.95); --lien:#ff9440; --ombre:rgba(0,0,0,.45);
+  --titre:"Creepster",cursive;
+  color-scheme: dark;
+  background:
+    radial-gradient(circle at 86% 9%, #fff8e0 0 26px, rgba(255,248,224,.25) 30px, transparent 64px),
+    radial-gradient(ellipse 80% 45% at 50% -8%, rgba(166,107,255,.18), transparent 70%),
+    radial-gradient(ellipse 120% 30% at 50% 108%, rgba(160,150,170,.10), transparent 70%), #120a14;
+  background-attachment: fixed;
+}
+
+/* ================= BASE COMMUNE ================= */
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .entete { border-bottom:1px solid color-mix(in srgb, var(--or) 40%, transparent); background:var(--entete); backdrop-filter: blur(6px); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .entete::after { content:""; position:absolute; left:0; right:0; bottom:-8px; height:8px; pointer-events:none; }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .marque span { font-family:var(--titre); font-weight:400; font-size:1.3rem; letter-spacing:.01em; }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .marque { --marque-accent:var(--accent); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .onglets a { font-family:"Bitter",serif; font-weight:600; color:color-mix(in srgb, var(--texte) 82%, var(--fond)); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .onglets a[aria-current=page] { background:var(--accent); color:var(--sur-accent); border-radius:999px; box-shadow:0 0 0 2px color-mix(in srgb, var(--or) 45%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 35%, transparent); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) h1 { font-family:var(--titre); font-weight:400; font-size:2.2rem; letter-spacing:.01em; }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) h2 { font-family:var(--titre); font-weight:400; font-size:1.55rem; letter-spacing:.01em; }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .titre-page h1 { font-size:2rem; }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .cinema h2 { color:var(--lien); background:var(--fond); border-bottom:2px solid color-mix(in srgb, var(--or) 55%, transparent); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .lieu, :is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .etapes .etape .cine, :is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .salle-ench { color:var(--lien); font-weight:600; }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .corps h3 { font-family:"Bitter",serif; font-weight:700; font-size:1.1rem; }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .horaire { font-family:"Bitter",serif; font-weight:600; border-radius:7px; background:var(--surface); border-color:var(--bord); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .horaire:hover { border-color:var(--or); box-shadow:0 0 10px color-mix(in srgb, var(--or) 30%, transparent); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .horaire.epinglee { border-color:var(--accent); box-shadow:0 0 12px color-mix(in srgb, var(--accent) 40%, transparent); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .affiche { border-radius:4px; box-shadow:0 0 0 2px var(--fond), 0 0 0 3px color-mix(in srgb, var(--or) 55%, transparent); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .jours button, :is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .raccourcis-rubriques button { border-radius:999px; font-family:"Bitter",serif; font-weight:600; background:var(--surface); border-color:var(--bord); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .jours button[aria-selected=true] { background:var(--accent); border-color:var(--accent); color:var(--sur-accent); box-shadow:0 0 0 2px var(--fond), 0 0 0 3px var(--or); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .etiquette-rubrique { border-radius:999px; font-family:"Bitter",serif; font-weight:600; }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .carte, :is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .journee, :is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .jour-cal { border-radius:10px; border-color:var(--bord); border-top:3px solid var(--accent); box-shadow:0 6px 22px var(--ombre); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .jour-cal.auj { border-color:var(--or); border-top-color:var(--accent); box-shadow:0 0 18px color-mix(in srgb, var(--or) 30%, transparent); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .jour-cal h3 { font-family:var(--titre); font-weight:400; font-size:1.15rem; }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .seance-cal { background:var(--surface); border-radius:6px; }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .seance-cal .heure { font-family:"Bitter",serif; color:var(--or); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .seance-cal .lieu-cal { color:var(--lien); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .groupe legend { font-family:var(--titre); font-weight:400; font-size:1.35rem; color:var(--or); width:100%; display:flex; align-items:center; gap:10px; }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .groupe legend::after { content:""; flex:1; border-top:2px dotted color-mix(in srgb, var(--or) 45%, transparent); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .salle { border-radius:10px; background:var(--surface); border-color:var(--bord); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .salle b { font-family:"Bitter",serif; font-size:1.04rem; }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .salle:has(input:checked) { background:var(--accent-doux); border-color:var(--accent); box-shadow:0 0 0 1px color-mix(in srgb, var(--or) 35%, transparent); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) input[type=search], :is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) input[type=text], :is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) input[type=time], :is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) input[type=date], :is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) select, :is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .trajets { border-radius:8px; background:var(--surface); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .barre-bas { background:var(--entete); border-top:1px solid color-mix(in srgb, var(--or) 45%, transparent); box-shadow:0 -6px 20px var(--ombre); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .ligne-dispo { border-top:1px dotted var(--bord); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .ligne-dispo .jour { font-family:"Bitter",serif; font-weight:700; }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .empechement { border-radius:8px; background:var(--surface); border-left:3px solid var(--accent); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .segment { border-radius:999px; border-color:var(--bord); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .segment button { font-family:"Bitter",serif; font-weight:600; background:transparent; }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .segment button[aria-pressed=true] { background:var(--accent); color:var(--sur-accent); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .bouton { border-radius:999px; font-family:"Bitter",serif; font-weight:700; background:var(--accent); border-color:var(--accent); color:var(--sur-accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--or) 30%, transparent); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .secondaire { border-radius:999px; font-family:"Bitter",serif; font-weight:600; color:var(--accent); border-color:color-mix(in srgb, var(--accent) 55%, transparent); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .panneau { border-radius:12px; background:var(--fond); border:1px solid var(--bord); border-top:3px solid var(--accent); box-shadow:0 0 30px var(--ombre); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .panneau-tete, :is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .panneau-pied { background:var(--surface-2); border-color:var(--bord); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .sur-titre { font-family:"Bitter",serif; color:var(--discret); letter-spacing:.06em; }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .bloc-journee { border-radius:10px; border-color:var(--or); background:var(--surface-2); box-shadow:0 0 22px color-mix(in srgb, var(--or) 18%, transparent); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .bloc-suite h3 { font-family:var(--titre); font-weight:400; font-size:1.3rem; color:var(--or); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .candidat { border-radius:8px; background:var(--surface); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .candidat b { font-family:"Bitter",serif; color:var(--or); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .barre-journee button { border-radius:999px; background:var(--accent); color:var(--sur-accent); border:2px solid var(--or); font-family:"Bitter",serif; font-weight:700; box-shadow:0 0 22px color-mix(in srgb, var(--accent) 40%, transparent); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .fermer { border-radius:999px; }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .legal h2 { color:var(--or); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .etat-form.ok { color:#3fae66; }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .bouton-decor { color:var(--texte); border-color:color-mix(in srgb, var(--or) 55%, transparent); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .bouton-compte { --marque-accent:var(--accent); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .bouton-compte.connecte { color:var(--texte); border-color:color-mix(in srgb, var(--or) 45%, transparent); }
+:is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .citation-film { font-family:var(--titre); color:var(--or); font-weight:400; }
+@media (max-width: 480px) {
+  :is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .onglets a { font-size:.8rem; }
+  :is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .marque span { font-size:1.1rem; }
+  :is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .titre-page h1 { font-size:1.65rem; }
+  :is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .onglets a[aria-current=page] { box-shadow:0 0 0 1px color-mix(in srgb, var(--or) 45%, transparent); border-radius:10px; }
+}
+@media (max-width: 400px) { :is([data-genre=rois],[data-genre=marmotte],[data-genre=chandeleur],[data-genre=valentin],[data-genre=etoiles],[data-genre=futur],[data-genre=halloween]) .onglets a { font-size:.76rem; } }
+
+/* ================= CE QUI EST PROPRE À CHAQUE DÉCOR ================= */
+
+/* --- Galette des rois : bord de couronne dorée sous l'en-tête, qui miroite ; titres couronnés --- */
+[data-genre=rois] .entete::after { height:9px; bottom:-9px;
+  background:linear-gradient(135deg, #e5b94a 33%, transparent 33%) 0 0/14px 9px repeat-x, linear-gradient(225deg, #e5b94a 33%, transparent 33%) 0 0/14px 9px repeat-x,
+    linear-gradient(90deg, transparent, #fff6 50%, transparent) -200px 0/200px 9px no-repeat; }
+@media (prefers-reduced-motion: no-preference) { [data-genre=rois] .entete::after { animation:rois-miroite 4s linear infinite; } }
+@keyframes rois-miroite { to { background-position:0 0, 0 0, calc(100vw + 200px) 0; } }
+[data-genre=rois] h1 { color:#2a3f8f; text-shadow:0 1px 0 #fff8; }
+[data-genre=rois] h1::before { content:"♛ "; color:#c08a1e; font-size:.7em; vertical-align:middle; }
+[data-genre=rois] .carte h2::before, [data-genre=rois] .legal h2::before { content:"✦ "; color:#c08a1e; font-size:.7em; vertical-align:middle; }
+[data-genre=rois] .citation-film::before { content:"♛ "; }
+[data-genre=rois] :is(.horaire .raison, .alerte.douce) { color:#a35c0c; }
+.menu-decor [data-decor=rois] .vignette { background: radial-gradient(ellipse 60% 40% at 50% 70%, #d99a35, #b0731c 70%, transparent 72%), #f5ead2; border-color: #c08a1e; }
+.menu-decor [data-decor=rois] .vignette::after { background: linear-gradient(135deg, #e5b94a 33%, transparent 33%) 0 0/6px 3px, linear-gradient(225deg, #e5b94a 33%, transparent 33%) 0 0/6px 3px; }
+
+/* --- Jour de la marmotte : congère sous l'en-tête ; heure du radio-réveil dans les titres --- */
+[data-genre=marmotte] .entete::after { height:10px; bottom:-10px;
+  background:radial-gradient(ellipse 18px 9px at 50% 0, #fff 0 98%, transparent) 0 0/34px 10px repeat-x, radial-gradient(ellipse 12px 7px at 50% 0, #fff 0 98%, transparent) 17px 0/34px 10px repeat-x;
+  filter:drop-shadow(0 2px 1px rgba(60,90,120,.18)); }
+[data-genre=marmotte] h1 { color:#1d2935; }
+[data-genre=marmotte] h1::after { content:"6:00"; margin-left:.5em; padding:.1em .35em; font:600 .42em "Share Tech Mono",monospace; vertical-align:middle;
+  color:#ff4b2b; background:#1d1410; border-radius:4px; letter-spacing:.08em; text-shadow:0 0 6px #ff4b2baa; }
+[data-genre=marmotte] .carte h2::before, [data-genre=marmotte] .legal h2::before { content:"❄ "; color:#7ea3c4; font-size:.7em; vertical-align:middle; }
+[data-genre=marmotte] .citation-film::before { content:"6:00 · "; font-family:"Share Tech Mono",monospace; }
+[data-genre=marmotte] :is(.horaire .raison, .alerte.douce) { color:#a2560f; }
+.menu-decor [data-decor=marmotte] .vignette { background: radial-gradient(ellipse 50% 40% at 50% 100%, #fff 0 98%, transparent), radial-gradient(circle at 50% 62%, #8a5a30 0 6px, transparent 6.5px), #dfe8f1; border-color: #c4452c; }
+.menu-decor [data-decor=marmotte] .vignette::after { display:none; }
+
+/* --- Chandeleur : rayures de marinière sous l'en-tête --- */
+[data-genre=chandeleur] .entete::after { height:9px; bottom:-9px; background:repeating-linear-gradient(180deg, #1f4e9c 0 3px, #fffdf6 3px 6px); }
+[data-genre=chandeleur] h1 { color:#1f4e9c; font-size:2.1rem; }
+[data-genre=chandeleur] h2 { font-size:1.4rem; }
+[data-genre=chandeleur] .titre-page h1 { font-size:1.9rem; }
+[data-genre=chandeleur] .carte h2::before, [data-genre=chandeleur] .legal h2::before { content:"● "; color:#e0a03a; font-size:.6em; vertical-align:middle; }
+[data-genre=chandeleur] :is(.horaire .raison, .alerte.douce) { color:#a35c0c; }
+.menu-decor [data-decor=chandeleur] .vignette { background: radial-gradient(circle at 50% 55%, #f1c46b 0 7px, #d99a35 8px, transparent 9px), #fcf3df; border-color: #1f4e9c; }
+.menu-decor [data-decor=chandeleur] .vignette::after { background: repeating-linear-gradient(90deg, #1f4e9c 0 3px, #fff 3px 6px); }
+
+/* --- Saint-Valentin : une rangée de cœurs qui battent sous l'en-tête --- */
+[data-genre=valentin] .entete::after { height:12px; bottom:-10px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='12'%3E%3Cpath d='M20 11C14 7 11 5 11 3a2.6 2.6 0 0 1 9-1 2.6 2.6 0 0 1 9 1c0 2-3 4-9 8Z' fill='%23ff4f81'/%3E%3C/svg%3E") 0 0/40px 12px repeat-x; }
+@media (prefers-reduced-motion: no-preference) { [data-genre=valentin] .entete::after { animation:valentin-bat 1.1s ease-in-out infinite; transform-origin:50% 0; } }
+@keyframes valentin-bat { 0%, 30%, 100% { transform:scaleY(1); opacity:.85; } 12% { transform:scaleY(1.25); opacity:1; } }
+[data-genre=valentin] h1 { color:#fff; font-size:2.5rem; text-shadow:0 0 18px #ff4f8166; }
+[data-genre=valentin] h1::after { content:" ♥"; color:#ff4f81; font-size:.6em; vertical-align:middle; }
+[data-genre=valentin] h2 { font-size:1.75rem; }
+[data-genre=valentin] .titre-page h1 { font-size:2.3rem; }
+[data-genre=valentin] .carte h2::before, [data-genre=valentin] .legal h2::before { content:"♥ "; color:#ff4f81; font-size:.6em; vertical-align:middle; }
+[data-genre=valentin] .citation-film { font-size:1.05rem; }
+[data-genre=valentin] .citation-film::before { content:"♥ "; }
+[data-genre=valentin] :is(.horaire .raison, .alerte.douce) { color:#ffb35c; }
+.menu-decor [data-decor=valentin] .vignette { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 28'%3E%3Cpath d='M20 23C11 17 8 13 8 9a5 5 0 0 1 12-2 5 5 0 0 1 12 2c0 4-3 8-12 14Z' fill='%23ff4f81'/%3E%3C/svg%3E") center/100% 100%, #25091a; border-color: #ff4f8188; }
+.menu-decor [data-decor=valentin] .vignette::after { display:none; }
+
+/* --- May the 4th : un trait de lame verte qui balaie le bas de l'en-tête --- */
+[data-genre=etoiles] .entete::after { height:3px; bottom:-2px; background:linear-gradient(90deg, transparent, #b9ffc9 45%, #4cff7a 50%, #b9ffc9 55%, transparent) -40% 0/40% 100% no-repeat, #4cff7a22;
+  box-shadow:0 0 10px #4cff7a55; }
+@media (prefers-reduced-motion: no-preference) { [data-genre=etoiles] .entete::after { animation:etoiles-balaie 3.6s ease-in-out infinite; } }
+@keyframes etoiles-balaie { 0% { background-position:-40% 0, 0 0; } 50% { background-position:140% 0, 0 0; } 100% { background-position:-40% 0, 0 0; } }
+[data-genre=etoiles] h1 { color:#ffc94a; text-transform:uppercase; letter-spacing:.06em; font-size:2rem; text-shadow:0 0 16px #ffc94a33; }
+[data-genre=etoiles] h2 { letter-spacing:.03em; font-size:1.4rem; }
+[data-genre=etoiles] .titre-page h1 { font-size:1.8rem; }
+[data-genre=etoiles] .carte h2::before, [data-genre=etoiles] .legal h2::before { content:"✧ "; color:#4cff7a; font-size:.7em; vertical-align:middle; }
+[data-genre=etoiles] .cinema h2 { text-shadow:0 0 12px #ff5a5a55; }
+[data-genre=etoiles] .citation-film { font-size:.75rem; text-transform:uppercase; letter-spacing:.08em; }
+[data-genre=etoiles] :is(.horaire .raison, .alerte.douce) { color:#ffb35c; }
+.menu-decor [data-decor=etoiles] .vignette { background: radial-gradient(1px 1px at 20% 30%, #fff, transparent), radial-gradient(1px 1px at 80% 20%, #fff, transparent), radial-gradient(1px 1px at 60% 70%, #fff, transparent), #04050b; }
+.menu-decor [data-decor=etoiles] .vignette::after { background:#4cff7a; box-shadow:0 0 6px #4cff7a; left:14px; right:4px; transform:rotate(-20deg); }
+
+/* --- Retour vers le futur : deux traînées de feu filent sous l'en-tête --- */
+[data-genre=futur] .entete::after { height:8px; bottom:-8px;
+  background:linear-gradient(90deg, transparent, #ffd36a 40%, #ff7a1a 70%, transparent) -50% 1px/50% 2px no-repeat, linear-gradient(90deg, transparent, #ffd36a 40%, #ff7a1a 70%, transparent) -50% 5px/50% 2px no-repeat;
+  filter:drop-shadow(0 0 3px #ff7a1a); }
+@media (prefers-reduced-motion: no-preference) { [data-genre=futur] .entete::after { animation:futur-file 2.8s cubic-bezier(.5,0,.8,.6) infinite; } }
+@keyframes futur-file { 0% { background-position:-50% 1px, -50% 5px; } 60%, 100% { background-position:150% 1px, 150% 5px; } }
+[data-genre=futur] h1 { color:#fff; font-size:2.2rem; background:linear-gradient(180deg, #fff 30%, #ffb15a 60%, #ff5a1a); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; filter:drop-shadow(0 0 10px #ff7a1a55); }
+[data-genre=futur] .carte h2::before, [data-genre=futur] .legal h2::before { content:"⚡ "; color:#4fd8ff; font-size:.7em; vertical-align:middle; }
+[data-genre=futur] .seance-cal .heure, [data-genre=futur] .candidat b { font-family:"Share Tech Mono",monospace; color:#ffb000; text-shadow:0 0 6px #ffb00077; }
+[data-genre=futur] .citation-film::before { content:"⚡ "; }
+[data-genre=futur] :is(.horaire .raison, .alerte.douce) { color:#ffb35c; }
+.menu-decor [data-decor=futur] .vignette { background: linear-gradient(transparent 62%, #ff7a1a 62% 68%, transparent 68% 78%, #ff7a1a 78% 84%, transparent 84%), #0d0a17; border-color:#4fd8ff88; }
+.menu-decor [data-decor=futur] .vignette::after { display:none; }
+
+/* --- Halloween : des gouttes visqueuses sous l'en-tête ; titres qui dégoulinent --- */
+[data-genre=halloween] .entete::after { height:14px; bottom:-14px; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='14'%3E%3Cpath d='M0 0H60V3C56 3 55 5 55 9A2.5 2.5 0 0 1 50 9C50 5 49 3 44 3C38 3 36 4 36 6A2 2 0 0 1 32 6C32 4 30 3 24 3C19 3 18 6 18 11A3 3 0 0 1 12 11C12 6 11 3 6 3H0Z' fill='%23ff7a1a'/%3E%3C/svg%3E") 0 0/60px 14px repeat-x; }
+[data-genre=halloween] h1 { color:#ff7a1a; font-size:2.5rem; letter-spacing:.03em; text-shadow:0 0 18px #ff7a1a55, 0 2px 0 #3a0f00; }
+[data-genre=halloween] h2 { font-size:1.7rem; letter-spacing:.03em; }
+[data-genre=halloween] .titre-page h1 { font-size:2.3rem; }
+[data-genre=halloween] .carte h2::before, [data-genre=halloween] .legal h2::before { content:"☾ "; color:#a66bff; font-size:.75em; vertical-align:middle; }
+[data-genre=halloween] .citation-film { font-size:1.05rem; letter-spacing:.04em; color:#ff7a1a; }
+[data-genre=halloween] :is(.horaire .raison, .alerte.douce) { color:#c9a2ff; }
+.menu-decor [data-decor=halloween] .vignette { background: radial-gradient(ellipse 9px 7px at 50% 60%, #ff7a1a 0 98%, transparent), radial-gradient(circle at 80% 22%, #fff8e0 0 3px, transparent 3.5px), #120a14; border-color:#ff7a1a88; }
+.menu-decor [data-decor=halloween] .vignette::after { display:none; }
+
+/* ================= SCÈNES ANIMÉES (scene-fetes.js) ================= */
+[data-genre=rois] .scene[data-scene=rois], [data-genre=marmotte] .scene[data-scene=marmotte], [data-genre=chandeleur] .scene[data-scene=chandeleur],
+[data-genre=valentin] .scene[data-scene=valentin], [data-genre=etoiles] .scene[data-scene=etoiles], [data-genre=futur] .scene[data-scene=futur],
+[data-genre=halloween] .scene[data-scene=halloween] { display:block; }
+
+/* Galette des rois : la couronne se balance, l'étoile du berger brille, la part se soulève, la fève saute, l'or tombe */
+.sd-couronne { transform-box:view-box; transform-origin:60px 230px; animation:sd-couronne 6s ease-in-out infinite; }
+@keyframes sd-couronne { 0%, 100% { transform:rotate(-4deg) translateY(0); } 50% { transform:rotate(4deg) translateY(-6px); } }
+.sd-astre-berger { transform-box:fill-box; transform-origin:50% 50%; animation:sd-astre 3.2s ease-in-out infinite; }
+@keyframes sd-astre { 0%, 100% { transform:scale(.9); opacity:.75; } 50% { transform:scale(1.08); opacity:1; } }
+.sd-part { animation:sd-part 5s ease-in-out infinite; }
+@keyframes sd-part { 0%, 100% { transform:translateY(0); } 50% { transform:translateY(-14px); } }
+.sd-feve { transform-box:fill-box; transform-origin:50% 100%; animation:sd-feve 5s cubic-bezier(.3,.6,.4,1) infinite; }
+@keyframes sd-feve { 0%, 55% { transform:translate(0, 0) rotate(0); } 70% { transform:translate(-6px, -46px) rotate(-200deg); } 85%, 100% { transform:translate(-12px, 0) rotate(-360deg); } }
+.sd-paillettes, .sd-coeurs, .sd-espace, .sd-trainees, .sd-chauves-souris { position:absolute; inset:0; }
+.sd-paillettes i { position:absolute; top:-14px; left:var(--x); width:var(--t); height:calc(var(--t) * .6); border-radius:1px; background:var(--c);
+  box-shadow:0 0 4px #ffd86b88; animation:sd-neige var(--duree) linear var(--retard) infinite, sd-tourne-paillette 2.2s linear infinite; }
+@keyframes sd-tourne-paillette { to { rotate:1turn; } }
+.scene-decor [data-scene=rois] .gauche { top:40px; }
+.scene-decor [data-scene=rois] .droite { top:auto; bottom:4vh; }
+
+/* Jour de la marmotte : 5:59 puis 6:00, la sonnerie, encore et encore ; la marmotte sort, regarde, voit son ombre et rentre */
+.sd-heure-apres { opacity:0; animation:sd-heure-apres 4s steps(1, end) infinite; }
+.sd-heure-avant { animation:sd-heure-avant 4s steps(1, end) infinite; }
+@keyframes sd-heure-avant { 0%, 49% { opacity:1; } 50%, 100% { opacity:0; } }
+@keyframes sd-heure-apres { 0%, 49% { opacity:0; } 50%, 100% { opacity:1; } }
+.sd-sonnerie { opacity:0; animation:sd-sonnerie 4s linear infinite; }
+@keyframes sd-sonnerie { 0%, 49% { opacity:0; } 50%, 58%, 66%, 74% { opacity:1; } 54%, 62%, 70%, 78%, 100% { opacity:0; } }
+.sd-reveil { transform-box:view-box; transform-origin:60px 240px; animation:sd-reveil 4s linear infinite; }
+@keyframes sd-reveil { 0%, 49%, 80%, 100% { transform:rotate(0); } 52%, 60%, 68%, 76% { transform:rotate(-2deg); } 56%, 64%, 72% { transform:rotate(2deg); } }
+.sd-curseur { animation:sd-curseur 8s ease-in-out infinite; }
+@keyframes sd-curseur { 0%, 100% { transform:translateX(-14px); } 50% { transform:translateX(24px); } }
+.sd-marmotte { animation:sd-marmotte 8s cubic-bezier(.4,0,.3,1) infinite; }
+@keyframes sd-marmotte { 0%, 8% { transform:translateY(110px); } 22%, 72% { transform:translateY(0); } 76% { transform:translateY(-4px); } 86%, 100% { transform:translateY(110px); } }
+.sd-tete-marmotte { transform-box:view-box; transform-origin:60px 350px; animation:sd-tete-marmotte 8s ease-in-out infinite; }
+@keyframes sd-tete-marmotte { 0%, 28% { transform:rotate(0); } 36%, 44% { transform:rotate(-14deg); } 52%, 60% { transform:rotate(16deg); } 66%, 100% { transform:rotate(0); } }
+.sd-ombre-marmotte { animation:sd-ombre-marmotte 8s ease-in-out infinite; }
+@keyframes sd-ombre-marmotte { 0%, 40% { opacity:0; } 50%, 70% { opacity:.55; } 80%, 100% { opacity:0; } }
+.sd-soleil-pale { transform-box:fill-box; transform-origin:50% 50%; animation:sd-ombre-soleil 8s ease-in-out infinite; }
+@keyframes sd-ombre-soleil { 0%, 38% { opacity:.35; transform:scale(.85); } 50%, 70% { opacity:1; transform:scale(1.05); } 82%, 100% { opacity:.35; transform:scale(.85); } }
+.sd-neige-claire i { background:#fff; opacity:.95; box-shadow:0 0 0 1px #b9cadb, 0 1px 3px #7f9bb666; }
+.scene-decor [data-scene=marmotte] .gauche { top:60px; }
+.scene-decor [data-scene=marmotte] .droite { top:auto; bottom:0; }
+
+/* Chandeleur : la poêle lance la crêpe qui se retourne en l'air et retombe ; le chocolat coule, la pile fume */
+.sd-vole-crepe { animation:sd-vole-crepe 3s cubic-bezier(.3,0,.7,1) infinite; }
+@keyframes sd-vole-crepe {
+  0%, 20% { transform:translateY(0); animation-timing-function:cubic-bezier(.2,.7,.4,1); }
+  50% { transform:translateY(-200px); animation-timing-function:cubic-bezier(.6,0,.8,.3); }
+  78%, 100% { transform:translateY(0); } }
+.sd-retourne-crepe { animation:sd-retourne-crepe 3s linear infinite; }
+@keyframes sd-retourne-crepe { 0%, 22% { transform:scaleY(1) rotate(0); } 50% { transform:scaleY(-1.6) rotate(8deg); } 76%, 100% { transform:scaleY(1) rotate(0); } }
+.sd-poele { transform-box:view-box; transform-origin:110px 412px; animation:sd-poele 3s ease-in-out infinite; }
+@keyframes sd-poele { 0%, 12% { transform:rotate(0); } 19% { transform:rotate(-9deg) translateY(4px); } 26%, 70% { transform:rotate(0); } 78% { transform:translateY(5px); } 84%, 100% { transform:translateY(0); } }
+.sd-vapeur path { animation:sd-vapeur 3.6s ease-in-out infinite; }
+@keyframes sd-vapeur { 0% { transform:translateY(16px); opacity:0; } 30% { opacity:.8; } 100% { transform:translateY(-26px); opacity:0; } }
+.sd-nappe { transform-box:fill-box; transform-origin:50% 0; animation:sd-nappe 3.2s ease-in infinite; }
+@keyframes sd-nappe { 0% { transform:scaleY(.2); } 70% { transform:scaleY(1.3); } 100% { transform:scaleY(1.3); opacity:0; } }
+.scene-decor [data-scene=chandeleur] .cote { top:auto; bottom:2vh; }
+
+/* Saint-Valentin : le cœur bat (deux coups), la rose se balance et perd un pétale, des cœurs montent sur toute la page */
+.sd-bat { transform-box:view-box; transform-origin:60px 222px; animation:sd-bat 1.4s ease-in-out infinite; }
+@keyframes sd-bat { 0%, 40%, 100% { transform:scale(1); } 12% { transform:scale(1.09); } 24% { transform:scale(.98); } 32% { transform:scale(1.06); } }
+.sd-fleche-coeur { animation:sd-flotte 6s ease-in-out infinite; }
+@keyframes sd-flotte { 0%, 100% { transform:translateY(0); } 50% { transform:translateY(-8px); } }
+.sd-tige { transform-box:view-box; transform-origin:60px 450px; animation:sd-tige 7s ease-in-out infinite; }
+@keyframes sd-tige { 0%, 100% { transform:rotate(-2.5deg); } 50% { transform:rotate(2.5deg); } }
+.sd-petale-tombe { transform-box:fill-box; transform-origin:50% 50%; animation:sd-petale 9s ease-in infinite; }
+@keyframes sd-petale { 0%, 30% { transform:translate(0, 0) rotate(0); opacity:1; } 60% { transform:translate(22px, 130px) rotate(160deg); opacity:1; }
+  90% { transform:translate(-6px, 270px) rotate(320deg); opacity:0; } 100% { opacity:0; } }
+.sd-coeurs i { position:absolute; bottom:-24px; left:var(--x); width:var(--t); height:var(--t); background:var(--c); opacity:.55;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 18'%3E%3Cpath d='M10 18C4 13 0 10 0 5.5A5 5 0 0 1 10 3a5 5 0 0 1 10 2.5C20 10 16 13 10 18Z'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 18'%3E%3Cpath d='M10 18C4 13 0 10 0 5.5A5 5 0 0 1 10 3a5 5 0 0 1 10 2.5C20 10 16 13 10 18Z'/%3E%3C/svg%3E") center/contain no-repeat;
+  animation:sd-coeur-monte var(--duree) linear var(--retard) infinite; will-change:transform; }
+@keyframes sd-coeur-monte {
+  0% { transform:translate(0, 0); opacity:0; } 10% { opacity:.55; }
+  50% { transform:translate(var(--vent), -55vh) rotate(-10deg); }
+  90% { opacity:.4; } 100% { transform:translate(0, calc(-100vh - 40px)) rotate(10deg); opacity:0; } }
+.scene-decor [data-scene=valentin] .gauche { top:40px; }
+.scene-decor [data-scene=valentin] .droite { top:auto; bottom:0; }
+
+/* May the 4th : la lame vibre, les deux soleils se couchent, les étoiles scintillent, de temps en temps le passage en vitesse lumière */
+.sd-sabre { transform-box:view-box; transform-origin:60px 440px; animation:sd-tige 8s ease-in-out infinite; }
+.sd-lame-verte { animation:sd-vibre .12s steps(2, end) infinite; }
+@keyframes sd-vibre { 0% { opacity:1; } 50% { opacity:.86; } }
+.sd-soleils { animation:sd-soleils 14s ease-in-out infinite; }
+@keyframes sd-soleils { 0%, 100% { transform:translateY(-40px); } 50% { transform:translateY(46px); } }
+.sd-espace b { position:absolute; left:var(--x); top:var(--y); width:var(--t); height:var(--t); border-radius:50%; background:#fff; animation:sd-scintille-etoile var(--d) ease-in-out var(--retard) infinite; }
+@keyframes sd-scintille-etoile { 0%, 100% { opacity:.25; } 50% { opacity:1; box-shadow:0 0 4px #fff; } }
+.sd-espace i { position:absolute; left:-30%; top:var(--y); width:30%; height:1.5px; background:linear-gradient(90deg, transparent, #cfe3ff 70%, #fff); opacity:0;
+  animation:sd-hyper 10s cubic-bezier(.6,0,.9,.4) var(--retard) infinite; }
+@keyframes sd-hyper { 0%, 88% { transform:translateX(0); opacity:0; } 90% { opacity:.9; } 100% { transform:translateX(450%); opacity:0; } }
+.scene-decor [data-scene=etoiles] .droite { top:auto; bottom:0; }
+
+/* Retour vers le futur : l'éclair frappe la tour (éclat blanc), les dates grésillent, deux traînées de feu filent au bas de la page */
+.sd-eclair, .sd-flash { opacity:0; }
+.sd-eclair { animation:sd-eclair 7s linear infinite; }
+.sd-eclair-halo { animation-name:sd-eclair; }
+@keyframes sd-eclair { 0%, 70% { opacity:0; } 71% { opacity:1; } 72% { opacity:.2; } 73%, 75% { opacity:1; } 77%, 100% { opacity:0; } }
+.sd-flash { animation:sd-flash 7s linear infinite; }
+@keyframes sd-flash { 0%, 71% { opacity:0; } 72% { opacity:.35; } 74% { opacity:.1; } 76% { opacity:.25; } 80%, 100% { opacity:0; } }
+.sd-chiffres-date { animation:sd-gresille 5s steps(1, end) infinite; filter:drop-shadow(0 0 3px currentColor); }
+@keyframes sd-gresille { 0%, 91%, 93%, 100% { opacity:1; } 92% { opacity:.25; } }
+.sd-vitesse { animation:sd-vitesse 1.6s steps(1, end) infinite; filter:drop-shadow(0 0 3px #ffb000); }
+@keyframes sd-vitesse { 0%, 60% { opacity:1; } 61%, 100% { opacity:.25; } }
+.sd-trainees i { position:absolute; left:0; height:4px; width:100%; transform-origin:0 50%; transform:scaleX(0); border-radius:2px;
+  background:linear-gradient(90deg, #ff3d00, #ff7a1a 40%, #ffd36a 85%, #fff); box-shadow:0 0 10px #ff7a1a, 0 -4px 12px #ff3d0066;
+  animation:sd-trainee 11s cubic-bezier(.5,0,.7,1) infinite; }
+.sd-trainees i:nth-child(1) { top:calc(100% - 66px); }
+.sd-trainees i:nth-child(2) { top:calc(100% - 44px); animation-delay:.04s; }
+@keyframes sd-trainee { 0%, 70% { transform:scaleX(0); opacity:1; } 74% { transform:scaleX(1); opacity:1; } 90% { transform:scaleX(1); opacity:.5; } 100% { transform:scaleX(1); opacity:0; } }
+.sd-trainees b { position:absolute; inset:0; background:#e8fbff; opacity:0; animation:sd-flash-page 11s linear infinite; }
+@keyframes sd-flash-page { 0%, 73% { opacity:0; } 74% { opacity:.18; } 78%, 100% { opacity:0; } }
+.scene-decor [data-scene=futur] .gauche { top:40px; }
+
+/* Halloween : la bougie de la citrouille vacille, l'araignée descend et remonte, des chauves-souris passent, la brume rampe */
+.sd-bougie, .sd-lueur { animation:sd-vacille 2.6s linear infinite; }
+@keyframes sd-vacille { 0%, 100% { opacity:1; } 18% { opacity:.75; } 22% { opacity:.95; } 47% { opacity:.6; } 53% { opacity:1; } 76% { opacity:.8; } }
+.sd-araignee { animation:sd-araignee 9s ease-in-out infinite; }
+@keyframes sd-araignee { 0%, 100% { transform:translateY(-200px); } 45%, 60% { transform:translateY(0); } }
+.sd-pattes { transform-box:fill-box; transform-origin:50% 30%; animation:sd-pattes .5s ease-in-out infinite alternate; }
+@keyframes sd-pattes { from { transform:scaleY(.94); } to { transform:scaleY(1.05); } }
+.sd-chauves-souris i { position:absolute; left:-60px; top:var(--y); width:42px; height:20px; background:#05030a; opacity:.8;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 42 20'%3E%3Cpath d='M21 6C19 3 17 4 17 6C13 3 8 1 0 4C5 6 7 10 6 14C9 11 13 11 15 14C16 11 19 10 21 12C23 10 26 11 27 14C29 11 33 11 36 14C35 10 37 6 42 4C34 1 29 3 25 6C25 4 23 3 21 6Z'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 42 20'%3E%3Cpath d='M21 6C19 3 17 4 17 6C13 3 8 1 0 4C5 6 7 10 6 14C9 11 13 11 15 14C16 11 19 10 21 12C23 10 26 11 27 14C29 11 33 11 36 14C35 10 37 6 42 4C34 1 29 3 25 6C25 4 23 3 21 6Z'/%3E%3C/svg%3E") center/contain no-repeat;
+  animation:sd-chauve-souris var(--duree) linear var(--retard) infinite, sd-bat-ailes .22s ease-in-out infinite alternate; }
+@keyframes sd-chauve-souris { 0% { translate:0 0; } 25% { translate:28vw 6vh; } 50% { translate:55vw -3vh; } 75% { translate:82vw 5vh; } 100% { translate:calc(100vw + 120px) -2vh; } }
+@keyframes sd-bat-ailes { from { transform:scaleY(1); } to { transform:scaleY(.45); } }
+.sd-brume { position:absolute; left:-20%; right:-20%; bottom:-30px; height:140px;
+  background:radial-gradient(ellipse 30% 60% at 20% 70%, rgba(200,190,215,.16), transparent 70%), radial-gradient(ellipse 35% 55% at 70% 80%, rgba(200,190,215,.13), transparent 70%);
+  animation:sd-brume 18s ease-in-out infinite alternate; }
+@keyframes sd-brume { from { transform:translateX(-6%); } to { transform:translateX(6%); } }
+.scene-decor [data-scene=halloween] .gauche { top:auto; bottom:0; }
+.scene-decor [data-scene=halloween] .droite { top:0; }
+
+@media (max-width: 1099px) {
+  .scene-decor :is([data-scene=rois], [data-scene=marmotte], [data-scene=valentin], [data-scene=etoiles], [data-scene=chandeleur]) .droite { top:auto; bottom:64px; right:-6px; height:32vh; opacity:.28; }
+  .scene-decor [data-scene=futur] .droite { top:auto; bottom:64px; right:-4px; height:30vh; opacity:.22; }
+  .scene-decor [data-scene=halloween] .droite { top:50px; bottom:auto; right:-4px; height:30vh; opacity:.4; }
+  .sd-coeurs i:nth-child(2n), .sd-paillettes i:nth-child(2n), .sd-neige-claire i:nth-child(2n) { display:none; }
+}
+@media (prefers-reduced-motion: reduce) { .sd-coeurs, .sd-paillettes, .sd-trainees, .sd-chauves-souris, .sd-espace i { display:none; } }
+
+/* ================= ÉCRANS D'OUVERTURE (ouverture-fetes.js) ================= */
+body[data-genre=rois] { --ov-fond:#f5ead2; --ov-texte:#2a3f8f; --ov-accent:#c08a1e; --ov-halo:#ffd86b; }
+body[data-genre=marmotte] { --ov-fond:#e3ebf3; --ov-texte:#1d2935; --ov-accent:#c4452c; --ov-halo:#ffffff; }
+body[data-genre=chandeleur] { --ov-fond:#fcf3df; --ov-texte:#1f4e9c; --ov-accent:#d58d24; --ov-halo:#f7d58c; }
+body[data-genre=valentin] { --ov-fond:#25091a; --ov-texte:#ffeef3; --ov-accent:#ff4f81; --ov-halo:#ff8fb0; }
+body[data-genre=etoiles] { --ov-fond:#020308; --ov-texte:#ffc94a; --ov-accent:#4cff7a; --ov-halo:#4cff7a; }
+body[data-genre=futur] { --ov-fond:#0d0a17; --ov-texte:#f3eefc; --ov-accent:#ff7a1a; --ov-halo:#4fd8ff; }
+body[data-genre=halloween] { --ov-fond:#120a14; --ov-texte:#f6efe6; --ov-accent:#ff7a1a; --ov-halo:#a66bff; }
+[data-genre=rois] .ouverture-ecran { background:radial-gradient(circle at 50% 46%, #ffe7a6, transparent 55%), repeating-conic-gradient(from 0deg at 50% 46%, #c08a1e14 0 7deg, transparent 7deg 14deg), var(--ov-fond); }
+[data-genre=marmotte] .ouverture-ecran { background:radial-gradient(ellipse 80% 50% at 50% 0, #fff2d6, transparent 70%), linear-gradient(#dbe5ef, #f4f7fa); }
+[data-genre=chandeleur] .ouverture-ecran { background:radial-gradient(circle at 50% 46%, #ffe3a6, transparent 55%), var(--ov-fond); }
+[data-genre=valentin] .ouverture-ecran { background:radial-gradient(circle at 50% 46%, #ff4f8133, transparent 55%), var(--ov-fond); }
+[data-genre=etoiles] .ouverture-ecran { background:
+  radial-gradient(1px 1px at 12% 22%, #fff, transparent), radial-gradient(1px 1px at 78% 14%, #fffc, transparent),
+  radial-gradient(1.5px 1.5px at 64% 78%, #fff, transparent), radial-gradient(1px 1px at 30% 70%, #fffa, transparent),
+  radial-gradient(1px 1px at 88% 56%, #fff, transparent), radial-gradient(1px 1px at 46% 12%, #fffb, transparent), var(--ov-fond); }
+[data-genre=futur] .ouverture-ecran { background:radial-gradient(circle at 50% 46%, #4fd8ff22, transparent 55%), repeating-linear-gradient(90deg, #4fd8ff0d 0 1px, transparent 1px 48px), var(--ov-fond); }
+[data-genre=halloween] .ouverture-ecran { background:radial-gradient(circle at 80% 18%, #fff8e0 0 4vmin, #fff8e033 5vmin, transparent 12vmin), radial-gradient(circle at 50% 46%, #a66bff22, transparent 55%), var(--ov-fond); }
+[data-genre=rois] .ov-nom { font-family:"Cinzel Decorative","Cinzel",serif; }
+[data-genre=marmotte] .ov-nom { font-family:"Alfa Slab One",Georgia,serif; font-weight:400; }
+[data-genre=chandeleur] .ov-nom { font-family:"Pacifico",cursive; font-weight:400; letter-spacing:.01em; }
+[data-genre=valentin] .ov-nom { font-family:"Dancing Script",cursive; font-size:clamp(2.4rem, 10vmin, 4rem); letter-spacing:.01em; }
+[data-genre=etoiles] .ov-nom { font-family:"Audiowide",sans-serif; font-weight:400; text-transform:uppercase; letter-spacing:.1em; font-size:clamp(1.4rem, 6vmin, 2.5rem); }
+[data-genre=futur] .ov-nom { font-family:"Righteous",sans-serif; font-weight:400; }
+[data-genre=halloween] .ov-nom { font-family:"Creepster",cursive; font-weight:400; font-size:clamp(2.4rem, 10vmin, 4rem); }
+[data-genre=etoiles] .ov-entaille { stroke:#eaffef; }
+[data-genre=futur] .ov-entaille { stroke:#e8fbff; }
+[data-genre=rois] .ov-entaille, [data-genre=marmotte] .ov-entaille, [data-genre=chandeleur] .ov-entaille { stroke:#fff; }
+[data-genre=rois] .ov-halo, [data-genre=chandeleur] .ov-halo { opacity:.8; }
+[data-genre=marmotte] .ov-halo { stroke:#9fb6cc; opacity:.6; }
+.ov-carton { margin:0; text-align:center; }
+.ov-reveil { position:relative; padding:.15em .5em; border-radius:6px; background:#1d1410; color:#ff3b1f; font:600 clamp(1.1rem, 4.5vmin, 1.6rem) "Share Tech Mono",monospace; letter-spacing:.08em; text-shadow:0 0 8px #ff3b1faa; }
+.ov-reveil .apres { position:absolute; left:.5em; top:.15em; opacity:0; }
+.ov-date-futur { padding:.15em .5em; border-radius:5px; background:#07060c; border:1px solid #4a4560; color:#ff4a3d; font:600 clamp(1rem, 4vmin, 1.4rem) "Share Tech Mono",monospace; letter-spacing:.1em; text-shadow:0 0 8px #ff4a3daa; }
+.ov-hyper { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+.ov-hyper i { position:absolute; left:50%; top:46%; width:var(--d); height:1.5px; transform-origin:0 50%; transform:rotate(var(--a)) translateX(4vmin) scaleX(0);
+  background:linear-gradient(90deg, transparent, #cfe3ff 60%, #fff); opacity:0; animation:ov-hyper .7s cubic-bezier(.5,0,.9,.5) calc(.12s + var(--retard)) both; }
+@keyframes ov-hyper { 0% { transform:rotate(var(--a)) translateX(4vmin) scaleX(0); opacity:0; } 30% { opacity:1; } 100% { transform:rotate(var(--a)) translateX(40vmin) scaleX(1); opacity:0; } }
+.ov-flash { position:absolute; inset:0; background:#eefcff; opacity:0; pointer-events:none; }
+.ov-eclair-futur { fill:none; stroke:#f2fdff; stroke-width:1.6; stroke-linejoin:bevel; stroke-dasharray:100; stroke-dashoffset:100; }
+.ov-eclair-lueur { stroke:#4fd8ff; stroke-width:5; opacity:.6; filter:blur(1px); }
+.ov-trainee-feu { stroke:#ff7a1a; stroke-width:1.8; stroke-linecap:round; filter:drop-shadow(0 0 1.5px #ffb15a); }
+.ov-couronne { filter:drop-shadow(0 1px 1px #9a681466); }
+@media (prefers-reduced-motion: reduce) { .ov-hyper { display:none; } }

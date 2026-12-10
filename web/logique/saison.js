@@ -1,10 +1,15 @@
 // Décors de saison (demande de Julien, 5 décembre 2026) :
 // - du 1er au 25 décembre, tout le monde voit le décor Noël, les autres décors sont grisés dans le menu ;
-// - du 1er au 7 janvier, tout le monde voit le décor Nouvel an (feux d'artifice, cotillons), qui n'existe qu'à ces dates.
+// - du 1er au 5 janvier (Julien, 10 décembre 2026 ; c'était jusqu'au 7), tout le monde voit le décor Nouvel an (feux d'artifice,
+//   cotillons), qui n'existe qu'à ces dates.
 // Anniversaire du cinéma (demande de Julien, 6 décembre 2026) : le 28 décembre, jour de la première séance payante du
 // Cinématographe Lumière (Salon indien du Grand Café, Paris, 28 décembre 1895), et jusqu'au 31 décembre compris (choix de
 // Julien), tout le monde voit le décor « Lumière » (sépia, pellicule, l'arrivée du train), qui n'existe que ces jours-là ;
 // l'âge du cinéma se calcule chaque année.
+// Décors d'un jour (demande de Julien, 10 décembre 2026), chacun imposé à tous le jour dit seulement :
+// 6 janvier, l'Épiphanie (galette des rois) ; 2 février, le Jour de la marmotte (Un jour sans fin) ; 3 février, la Chandeleur ;
+// 14 février, la Saint-Valentin ; 4 mai, « May the 4th » (Star Wars) ; 21 octobre, le jour où Marty arrive dans le futur
+// (21 octobre 2015, Retour vers le futur II) ; 31 octobre, Halloween.
 // En dehors, chacun retrouve le décor qu'il avait choisi : le choix enregistré n'est jamais effacé par la saison.
 // Dates de l'appareil (le site est fait pour Paris). La même règle est recopiée dans le petit script en tête des pages HTML,
 // qui pose le décor dès le premier affichage : changer les deux ensemble.
@@ -19,10 +24,17 @@ export const SAISONS = [
     annonce: (date) => `Le cinéma a ${ageDuCinema(date)} ans${date.getDate() === 28 ? " aujourd'hui" : ""} : première séance payante des frères Lumière, le 28 décembre 1895 à Paris. Décor anniversaire jusqu'au 31 décembre`,
     // un carton de film muet sous l'en-tête de chaque page, ces jours-là
     bandeau: (date) => `Joyeux anniversaire, le cinéma : ${ageDuCinema(date)} ans${date.getDate() === 28 ? " aujourd'hui" : ""} !` },
-  { decor: "nouvelan", mois: 1, du: 1, au: 7, annonce: "Bonne année ! Décor du Nouvel an jusqu'au 7 janvier" },
+  { decor: "nouvelan", mois: 1, du: 1, au: 5, annonce: "Bonne année ! Décor du Nouvel an jusqu'au 5 janvier" },
+  { decor: "rois", mois: 1, du: 6, au: 6, annonce: "C'est l'Épiphanie : qui aura la fève ? Décor de la galette des rois aujourd'hui" },
+  { decor: "marmotte", mois: 2, du: 2, au: 2, annonce: "C'est le Jour de la marmotte… encore. Décor « Un jour sans fin » aujourd'hui" },
+  { decor: "chandeleur", mois: 2, du: 3, au: 3, annonce: "C'est la Chandeleur : faites sauter les crêpes ! Décor du jour" },
+  { decor: "valentin", mois: 2, du: 14, au: 14, annonce: "Bonne Saint-Valentin ! Une séance à deux ? Décor du jour" },
+  { decor: "etoiles", mois: 5, du: 4, au: 4, annonce: "May the 4th be with you ! Décor « Star Wars » aujourd'hui" },
+  { decor: "futur", mois: 10, du: 21, au: 21, annonce: "21 octobre : le jour où Marty arrive dans le futur (Retour vers le futur II). Décor du jour" },
+  { decor: "halloween", mois: 10, du: 31, au: 31, annonce: "Joyeux Halloween ! Décor qui fait peur aujourd'hui" },
 ];
-// décors qui n'existent que pendant leur saison
-export const DECORS_DE_SAISON = ["nouvelan", "lumiere"];
+// décors qui n'existent que pendant leur saison (Noël reste au choix toute l'année)
+export const DECORS_DE_SAISON = SAISONS.map(s => s.decor).filter(d => d !== "noel");
 
 // le texte de la saison pour le menu des décors (certaines annonces dépendent de l'année)
 export const annonceDe = (saison, date = new Date()) => (typeof saison?.annonce === "function" ? saison.annonce(date) : saison?.annonce || "");

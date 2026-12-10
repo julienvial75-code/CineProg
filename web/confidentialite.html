@@ -9,13 +9,17 @@
   <meta name="apple-mobile-web-app-title" content="MatchCut">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="decors.css">
+  <link rel="stylesheet" href="decors-fetes.css">
 </head>
 <body data-genre="thriller">
   <script>/* décor choisi par l'utilisateur (decor.js), posé dès le premier affichage ; Thriller par défaut.
-       Décors de saison (même règle que logique/saison.js) : Noël du 1er au 25 décembre, Lumière 1895 du 28 au 31 décembre (anniversaire du cinéma), Nouvel an du 1er au 7 janvier, pour tout le monde */
+       Décors de saison, pour tout le monde (même calendrier que logique/saison.js, vérifié par tests/saison.test.js) : [mois, du, au, décor] */
     try { let d = localStorage.getItem("cineprog.decor"); const n = new Date(), m = n.getMonth() + 1, j = n.getDate();
-      if (m === 12 && j <= 25) d = "noel"; else if (m === 12 && j >= 28) d = "lumiere"; else if (m === 1 && j <= 7) d = "nouvelan"; else if (d === "nouvelan" || d === "lumiere") d = null;
-      if (["thriller", "sf", "western", "fantasy", "noel", "nouvelan", "lumiere"].includes(d)) document.body.dataset.genre = d; } catch {}</script>
+      const S = [[12,1,25,"noel"],[12,28,31,"lumiere"],[1,1,5,"nouvelan"],[1,6,6,"rois"],[2,2,2,"marmotte"],[2,3,3,"chandeleur"],[2,14,14,"valentin"],[5,4,4,"etoiles"],[10,21,21,"futur"],[10,31,31,"halloween"]];
+      const D = ["thriller","sf","western","fantasy","noel","nouvelan","lumiere","rois","marmotte","chandeleur","valentin","etoiles","futur","halloween"];
+      const s = S.find(s => s[0] === m && j >= s[1] && j <= s[2]);
+      if (s) d = s[3]; else if (d !== "noel" && S.some(s => s[3] === d)) d = null;
+      if (D.includes(d)) document.body.dataset.genre = d; } catch {}</script>
   <header class="entete">
     <a class="marque" aria-label="MatchCut, accueil" href="./"><span>Match</span><svg class="logo" viewBox="0 0 64 64" width="32" height="32" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6 14h22l-6 36H6z M10 18h3v3h-3z M10 26h3v3h-3z M10 34h3v3h-3z M10 42h3v3h-3z"/><path fill="currentColor" fill-rule="evenodd" d="M42 14h16v36H36z M51 18h3v3h-3z M51 26h3v3h-3z M51 34h3v3h-3z M51 42h3v3h-3z"/><circle class="plein" cx="20" cy="32" r="5"/><circle class="coupe" cx="44" cy="32" r="5" fill="none" stroke-width="2.5"/><path class="coupe" d="M36 6 28 58" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 3"/></svg><span class="cut">Cut</span></a>
   </header>
