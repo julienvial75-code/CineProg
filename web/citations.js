@@ -214,7 +214,7 @@ export const CITATIONS = [
   { film: "Black Panther", texte: "Wakanda forever!", decors: ["rois"] },
   { film: "The Princess Bride", texte: "Life is pain, Highness. Anyone who says differently is selling something.", decors: ["rois"] },
   { film: "Astérix & Obélix : Mission Cléopâtre", texte: "C'est une bonne situation, ça, scribe ?", decors: ["rois"] },
-  // Jour de la marmotte (2 février) : Un jour sans fin, et d'autres journées qui recommencent
+  // Jour de la marmotte (du 2 au 4 février) : Un jour sans fin, et d'autres journées qui recommencent
   { film: "Groundhog Day", texte: "Okay, campers, rise and shine, and don't forget your booties 'cause it's cold out there today!", decors: ["marmotte"] },
   { film: "Groundhog Day", texte: "What would you do if you were stuck in one place, and every day was exactly the same, and nothing that you did mattered?", decors: ["marmotte"] },
   { film: "Groundhog Day", texte: "I'm a god. I'm not the God... I don't think.", decors: ["marmotte"] },
@@ -225,7 +225,7 @@ export const CITATIONS = [
   { film: "Groundhog Day", texte: "Do you ever have déjà vu, Mrs. Lancaster? — I don't think so, but I could check with the kitchen.", decors: ["marmotte"] },
   { film: "Edge of Tomorrow", texte: "Come find me when you wake up.", decors: ["marmotte"] },
   { film: "Source Code", texte: "Everything's going to be okay.", decors: ["marmotte"] },
-  // Chandeleur (3 février) : à table !
+  // Chandeleur (1er février) : à table !
   { film: "Ratatouille", texte: "If you are what you eat, then I only want to eat the good stuff.", decors: ["chandeleur"] },
   { film: "Le Fabuleux Destin d'Amélie Poulain", texte: "Les temps sont durs pour les rêveurs.", decors: ["chandeleur"] },
   { film: "Julie & Julia", texte: "Bon appétit!", decors: ["chandeleur"] },

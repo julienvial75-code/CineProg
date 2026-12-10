@@ -1,5 +1,5 @@
 /* Décors d'un jour (demande de Julien, 10 décembre 2026), imposés à tous le jour dit (logique/saison.js) :
-   Galette des rois (6 janvier), Jour de la marmotte (2 février), Chandeleur (3 février), Saint-Valentin (14 février),
+   Galette des rois (6 janvier), Chandeleur (1er février), Jour de la marmotte (du 2 au 4 février), Saint-Valentin (14 février),
    May the 4th (4 mai), Retour vers le futur (21 octobre), Halloween (31 octobre).
    Une base commune (plus bas, « BASE COMMUNE ») réglée par des variables propres à chaque décor, puis ce qui n'appartient
    qu'à chacun : en-tête, vignette du menu, scène animée (scene-fetes.js), écran d'ouverture (ouverture-fetes.js).
