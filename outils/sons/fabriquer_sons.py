@@ -7,13 +7,18 @@ Calés sur l'animation de web/ouverture.js (instants en secondes depuis le débu
   - Nouvel an : la fusée part à 0,38 s, coupe le logo vers 0,93 s et éclate à 1,12 s ; second bouquet à 1,24 s ;
   - Lumière 1895 : le train part du fond de l'image à 0,3 s, entame le logo vers 1,1 s, le coupe à 1,28 s et nous passe dessus ;
     le carton « le cinéma a … ans » vient vers 1,6 s.
+  - Décors d'un jour (10 décembre 2026) : galette des rois (coupe ~1,02 s, couronne ~1,9 s), marmotte (jaillit ~0,45 s,
+    coupe ~0,76 s, 6:00 à ~1,7 s), Chandeleur (crêpe lancée ~0,48 s, coupe ~0,78 s, retombe ~1,82 s), Saint-Valentin
+    (flèche ~0,7 s, coupe ~0,83 s), May the 4th (vitesse lumière 0,1-0,9 s, lame allumée ~0,82 s, coupe ~1,01 s, éteinte ~2,05 s),
+    Retour vers le futur (foudre ~1,0 s, coupe ~1,13 s), Halloween (faux, coupe ~0,94 s).
 L'écran se ferme en fondu de 2,6 à 3 s : chaque son dure 3 s.
 
 D'où viennent les sons :
   - Thriller : vrais violons, échantillons de la banque GeneralUser GS v1.471 de S. Christian Collins
     (licence : utilisation libre, y compris commerciale, modification permise ; voir web/sons/LISEZMOI.txt).
     Le script la télécharge depuis le registre npm (paquet « generaluser »).
-  - Science-fiction, Western, Fantasy, Noël, Nouvel an : entièrement synthétisés ici (aucun enregistrement extérieur).
+  - Science-fiction, Western, Fantasy, Noël, Nouvel an et les décors d'un jour : entièrement synthétisés ici (aucun
+    enregistrement extérieur ; les airs sont originaux, rien n'est repris des films).
   - Lumière 1895 : projecteur, train et sifflet synthétisés ; le piano (« Joyeux anniversaire », air du domaine public)
     joue les échantillons de piano de la même banque GeneralUser GS.
 
@@ -357,6 +362,197 @@ def lumiere(prendre):
     out = filtre(out, "lowpass", 7000)      # un peu « vieux disque »
     return fondu_final(reverb(out, 1.4, .25, 6000))
 
+# ---------------- Décors d'un jour (10 décembre 2026) : tout est synthétisé ici ----------------
+def note_cuivre(f, duree, force=1.0):
+    """une note de trompette de fanfare : dents de scie filtrées qui s'ouvrent à l'attaque, léger vibrato"""
+    n = int(duree * SR); tt = t_(n)
+    fr = f * (1 + .004 * np.sin(2 * np.pi * 5.5 * tt) * np.clip(tt / .15, 0, 1))
+    x = scie(fr, tt) + .5 * scie(fr * 1.003, tt)
+    ouvert = filtre(x, "lowpass", min(9000, f * 6)) * np.minimum(tt / .02, 1)
+    return np.tanh(1.6 * ouvert) * enveloppe(n, .015, .08, tenue=duree - .08) * force
+
+def corde_pincee(f, duree, force=1.0, clarte=.996):
+    """une corde pincée (harpe, Karplus-Strong)"""
+    n = int(duree * SR); p = max(2, int(SR / f))
+    buf = rng.uniform(-1, 1, p); out = np.zeros(n)
+    for i in range(n):
+        out[i] = buf[i % p]
+        buf[i % p] = clarte * .5 * (buf[i % p] + buf[(i + 1) % p])
+    return out * force
+
+def fanfare_notes(out, notes, debut, gain, pan=0.0):
+    q = debut
+    for f, d in notes:
+        place(out, note_cuivre(f, d + .05), q, gain, pan)
+        q += d
+    return q
+
+def rois():
+    """Galette des rois : la lame croustille dans la pâte feuilletée, la fève tinte, petite fanfare royale"""
+    out = silence()
+    # la lame entre dans la galette (0,85 → 1,15 s) : craquements de pâte feuilletée
+    for _ in range(70):
+        q = rng.uniform(.82, 1.18)
+        m = int(.02 * SR); tt = t_(m)
+        place(out, filtre(rng.standard_normal(m), "bandpass", [1500, 7000]) * np.exp(-tt / .004), q, rng.uniform(.1, .35), rng.uniform(-.3, .3))
+    # la fève de porcelaine : tintement, rebond
+    for q, g in [(1.10, .5), (1.58, .35), (1.72, .2)]:
+        m = int(.5 * SR); tt = t_(m)
+        place(out, (np.sin(2 * np.pi * 3520 * tt) + .5 * np.sin(2 * np.pi * 5280 * tt)) * np.exp(-tt / .09) * g, q, .5, .3)
+    # fanfare : sol do mi sol… do (trompettes), la couronne tombe sur la dernière note
+    fanfare_notes(out, [(392, .12), (523.25, .12), (659.25, .12), (783.99, .3), (659.25, .12), (783.99, .7)], 1.05, .32, -.15)
+    fanfare_notes(out, [(261.63, .12), (329.63, .12), (392, .12), (523.25, .3), (392, .12), (523.25, .7)], 1.05, .22, .15)
+    m = int(1.2 * SR); tt = t_(m)
+    place(out, filtre(rng.standard_normal(m), "lowpass", 200) * np.exp(-tt / .25) * .6, 1.88, 1.0, 0)    # timbale
+    return fondu_final(reverb(out, 1.8, .3, 8000))
+
+def marmotte():
+    """Jour de la marmotte : vent d'hiver, la neige qui éclate quand elle jaillit, « pouic », le radio-réveil passe à 6:00 et sonne"""
+    out = silence()
+    n = len(out); tt = t_(n)
+    vent = filtre(rng.standard_normal(n), "bandpass", [250, 1400]) * (.05 + .03 * np.sin(2 * np.pi * .4 * tt))
+    place(out, vent, 0, 1.0, 0)
+    # la neige éclate (0,45 s), la marmotte file vers le haut : petit glissando « pouic » qui monte
+    m = int(.25 * SR); t2 = t_(m)
+    place(out, filtre(rng.standard_normal(m), "bandpass", [600, 4000]) * np.exp(-t2 / .05) * .8, .44, 1.0, 0)
+    m = int(.35 * SR); t2 = t_(m)
+    f = 500 + 1300 * (t2 / t2[-1]) ** .6
+    place(out, np.sin(2 * np.pi * np.cumsum(f) / SR) * np.minimum(t2 / .01, 1) * np.exp(-t2 / .2) * .35, .5, 1.0, 0)
+    # regarde à gauche, à droite : deux petits « hm » feutrés
+    for q, pan in [(1.25, -.5), (1.48, .5)]:
+        m = int(.12 * SR); t2 = t_(m)
+        place(out, np.sin(2 * np.pi * 700 * t2) * np.sin(np.pi * t2 / .12) * .15, q, 1.0, pan)
+    # le chiffre bascule (clac du radio-réveil) puis la sonnerie : bips aigus, encore et encore
+    m = int(.05 * SR); t2 = t_(m)
+    place(out, filtre(rng.standard_normal(m), "highpass", 1500) * np.exp(-t2 / .006), 1.70, .9, .2)
+    for k in range(8):
+        q = 1.76 + k * .12
+        if (k // 2) % 2: continue
+        m = int(.08 * SR); t2 = t_(m)
+        bip = np.sign(np.sin(2 * np.pi * 2000 * t2)) * np.minimum(t2 / .003, 1) * np.minimum((t2[-1] - t2) / .003, 1)
+        place(out, filtre(bip, "lowpass", 6000) * .18, q, 1.0, .2)
+    return fondu_final(reverb(out, 1.2, .2, 7000))
+
+def chandeleur():
+    """Chandeleur : la poêle grésille, hop ! la crêpe s'envole en sifflant, retombe « flop », un accordéon joue (air original)"""
+    out = silence()
+    n = len(out); tt = t_(n)
+    gres = filtre(rng.standard_normal(n), "bandpass", [2500, 9000]) * (.06 + .04 * rng.random(n) ** 8)
+    place(out, gres * np.interp(tt, [0, .2, 2.4, 3], [0, 1, 1, .4]), 0, 1.0, -.2)
+    # le coup de poignet : métal de la poêle, souffle de la crêpe qui monte puis redescend
+    m = int(.15 * SR); t2 = t_(m)
+    place(out, (np.sin(2 * np.pi * 380 * t2) + .6 * np.sin(2 * np.pi * 1130 * t2)) * np.exp(-t2 / .04) * .4, .44, 1.0, 0)
+    m = int(1.3 * SR); t2 = t_(m)
+    souffle = filtre(rng.standard_normal(m), "bandpass", [500, 2500]) * np.sin(np.pi * t2 / 1.3) ** 2 * (1 + .6 * np.sin(2 * np.pi * 6 * t2))
+    place(out, souffle * .35, .48, 1.0, 0)
+    # retombée dans la poêle : « flop » mat
+    m = int(.2 * SR); t2 = t_(m)
+    place(out, filtre(rng.standard_normal(m), "lowpass", 500) * np.exp(-t2 / .03) * 1.2, 1.82, 1.0, 0)
+    # l'accordéon : deux anches légèrement désaccordées, petite phrase en sol majeur
+    def anche(f, d):
+        m = int(d * SR); t2 = t_(m)
+        x = np.sign(np.sin(2 * np.pi * f * t2)) * .5 + np.sign(np.sin(2 * np.pi * f * 1.004 * t2)) * .6
+        return filtre(x, "lowpass", 3200) * enveloppe(m, .03, .06, tenue=d - .06) * (1 + .15 * np.sin(2 * np.pi * 6 * t2))
+    q = .9
+    for f, d in [(392, .15), (493.88, .15), (587.33, .15), (783.99, .3), (739.99, .15), (783.99, .15), (880, .55)]:
+        place(out, anche(f, d + .03) * .1, q, 1.0, .3)
+        q += d
+    for quand, f in [(.9, 196), (1.35, 293.66), (1.8, 196)]:      # la basse
+        place(out, anche(f, .4) * .07, quand, 1.0, -.3)
+    return fondu_final(reverb(out, 1.4, .25, 7000))
+
+def valentin():
+    """Saint-Valentin : battements de cœur, la flèche siffle et se plante, glissando de harpe et accord tendre"""
+    out = silence()
+    for q in [.05, .31, .95, 1.21]:
+        for dq, g in [(0, 1), (.16, .7)]:
+            m = int(.2 * SR); tt = t_(m)
+            place(out, np.sin(2 * np.pi * (55 + 30 * np.exp(-tt / .02)) * tt) * np.exp(-tt / .06) * g * .7, q + dq, 1.0, 0)
+    m = int(.3 * SR); tt = t_(m)
+    place(out, filtre(rng.standard_normal(m), "bandpass", [1500, 6000]) * np.sin(np.pi * tt / .3) ** 3 * .5, .58, 1.0, 0)   # la flèche siffle
+    m = int(.4 * SR); tt = t_(m)
+    plante = filtre(rng.standard_normal(m), "lowpass", 900) * np.exp(-tt / .02) + np.sin(2 * np.pi * 180 * tt) * np.exp(-tt / .12) * .5
+    place(out, plante * .8, .83, 1.0, 0)
+    # glissando de harpe en mi bémol majeur, puis accord
+    gamme = [311.13, 349.23, 392, 415.3, 466.16, 523.25, 587.33, 622.25, 698.46, 783.99, 830.61, 932.33, 1046.5, 1174.66, 1244.51]
+    for k, f in enumerate(gamme):
+        place(out, corde_pincee(f, 1.6, .22), .88 + k * .035, 1.0, -.6 + k * .08)
+    for f in (311.13, 392, 466.16, 622.25):
+        place(out, corde_pincee(f, 1.4, .25, .997), 1.55, 1.0, 0)
+    return fondu_final(reverb(out, 2.2, .32, 8000))
+
+def etoiles():
+    """May the 4th : passage en vitesse lumière (souffle qui monte), la lame s'allume (claquement + bourdon), vrombissements"""
+    out = silence()
+    m = int(.8 * SR); tt = t_(m)
+    f = 200 + 2500 * (tt / tt[-1]) ** 2
+    hyper = filtre(rng.standard_normal(m), "bandpass", [300, 6000]) * (tt / tt[-1]) ** 1.5 * .5 + np.sin(2 * np.pi * np.cumsum(f) / SR) * (tt / tt[-1]) ** 2 * .12
+    place(out, hyper * np.minimum((tt[-1] - tt) / .05, 1), .1, 1.0, 0)
+    # allumage : claquement électrique, puis bourdon grave (dents de scie à 90 Hz, deux voix) qui vibre
+    allume, eteint = .82, 2.05
+    m = int(.12 * SR); tt = t_(m)
+    place(out, filtre(rng.standard_normal(m), "highpass", 1200) * np.exp(-tt / .02) * .9, allume, 1.0, 0)
+    n = int((eteint - allume + .25) * SR); tt = t_(n)
+    env = np.interp(tt, [0, .2, eteint - allume, eteint - allume + .2, tt[-1]], [0, 1, 1, 0, 0])
+    f = 90 * (1 + .04 * np.interp(tt, [0, .24], [-1, 0]))
+    bourdon = (scie(f, tt) + .7 * scie(f * 1.01, tt) + .4 * np.sin(2 * np.pi * 2 * f * tt)) * (1 + .08 * np.sin(2 * np.pi * 7 * tt))
+    bourdon = filtre(bourdon, "lowpass", 1400)
+    # le passage de la lame sur le logo : vrombissement qui balaie (effet Doppler)
+    swing = 1 + .5 * np.exp(-((tt - .18) / .07) ** 2)
+    place(out, np.stack([bourdon * env * swing * .5, bourdon * env * swing * .45], axis=1), allume, .6)
+    m = int(.35 * SR); t2 = t_(m)
+    place(out, filtre(rng.standard_normal(m), "bandpass", [400, 3000]) * np.sin(np.pi * t2 / .35) ** 2 * .3, eteint - .05, 1.0, 0)   # extinction
+    return fondu_final(reverb(out, 1.6, .25, 7000))
+
+def futur():
+    """Retour vers le futur : un moteur qui accélère, l'électricité qui crépite, le coup de tonnerre, le feu qui ronfle"""
+    out = silence()
+    m = int(1.0 * SR); tt = t_(m)
+    f = 60 + 260 * (tt / tt[-1]) ** 1.6
+    moteur = filtre(scie(f, tt) + .5 * scie(f * 2.01, tt), "lowpass", 1800) * np.minimum(tt / .1, 1) * .3
+    place(out, moteur, .02, 1.0, 0)
+    for _ in range(60):   # crépitements électriques qui s'intensifient
+        q = .3 + rng.random() ** .5 * .7
+        mm = int(.015 * SR); t2 = t_(mm)
+        place(out, filtre(rng.standard_normal(mm), "highpass", 3000) * np.exp(-t2 / .003), q, rng.uniform(.05, .3), rng.uniform(-.6, .6))
+    # la foudre : claquement sec puis roulement de tonnerre
+    frappe = 1.0
+    m = int(1.8 * SR); tt = t_(m)
+    claque = filtre(rng.standard_normal(m), "highpass", 800) * np.exp(-tt / .02)
+    roule = filtre(rng.standard_normal(m), "lowpass", 300) * np.exp(-tt / .6) * (1 + .5 * np.sin(2 * np.pi * 3 * tt))
+    place(out, np.tanh(2 * (claque * 1.2 + roule * 1.5)) * .9, frappe + .1, 1.0, 0)
+    # les traînées de feu qui ronflent
+    m = int(1.3 * SR); tt = t_(m)
+    place(out, filtre(rng.standard_normal(m), "bandpass", [150, 1500]) * np.interp(tt, [0, .1, 1.3], [0, 1, 0]) * .4, 1.2, 1.0, 0)
+    return fondu_final(reverb(out, 2.0, .25, 7000))
+
+def halloween():
+    """Halloween : vent lugubre, orgue en mineur, la faux siffle, les chauves-souris s'envolent, un rire de theremin"""
+    out = silence()
+    n = len(out); tt = t_(n)
+    place(out, filtre(rng.standard_normal(n), "bandpass", [200, 900]) * (.05 + .04 * np.sin(2 * np.pi * .7 * tt)), 0, 1.0, 0)
+    # orgue : ré mineur grave, qui enfle
+    orgue = sum(sum(np.sin(2 * np.pi * f * h * tt) / h for h in (1, 2, 3, 4)) for f in (73.42, 110, 146.83, 174.61))
+    place(out, orgue * np.interp(tt, [0, .4, 2.6, 3], [0, .06, .05, 0]), 0, 1.0, 0)
+    # la faux fend l'air (0,6 → 1,0 s)
+    m = int(.5 * SR); t2 = t_(m)
+    place(out, filtre(rng.standard_normal(m), "bandpass", [1500, 7000]) * np.sin(np.pi * t2 / .5) ** 4 * .6, .55, 1.0, 0)
+    m = int(.3 * SR); t2 = t_(m)
+    place(out, (np.sin(2 * np.pi * 2300 * t2) + .5 * np.sin(2 * np.pi * 3700 * t2)) * np.exp(-t2 / .08) * .2, .94, 1.0, 0)
+    # chauves-souris : battements d'ailes rapides et petits cris aigus
+    for _ in range(40):
+        q = .95 + rng.random() * 1.2
+        m = int(.03 * SR); t2 = t_(m)
+        place(out, filtre(rng.standard_normal(m), "bandpass", [300, 2000]) * np.exp(-t2 / .008), q, rng.uniform(.1, .3), rng.uniform(-.9, .9))
+    for q in (1.05, 1.3, 1.6):
+        m = int(.06 * SR); t2 = t_(m)
+        place(out, np.sin(2 * np.pi * np.cumsum(7000 - 3000 * t2 / t2[-1]) / SR) * np.sin(np.pi * t2 / .06) * .07, q, 1.0, rng.uniform(-.7, .7))
+    # theremin qui ondule et glisse vers le bas
+    m = int(1.4 * SR); t2 = t_(m)
+    f = 900 * 2 ** (-t2 / 1.4) * (1 + .03 * np.sin(2 * np.pi * 6 * t2))
+    place(out, np.sin(2 * np.pi * np.cumsum(f) / SR) * np.interp(t2, [0, .15, 1.2, 1.4], [0, 1, .8, 0]) * .14, 1.3, 1.0, .2)
+    return fondu_final(reverb(out, 2.4, .35, 6000))
+
 def ecrire(nom, x):
     x = x / max(1e-9, np.abs(x).max()) * 0.89          # crête à -1 dB
     os.makedirs(SORTIE, exist_ok=True)
@@ -369,7 +565,8 @@ def ecrire(nom, x):
     print(dest, os.path.getsize(dest), "octets")
 
 if __name__ == "__main__":
-    voulus = sys.argv[1:] or ["thriller", "sf", "western", "fantasy", "noel", "nouvelan", "lumiere"]
+    voulus = sys.argv[1:] or ["thriller", "sf", "western", "fantasy", "noel", "nouvelan", "lumiere",
+                              "rois", "marmotte", "chandeleur", "valentin", "etoiles", "futur", "halloween"]
     for nom in voulus:
         x = globals()[nom](banque()) if nom in ("thriller", "lumiere") else globals()[nom]()
         ecrire(nom, x)

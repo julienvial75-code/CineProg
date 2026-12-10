@@ -11,5 +11,13 @@ ouverture-noel.mp3      grelots de traîneau, coups de ciseaux dans le papier ca
 ouverture-nouvelan.mp3  fusée qui siffle, feu d'artifice qui éclate et crépite, verres qui tintent : entièrement synthétisé.
 ouverture-lumiere.mp3   projecteur à manivelle, train qui arrive en gare et siffle (synthétisés) ; piano « Joyeux anniversaire »
                         (air du domaine public) joué avec les échantillons de piano de GeneralUser GS (même licence que ci-dessus).
+ouverture-rois.mp3      pâte feuilletée qui craque, fève de porcelaine, petite fanfare de trompettes et timbale : entièrement synthétisé.
+ouverture-marmotte.mp3  vent d'hiver, neige qui éclate, glissando, clac et sonnerie de radio-réveil : entièrement synthétisé.
+ouverture-chandeleur.mp3 poêle qui grésille, crêpe qui s'envole et retombe, accordéon (air original) : entièrement synthétisé.
+ouverture-valentin.mp3  battements de cœur, flèche qui siffle et se plante, glissando et accord de harpe : entièrement synthétisé.
+ouverture-etoiles.mp3   vitesse lumière, lame d'énergie qui s'allume, vrombit et s'éteint : entièrement synthétisé.
+ouverture-futur.mp3     moteur qui accélère, crépitements électriques, foudre et tonnerre, feu : entièrement synthétisé.
+ouverture-halloween.mp3 vent, orgue en ré mineur, faux qui fend l'air, chauves-souris, theremin : entièrement synthétisé.
+Rien n'est repris des films (ni musique, ni bruitage) : les airs sont originaux.
 
 Les sons synthétisés appartiennent au projet MatchCut.

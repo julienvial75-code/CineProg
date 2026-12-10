@@ -6,6 +6,8 @@
 // Nouvel an : une fusée monte le long du pointillé en le coupant, éclate en feu d'artifice au-dessus du logo, les confettis tombent ;
 // Lumière 1895 (du 28 au 31 décembre, anniversaire du cinéma) : un film sépia qui tremble ; le train arrive en gare du fond de l'image,
 // fonce sur nous le long des rails et passe en coupant le logo ; puis un carton de film muet : « Le cinéma a … ans ».
+// Les décors d'un jour (galette des rois, marmotte, Chandeleur, Saint-Valentin, May the 4th, Retour vers le futur, Halloween) :
+// voir ouverture-fetes.js.
 //
 // À l'arrivée dans un onglet (sessionStorage « cineprog.ouverture ») et à chaque rechargement : le petit script en tête d'index.html décide et pose
 // la classe « ouverture » sur <html>, ce qui couvre la page dès le premier affichage (decors.css). Ce module joue
@@ -21,6 +23,7 @@
 // entrer », et ce toucher lance l'ouverture avec le son. Pendant qu'elle sonne, « Couper le son » l'arrête (cette fois-ci).
 import { THRILLER_COUTEAU, lameEnergie, REVOLVER, EPEE_VIKING } from "./scene.js";
 import { ageDuCinema } from "./logique/saison.js";
+import { plansFetes } from "./ouverture-fetes.js";
 
 const NS = "http://www.w3.org/2000/svg";
 // Axe de coupe du logo : de (36,6) à (28,58), centré en (32,32), penché de 8,75° sur la verticale
@@ -219,7 +222,9 @@ export function jouerOuverture(geste = false) {
     gauche.style.transform = jointes(1);
     droite.style.transform = jointes(-1);
 
-    const PLAN = { thriller: trancher, sf: trancher, fantasy: trancher, western: tirer, noel: decouper, nouvelan: lancerFusee, lumiere: arriveeTrain }[genre] || trancher;
+    // les décors d'un jour (galette des rois, marmotte, Chandeleur, Saint-Valentin, May the 4th, Retour vers le futur, Halloween) : ouverture-fetes.js
+    const FETES = plansFetes({ $, anime, effet, el, hasard, etincelles, ecran, L });
+    const PLAN = { thriller: trancher, sf: trancher, fantasy: trancher, western: tirer, noel: decouper, nouvelan: lancerFusee, lumiere: arriveeTrain, ...FETES }[genre] || trancher;
     const coupe = PLAN(genre, ecran);                       // instant (ms) où la coupe est faite
 
     // les deux moitiés s'écartent d'un coup, avec un petit rebond ; le trait pointillé et le nom apparaissent

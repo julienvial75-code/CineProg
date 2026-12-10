@@ -7,9 +7,14 @@
 // Lumière 1895 (du 28 au 31 décembre, anniversaire du cinéma) : le Cinématographe Lumière sur son trépied, manivelle qui tourne et
 // faisceau qui tremble ; une bobine qui déroule sa pellicule, dont les images montrent l'arrivée d'un train ; sur toute la
 // page, le grain et les rayures d'un vieux film qui papillote.
+// Les décors d'un jour (galette des rois, marmotte, Chandeleur, Saint-Valentin, May the 4th, Retour vers le futur,
+// Halloween) ont leurs scènes dans scene-fetes.js.
 // Pur ornement : derrière le contenu, jamais cliquable, ignoré des lecteurs d'écran.
 // Les quatre scènes sont dans la page ; decors.css n'affiche que celle du décor en cours (body[data-genre]).
 // Animations coupées pour les personnes qui ont demandé moins d'animations (prefers-reduced-motion).
+
+import { COURONNE, GALETTE, PAILLETTES, REVEIL, MARMOTTE, NEIGE_CLAIRE, POELE, PILE_CREPES, COEUR_FLECHE, ROSE, COEURS,
+  SABRE, DEUX_SOLEILS, ESPACE, HORLOGE, DATES, TRAINEES, CITROUILLE, ARAIGNEE, NUIT_HALLOWEEN } from "./scene-fetes.js";
 
 export const THRILLER_COUTEAU = `
 <svg viewBox="0 0 120 460" aria-hidden="true">
@@ -327,6 +332,13 @@ const SCENES = {
   noel: [SUCRE_ORGE, BOULE_NOEL, NEIGE],
   nouvelan: [COTILLON, COUPE, FEUX],
   lumiere: [CINEMATOGRAPHE, BOBINE, VIEUX_FILM],
+  rois: [COURONNE, GALETTE, PAILLETTES],
+  marmotte: [REVEIL, MARMOTTE, NEIGE_CLAIRE],
+  chandeleur: [POELE, PILE_CREPES],
+  valentin: [COEUR_FLECHE, ROSE, COEURS],
+  etoiles: [SABRE, DEUX_SOLEILS, ESPACE],
+  futur: [HORLOGE, DATES(), TRAINEES],
+  halloween: [CITROUILLE, ARAIGNEE, NUIT_HALLOWEEN],
 };
 
 export function installerScene() {

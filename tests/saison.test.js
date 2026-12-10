@@ -1,10 +1,13 @@
-// Tests des décors de saison (5 décembre 2026) : Noël imposé du 1er au 25 décembre, Nouvel an du 1er au 7 janvier.
+// Tests des décors de saison (5 décembre 2026) : Noël imposé du 1er au 25 décembre, Nouvel an du 1er au 5 janvier (10 décembre 2026),
+// et les décors d'un jour (10 décembre 2026).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { saisonDu, decorAffiche, ageDuCinema, annonceDe } from "../web/logique/saison.js";
+import { readFileSync } from "node:fs";
+import { saisonDu, decorAffiche, ageDuCinema, annonceDe, SAISONS, DECORS_DE_SAISON } from "../web/logique/saison.js";
+import { DECORS } from "../web/decor.js";
 
 const jour = (a, m, j, h = 12) => new Date(a, m - 1, j, h);
-const opts = (date) => ({ valides: ["thriller", "sf", "western", "fantasy", "noel", "nouvelan", "lumiere"], defaut: "thriller", date });
+const opts = (date) => ({ valides: DECORS.map(d => d.id), defaut: "thriller", date });
 
 test("Noël pour tout le monde du 1er au 25 décembre", () => {
   assert.equal(saisonDu(jour(2026, 11, 30)), null);
@@ -15,15 +18,15 @@ test("Noël pour tout le monde du 1er au 25 décembre", () => {
   assert.equal(decorAffiche("western", opts(jour(2026, 12, 5))), "noel");
 });
 
-test("Nouvel an pour tout le monde du 1er au 7 janvier, puis chacun retrouve son choix", () => {
-    assert.equal(decorAffiche("sf", opts(jour(2027, 1, 1, 0))), "nouvelan");
-  assert.equal(decorAffiche("sf", opts(jour(2027, 1, 7, 23))), "nouvelan");
-  assert.equal(decorAffiche("sf", opts(jour(2027, 1, 8))), "sf");
+test("Nouvel an pour tout le monde du 1er au 5 janvier, puis chacun retrouve son choix", () => {
+  assert.equal(decorAffiche("sf", opts(jour(2027, 1, 1, 0))), "nouvelan");
+  assert.equal(decorAffiche("sf", opts(jour(2027, 1, 5, 23))), "nouvelan");
+  assert.equal(decorAffiche("sf", opts(jour(2027, 1, 7))), "sf");
   assert.equal(decorAffiche("noel", opts(jour(2026, 12, 27))), "noel", "Noël reste au choix après le 25");
 });
 
 test("le décor Nouvel an n'existe pas hors de sa semaine", () => {
-  assert.equal(decorAffiche("nouvelan", opts(jour(2027, 1, 8))), "thriller");
+  assert.equal(decorAffiche("nouvelan", opts(jour(2027, 1, 7))), "thriller");
   assert.equal(decorAffiche("nouvelan", opts(jour(2027, 6, 1))), "thriller");
   assert.equal(decorAffiche("inconnu", opts(jour(2027, 6, 1))), "thriller");
 });
@@ -41,4 +44,34 @@ test("anniversaire du cinéma : décor Lumière pour tout le monde du 28 au 31 d
   assert.match(annonceDe(saisonDu(jour(2026, 12, 28)), jour(2026, 12, 28)), /131 ans/);
   assert.match(annonceDe(saisonDu(jour(2030, 12, 28)), jour(2030, 12, 28)), /135 ans/);
   assert.equal(annonceDe(saisonDu(jour(2026, 12, 5))), "Noël pour tout le monde jusqu'au 25 décembre");
+});
+
+test("décors d'un jour : imposés à tous ce jour-là seulement, invisibles la veille et le lendemain", () => {
+  const jours = [["rois", 1, 6], ["marmotte", 2, 2], ["chandeleur", 2, 3], ["valentin", 2, 14], ["etoiles", 5, 4], ["futur", 10, 21], ["halloween", 10, 30]];
+  for (const [decor, m, j] of jours) {
+    assert.equal(decorAffiche("western", opts(jour(2027, m, j, 0))), decor, `${decor} le ${j}/${m} à minuit`);
+    assert.equal(decorAffiche("western", opts(jour(2027, m, j, 23))), decor);
+    assert.equal(decorAffiche(decor, opts(jour(2027, m, j + 1, 12))) , saisonDu(jour(2027, m, j + 1))?.decor || "thriller", `${decor} disparaît le lendemain`);
+    assert.ok(DECORS_DE_SAISON.includes(decor));
+    assert.ok(annonceDe(saisonDu(jour(2027, m, j))).length > 10);
+  }
+  assert.equal(decorAffiche("sf", opts(jour(2027, 2, 4))), "sf", "le choix revient après la Chandeleur");
+  assert.ok(!DECORS_DE_SAISON.includes("noel"), "Noël reste au choix toute l'année");
+});
+
+test("chaque décor de saison existe dans le menu", () => {
+  for (const s of SAISONS) assert.ok(DECORS.some(d => d.id === s.decor), s.decor);
+});
+
+// le petit script en tête des pages pose le décor avant tout affichage : il doit suivre exactement la même règle
+test("les pages HTML recopient le calendrier des saisons", () => {
+  const attendu = JSON.stringify(SAISONS.map(s => [s.mois, s.du, s.au, s.decor]));
+  for (const page of ["index.html", "mentions-legales.html", "confidentialite.html"]) {
+    const html = readFileSync(new URL(`../web/${page}`, import.meta.url), "utf8");
+    const table = html.match(/const S = (\[\[.*?\]\]);/)?.[1];
+    assert.ok(table, `table des saisons absente de ${page}`);
+    assert.equal(JSON.stringify(JSON.parse(table)), attendu, page);
+    const ids = JSON.parse(html.match(/const D = (\[[^\]]*\]);/)[1]);
+    assert.deepEqual(ids, DECORS.map(d => d.id), `liste des décors de ${page}`);
+  }
 });
