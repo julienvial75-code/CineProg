@@ -633,3 +633,9 @@ body:has(.panneau[open]) { overflow: hidden; }
 .ajout-condition select, .preferences select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 #champs-condition { display: contents; }
 .preferences .bascule { white-space: normal; }
+
+/* raisons du classement d'un scénario, aide sous chaque condition (10 déc. 2026) */
+.raisons-sc { margin: 6px 0 8px; font-size: 0.92rem; color: var(--discret); }
+.raisons-sc b { color: var(--texte); }
+.aide-condition { display: block; color: var(--discret); font-size: 0.85rem; margin-top: 2px; flex-basis: 100%; }
+#liste-conditions li > span { flex: 1; }
