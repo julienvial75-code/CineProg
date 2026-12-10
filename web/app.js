@@ -1441,7 +1441,7 @@ $("vue-semaine").addEventListener("error", (ev) => {
 }, true);
 
 // ============================== calendrier (étape 7) ==============================
-// Les séances des journées composées sur la page Séances, semaine par semaine, du lundi de la semaine en cours.
+// Les séances des journées composées sur la page Séances, semaine par semaine (du mercredi au mardi, comme les semaines de cinéma), à partir de la semaine en cours.
 // Sur un écran large, une grille de 7 jours ; sur téléphone, la liste des jours qui ont une séance.
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const dateCourte = (iso) => `${Number(iso.slice(8))}${iso.slice(8) === "01" ? "er" : ""} ${MOIS[Number(iso.slice(5, 7)) - 1]}`;
@@ -1462,7 +1462,7 @@ async function afficherCalendrier() {
   $("calendrier").innerHTML = semainesCalendrier(etat.soirees, auj).map(sem => {
     const nb = sem.jours.reduce((t, j) => t + (etat.soirees[j.iso]?.length || 0), 0);
     return `<section class="semaine">
-      <h2>Semaine du ${dateCourte(sem.lundi)} <small>${nb ? `${nb} séance${nb > 1 ? "s" : ""}` : "rien d'épinglé"}</small></h2>
+      <h2>Semaine du ${dateCourte(sem.debut)} au ${dateCourte(sem.jours[6].iso)} <small>${nb ? `${nb} séance${nb > 1 ? "s" : ""}` : "rien d'épinglé"}</small></h2>
       <div class="grille-cal">${sem.jours.map(j => celluleJour(j, seancesDuJour(etat.soirees, j.iso, options), auj)).join("")}</div>
     </section>`;
   }).join("");
