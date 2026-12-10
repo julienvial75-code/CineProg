@@ -47,7 +47,7 @@ test("anniversaire du cinéma : décor Lumière pour tout le monde du 28 au 31 d
 });
 
 test("décors d'un jour : imposés à tous ce jour-là seulement, invisibles la veille et le lendemain", () => {
-  const jours = [["rois", 1, 6], ["marmotte", 2, 2], ["chandeleur", 2, 3], ["valentin", 2, 14], ["etoiles", 5, 4], ["futur", 10, 21], ["halloween", 10, 30]];
+  const jours = [["rois", 1, 6], ["marmotte", 2, 2], ["chandeleur", 2, 3], ["valentin", 2, 14], ["etoiles", 5, 4], ["futur", 10, 21], ["halloween", 10, 31]];
   for (const [decor, m, j] of jours) {
     assert.equal(decorAffiche("western", opts(jour(2027, m, j, 0))), decor, `${decor} le ${j}/${m} à minuit`);
     assert.equal(decorAffiche("western", opts(jour(2027, m, j, 23))), decor);

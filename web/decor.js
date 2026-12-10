@@ -24,7 +24,7 @@ export const DECORS = [
   { id: "valentin", nom: "Saint-Valentin" },        // 14 février
   { id: "etoiles", nom: "May the 4th" },            // 4 mai
   { id: "futur", nom: "Retour vers le futur" },     // 21 octobre
-  { id: "halloween", nom: "Halloween" },            // 30 octobre
+  { id: "halloween", nom: "Halloween" },            // 31 octobre
 ];
 export const DECOR_DEFAUT = "thriller";
 export const decorValide = (v, date = new Date()) => decorAffiche(v, { valides: DECORS.map(d => d.id), defaut: DECOR_DEFAUT, date });

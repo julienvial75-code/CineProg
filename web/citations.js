@@ -264,7 +264,7 @@ export const CITATIONS = [
   { film: "Back to the Future Part II", texte: "The justice system works swiftly in the future now that they've abolished all lawyers.", decors: ["futur"] },
   { film: "Back to the Future Part II", texte: "Nobody calls me chicken.", decors: ["futur"] },
   { film: "Back to the Future Part III", texte: "Your future is whatever you make it, so make it a good one.", decors: ["futur"] },
-  // Halloween (30 octobre) : on a peur
+  // Halloween (31 octobre) : on a peur
   { film: "Scream", texte: "Do you like scary movies?", decors: ["halloween"] },
   { film: "Frankenstein", texte: "It's alive! It's alive!", decors: ["halloween"] },
   { film: "A Nightmare on Elm Street", texte: "Whatever you do, don't fall asleep.", decors: ["halloween"] },

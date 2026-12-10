@@ -9,7 +9,7 @@
 // Décors d'un jour (demande de Julien, 10 décembre 2026), chacun imposé à tous le jour dit seulement :
 // 6 janvier, l'Épiphanie (galette des rois) ; 2 février, le Jour de la marmotte (Un jour sans fin) ; 3 février, la Chandeleur ;
 // 14 février, la Saint-Valentin ; 4 mai, « May the 4th » (Star Wars) ; 21 octobre, le jour où Marty arrive dans le futur
-// (21 octobre 2015, Retour vers le futur II) ; 30 octobre, Halloween (date choisie par Julien).
+// (21 octobre 2015, Retour vers le futur II) ; 31 octobre, Halloween.
 // En dehors, chacun retrouve le décor qu'il avait choisi : le choix enregistré n'est jamais effacé par la saison.
 // Dates de l'appareil (le site est fait pour Paris). La même règle est recopiée dans le petit script en tête des pages HTML,
 // qui pose le décor dès le premier affichage : changer les deux ensemble.
@@ -31,7 +31,7 @@ export const SAISONS = [
   { decor: "valentin", mois: 2, du: 14, au: 14, annonce: "Bonne Saint-Valentin ! Une séance à deux ? Décor du jour" },
   { decor: "etoiles", mois: 5, du: 4, au: 4, annonce: "May the 4th be with you ! Décor « Star Wars » aujourd'hui" },
   { decor: "futur", mois: 10, du: 21, au: 21, annonce: "21 octobre : le jour où Marty arrive dans le futur (Retour vers le futur II). Décor du jour" },
-  { decor: "halloween", mois: 10, du: 30, au: 30, annonce: "Joyeux Halloween ! Décor qui fait peur aujourd'hui" },
+  { decor: "halloween", mois: 10, du: 31, au: 31, annonce: "Joyeux Halloween ! Décor qui fait peur aujourd'hui" },
 ];
 // décors qui n'existent que pendant leur saison (Noël reste au choix toute l'année)
 export const DECORS_DE_SAISON = SAISONS.map(s => s.decor).filter(d => d !== "noel");
