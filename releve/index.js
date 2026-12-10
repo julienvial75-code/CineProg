@@ -109,14 +109,14 @@ const cinemasOffi = () => (process.env.OFFI_CINEMAS ? process.env.OFFI_CINEMAS.s
 // jours contrôlés : demain et les 5 suivants (aujourd'hui : AlloCiné ne donne plus les séances déjà commencées)
 const joursControle = () => Array.from({ length: 6 }, (_, k) => plusJours(aujourdhui, k + 1));
 const nomCinema = (c) => CINEMAS.find(x => x.id === c)?.nom || c;
-const decrireEcart = (x) => `${nomCinema(x.c)} ${x.j} (offi.fr ${x.offi}, base ${x.base})`;
+const decrireEcart = (x, lu) => `${nomCinema(x.c)} ${x.j} (offi.fr ${x.offi}, base ${x.base}${lu?.echec ? `, AlloCiné : ${lu.refus ? "refus « no.showtime »" : lu.message}` : ""})`;
 async function controleOffi() {
   const jours = joursControle();
   const { offi, salles, echecs } = await lireOffi(cinemasOffi());
   if (!salles) { noter("⚠️ L'Officiel des spectacles n'a pas répondu : pas de contrôle aujourd'hui."); return null; }
   const base = await compterBase(jours);
   const ecarts = ecartsOffi(offi, base, jours);
-  noter(`Contrôle avec L'Officiel des spectacles : ${salles} cinémas lus, ${ecarts.length} jours où la base a bien moins de séances${ecarts.length ? ` : ${ecarts.slice(0, 12).map(decrireEcart).join(", ")}${ecarts.length > 12 ? "…" : ""}` : ""}.`);
+  noter(`Contrôle avec L'Officiel des spectacles : ${salles} cinémas lus, ${ecarts.length} jours où la base a bien moins de séances${ecarts.length ? ` : ${ecarts.slice(0, 12).map(x => decrireEcart(x)).join(", ")}${ecarts.length > 12 ? "…" : ""}` : ""}.`);
   return { ecarts, salles, echecs };
 }
 
@@ -176,8 +176,9 @@ async function rattraper(lus) {
 
 // Refus qui veulent dire « rien de publié » (refusRienDePublie) : au passage complet, comptés comme des jours vides ; au passage
 // quotidien, ni retentés ni enregistrés (on garde ce qui est en base, par prudence). Renvoie leur nombre.
-function classerRefus(lus) {
-  const rien = refusRienDePublie(resultatsPourBilan(lus));
+// garder : jours où L'Officiel des spectacles annonce des séances, dont le refus est donc à tort : retentés au rattrapage.
+function classerRefus(lus, garder = new Set()) {
+  const rien = new Set([...refusRienDePublie(resultatsPourBilan(lus))].filter(k => !garder.has(k)));
   for (const k of rien) lus.set(k, MODE === "complet" ? { films: [], refus: true } : { ...lus.get(k), abandon: true });
   return rien.size;
 }
@@ -471,7 +472,9 @@ if (MODE === "quotidien") {
     if (etatRef && !DRY_RUN) await etatRef.set({ quotidien: { jour: aujourdhui, fin: new Date().toISOString(), termine: false, erreur: r.premiereErreur } }, { merge: true });
     finir(1);
   }
-  const refusRien = classerRefus(r.lus);
+  // (le 9 décembre 2026, AlloCiné refusait « no.showtime » au relevé pour toute la semaine du Christine Cinéma Club, qui
+  // avait pourtant une dizaine de séances par jour sur AlloCiné comme sur offi.fr)
+  const refusRien = classerRefus(r.lus, new Set((controle?.ecarts || []).map(x => `${x.c}|${x.j}`)));
   const rattrapes = await rattraper(r.lus);
   const resultats = resultatsPourBilan(r.lus);
   const { aEcrire, aRelire } = bilanQuotidien(resultats, ids, aujourdhui, avecOffi);
@@ -498,7 +501,7 @@ if (MODE === "quotidien") {
     await etatRef.set({ quotidien: { jour: aujourdhui, debut: maintenant.toISOString(), fin: new Date().toISOString(), termine: true, jours: n, seances: compterSeances(r.lus, aEcrire), manques, aRelire: aRelire.length, erreur: null,
       offi: controle ? { cinemas: controle.salles, ecarts: controle.ecarts.length, comble: controle.ecarts.length - enRetard.length, enRetard: enRetard.length } : null } }, { merge: true });
   }
-  if (controle?.ecarts.length) noter(`L'Officiel des spectacles : ${controle.ecarts.length - enRetard.length} écarts comblés en relisant AlloCiné${enRetard.length ? ` ; AlloCiné n'a pas encore ces séances : ${enRetard.slice(0, 12).map(decrireEcart).join(", ")}${enRetard.length > 12 ? "…" : ""}` : ""}.`);
+  if (controle?.ecarts.length) noter(`L'Officiel des spectacles : ${controle.ecarts.length - enRetard.length} écarts comblés en relisant AlloCiné${enRetard.length ? ` ; AlloCiné n'a pas encore ces séances : ${enRetard.slice(0, 12).map(x => decrireEcart(x, r.lus.get(`${x.c}|${x.j}`))).join(", ")}${enRetard.length > 12 ? "…" : ""}` : ""}.`);
   noter(`${aEcrire.size} jours de cinéma enregistrés (${compterSeances(r.lus, aEcrire)} séances) ; ${r.pages + rattrapes} pages lues en ${duree()} ; ${manques} sans réponse (${refusRien} refus « rien de publié » ignorés) ; ${aRelire.length} jours encore à relire ; ${efface} jours passés effacés ; ${nbDoubles} films proposés en VO et en VF.`);
   if (DRY_RUN) noter("Essai à blanc : rien n'a été écrit dans la base.");
   finir(0);
