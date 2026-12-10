@@ -95,8 +95,10 @@ export function joursAvecSeances(parJour, jours, garde) {
 }
 
 // Jour à afficher : celui que l'utilisateur a choisi s'il reste, sinon le premier qui reste après lui, sinon le dernier.
-export function jourAffiche(voulu, restants) {
+// impose : le jour vient d'un lien qui le nomme (« Compléter la journée » du Calendrier) : il est gardé même sans séance
+// avec ces filtres, pour ne jamais composer la journée d'un autre jour.
+export function jourAffiche(voulu, restants, { impose = false } = {}) {
   const l = [...restants].sort();
-  if (!l.length || l.includes(voulu)) return voulu;
+  if (impose || !l.length || l.includes(voulu)) return voulu;
   return l.find(j => j > voulu) || l[l.length - 1];
 }

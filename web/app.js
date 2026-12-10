@@ -399,6 +399,7 @@ const mercrediDe = (iso) => plusJours(iso, -((new Date(iso + "T12:00:00").getDay
 // Sans index (pas encore écrit, base injoignable), la barre garde tous les jours.
 let seancesIndex = null;           // Map jour → séances à plat, tirée de l'index
 let jourVoulu = null;              // le dernier jour touché : on y revient dès qu'il a de nouveau des séances
+let jourImpose = false;            // jourVoulu vient du Calendrier (« Compléter la journée ») : on le garde même vide
 let indexDemande = false;
 function lireIndexFilms() {
   if (indexDemande) return;
@@ -439,12 +440,12 @@ function afficherJours() {
   const auj = aujourdhui();
   const avant = etat.jour;
   jourVoulu ||= etat.jour || auj;
-  if (jourVoulu < auj || jourVoulu > plusJours(auj, HORIZON_JOURS)) jourVoulu = auj;
+  if (jourVoulu < auj || jourVoulu > plusJours(auj, HORIZON_JOURS)) { jourVoulu = auj; jourImpose = false; }
   const tous = joursProposes(auj);
   const restants = seancesIndex ? joursAvecSeances(seancesIndex, tous.map(j => j.iso), seancesGardees) : null;
-  etat.jour = restants ? jourAffiche(jourVoulu, restants) : jourVoulu;
-  // aucun jour ne reste : seul le jour choisi est montré, avec un mot d'explication
-  const proposes = restants ? tous.filter(j => restants.has(j.iso) || (!restants.size && j.iso === etat.jour)) : tous;
+  etat.jour = restants ? jourAffiche(jourVoulu, restants, { impose: jourImpose }) : jourVoulu;
+  // le jour affiché est toujours dans la barre : aucun jour ne reste, ou jour imposé par le Calendrier sans séance avec ces filtres
+  const proposes = restants ? tous.filter(j => restants.has(j.iso) || j.iso === etat.jour) : tous;
   const fin = finComplet(), bande = $("jours");
   const defile = bande.scrollLeft, premiere = !bande.childElementCount;
   bande.innerHTML = proposes.map((j, i) => {
@@ -478,6 +479,7 @@ $("jours").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-jour]");
   if (!b) return;
   etat.jour = jourVoulu = b.dataset.jour;
+  jourImpose = false;
   etat.plusIdees = false;
   const repere = repereDefilement();
   afficherSeances().then(() => retablirDefilement(repere));
@@ -1001,7 +1003,12 @@ function dessinerJournee(chaine) {
   $("journee-complete").hidden = !chaine.length;
   if (chaine.length) return dessinerChaine(chaine);
   const possibles = seancesCompatibles(seancesEnch, { ...creneauxProposes(), reglages: etat.reglages });
-  if (!possibles.length) { $("soiree").innerHTML = ""; return; }
+  if (!possibles.length) {
+    // jour ouvert depuis le Calendrier sans séance possible : le dire plutôt que laisser le panneau vide
+    const f = filtresActifs();
+    $("soiree").innerHTML = `<p class="vide petit">Aucune séance à proposer ce jour-là${f.length ? ` avec ${f.join(", ")}` : ""}.${etat.libre && aRegle() ? " Décoche « Seulement quand je suis libre » pour voir toutes les séances." : ""}</p>`;
+    return;
+  }
   dessinerIdees();
 }
 
@@ -1508,6 +1515,7 @@ $("calendrier").addEventListener("click", (ev) => {
     afficherCalendrier();
   } else if (e) {
     etat.jour = jourVoulu = e.dataset.enchainer;
+    jourImpose = true;
     etat.plusIdees = false;
     location.hash = "#seances";
     setTimeout(ouvrirPanneau, 300);
