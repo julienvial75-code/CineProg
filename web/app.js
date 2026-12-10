@@ -793,11 +793,21 @@ function montrerSuite() {
 }
 function fermerPanneau() { if (panneau.open) panneau.close(); }
 $("fermer-panneau").addEventListener("click", fermerPanneau);
-$("voir-toutes").addEventListener("click", fermerPanneau);
+// Panneau ouvert par « Compléter la journée » du Calendrier : le fermer (croix, Échap, fond, « Programmation complète »)
+// ramène au Calendrier ; seul « Voir toutes les séances » reste sur la page Séances.
+let retourCalendrier = false;
+$("voir-toutes").addEventListener("click", () => { retourCalendrier = false; fermerPanneau(); });
 panneau.addEventListener("click", (ev) => { if (ev.target === panneau) fermerPanneau(); });   // clic sur le fond (ordinateur)
-panneau.addEventListener("close", () => { if (!$("vue-seances").hidden) afficherSeances({ sansCharger: true }); });
+panneau.addEventListener("close", () => {
+  const retour = retourCalendrier && !$("vue-seances").hidden;
+  retourCalendrier = false;
+  if (retour) { history.back(); return; }   // l'entrée « #seances » a été ajoutée par le Calendrier : on y revient
+  if (!$("vue-seances").hidden) afficherSeances({ sansCharger: true });
+});
 $("journee-complete").addEventListener("click", () => {
+  const versCalendrier = retourCalendrier;
   fermerPanneau();
+  if (versCalendrier) return;
   toast(`Ta journée de ${echapper(libelleJour(etat.jour, aujourdhui()).long.toLowerCase())} est sur <a href="#calendrier">ton calendrier</a>.`);
 });
 $("rouvrir-journee").addEventListener("click", ouvrirPanneau);
@@ -1518,7 +1528,7 @@ $("calendrier").addEventListener("click", (ev) => {
     jourImpose = true;
     etat.plusIdees = false;
     location.hash = "#seances";
-    setTimeout(ouvrirPanneau, 300);
+    setTimeout(() => { ouvrirPanneau(); retourCalendrier = true; }, 300);
   }
 });
 // export vers l'agenda du téléphone ou de l'ordinateur (Google Agenda, Apple Calendrier, Outlook)
