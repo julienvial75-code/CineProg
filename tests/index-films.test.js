@@ -67,6 +67,14 @@ test("jour affiché : celui choisi s'il reste, sinon le suivant, sinon le dernie
   assert.equal(jourAffiche("2026-12-07", new Set()), "2026-12-07");
 });
 
+test("jour imposé par « Compléter la journée » du Calendrier : gardé même sans séance avec ces filtres", () => {
+  // jeudi 10 sans séance gardée (pas libre ce jour-là) : on ne saute pas au dimanche 13
+  const r = new Set(["2026-12-13", "2026-12-14"]);
+  assert.equal(jourAffiche("2026-12-10", r), "2026-12-13");
+  assert.equal(jourAffiche("2026-12-10", r, { impose: true }), "2026-12-10");
+  assert.equal(jourAffiche("2026-12-13", r, { impose: true }), "2026-12-13");
+});
+
 test("index d'une ancienne version ou absent : ignoré", () => {
   assert.equal(indexValide({ films: [] }), false);
   assert.equal(seancesParJour(null).size, 0);
