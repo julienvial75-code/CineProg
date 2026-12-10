@@ -13,6 +13,7 @@
 // Halloween : la citrouille dont la bougie vacille ; l'araignée qui descend de sa toile ; des chauves-souris et la brume.
 // Tout est dessiné ici : ni logo, ni personnage, ni typographie des films.
 // Pur ornement : derrière le contenu, jamais cliquable, ignoré des lecteurs d'écran.
+import { maintenant } from "./logique/saison.js";
 
 // ---------- Galette des rois ----------
 export const COURONNE = `
@@ -315,7 +316,7 @@ const panneauDate = (y, libelle, texte, couleur, retard) => `
     <rect x="10" y="${y + 6}" width="100" height="24" rx="2" fill="#07060c"/>
     <text class="sd-chiffres-date" style="animation-delay:${retard}s" x="60" y="${y + 24}" text-anchor="middle" font-family="'Share Tech Mono',monospace" font-size="13.5" letter-spacing=".5" fill="${couleur}">${texte}</text>
     <text x="60" y="${y + 41}" text-anchor="middle" font-family="Bitter,serif" font-weight="700" font-size="6.2" letter-spacing="1" fill="#d8d3e6">${libelle}</text>`;
-export const DATES = (aujourdhui = new Date()) => `
+export const DATES = (aujourdhui = maintenant()) => `
 <svg viewBox="0 0 120 460" aria-hidden="true">
   <g class="sd-tableau">
     ${panneauDate(120, "DESTINATION", "OCT 21 2015", "#ff4a3d", 0)}

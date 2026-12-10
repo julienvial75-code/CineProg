@@ -7,7 +7,7 @@
 // Les petites animations propres à chaque décor viennent de scene.js.
 // Le décor est posé dès le premier affichage par un petit script dans chaque page ; ce module ajoute le sélecteur de l'en-tête.
 import { installerScene } from "./scene.js";
-import { saisonDu, decorAffiche, annonceDe, ageDuCinema, DECORS_DE_SAISON } from "./logique/saison.js";
+import { saisonDu, decorAffiche, annonceDe, ageDuCinema, retourDe, maintenant, DECORS_DE_SAISON } from "./logique/saison.js";
 
 export const DECORS = [
   { id: "thriller", nom: "Thriller" },
@@ -19,15 +19,15 @@ export const DECORS = [
   { id: "lumiere", nom: "Lumière 1895" },  // seulement du 28 au 31 décembre (anniversaire du cinéma le 28) ; le menu affiche son âge
   // décors d'un jour (logique/saison.js), visibles dans le menu ce jour-là seulement
   { id: "rois", nom: "Galette des rois" },          // 6 janvier
-  { id: "marmotte", nom: "Jour de la marmotte" },   // 2 février
-  { id: "chandeleur", nom: "Chandeleur" },          // 3 février
+  { id: "chandeleur", nom: "Chandeleur" },          // 1er février
+  { id: "marmotte", nom: "Jour de la marmotte" },   // du 2 au 4 février
   { id: "valentin", nom: "Saint-Valentin" },        // 14 février
   { id: "etoiles", nom: "May the 4th" },            // 4 mai
   { id: "futur", nom: "Retour vers le futur" },     // 21 octobre
   { id: "halloween", nom: "Halloween" },            // 31 octobre
 ];
 export const DECOR_DEFAUT = "thriller";
-export const decorValide = (v, date = new Date()) => decorAffiche(v, { valides: DECORS.map(d => d.id), defaut: DECOR_DEFAUT, date });
+export const decorValide = (v, date = maintenant()) => decorAffiche(v, { valides: DECORS.map(d => d.id), defaut: DECOR_DEFAUT, date });
 
 // pose le décor (celui de la saison s'il y en a une) et met le menu à jour : décors de saison cachés hors saison,
 // autres décors grisés pendant une saison
@@ -39,7 +39,7 @@ export function appliquerDecor(v) {
     b.hidden = DECORS_DE_SAISON.includes(b.dataset.decor) && saison?.decor !== b.dataset.decor;
     const grise = !!saison && b.dataset.decor !== saison.decor;
     b.setAttribute("aria-disabled", String(grise));
-    b.title = grise ? (saison.du === saison.au ? "De retour demain" : "De retour après les fêtes") : "";
+    b.title = grise ? retourDe(saison) : "";
   });
   const note = document.querySelector(".menu-decor .saison-decor");
   if (note) { note.textContent = annonceDe(saison); note.hidden = !saison; }
@@ -58,7 +58,7 @@ function poserBandeau(saison) {
     entete.after(bandeau);
   }
   // les chiffres à part : les chiffres « elzéviriens » de la police du décor rendent 131 difficile à lire (I3I)
-  bandeau.innerHTML = saison.bandeau(new Date()).replace(/\d+/g, '<span class="chiffres">$&</span>');
+  bandeau.innerHTML = saison.bandeau(maintenant()).replace(/\d+/g, '<span class="chiffres">$&</span>');
 }
 
 // enregistrement par défaut (pages légales, sans app.js) : même rangement que la mémoire de app.js, date comprise pour la synchro

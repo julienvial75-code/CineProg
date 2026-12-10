@@ -18,9 +18,9 @@
 <body data-genre="thriller">
   <script>/* décor choisi par l'utilisateur (decor.js), posé dès le premier affichage ; Thriller par défaut.
        Décors de saison, pour tout le monde (même calendrier que logique/saison.js, vérifié par tests/saison.test.js) : [mois, du, au, décor] */
-    try { let d = localStorage.getItem("cineprog.decor"); const n = new Date(), m = n.getMonth() + 1, j = n.getDate();
-      const S = [[12,1,25,"noel"],[12,28,31,"lumiere"],[1,1,5,"nouvelan"],[1,6,6,"rois"],[2,2,2,"marmotte"],[2,3,3,"chandeleur"],[2,14,14,"valentin"],[5,4,4,"etoiles"],[10,21,21,"futur"],[10,31,31,"halloween"]];
-      const D = ["thriller","sf","western","fantasy","noel","nouvelan","lumiere","rois","marmotte","chandeleur","valentin","etoiles","futur","halloween"];
+    try { let d = localStorage.getItem("cineprog.decor"); const q = /[?&]date=(\d{4})-(\d\d)-(\d\d)(?:&|$)/.exec(location.search), n = q && new Date(q[1], q[2] - 1, q[3], 12).getDate() == q[3] ? new Date(q[1], q[2] - 1, q[3], 12) : new Date(), m = n.getMonth() + 1, j = n.getDate();
+      const S = [[12,1,25,"noel"],[12,28,31,"lumiere"],[1,1,5,"nouvelan"],[1,6,6,"rois"],[2,1,1,"chandeleur"],[2,2,4,"marmotte"],[2,14,14,"valentin"],[5,4,4,"etoiles"],[10,21,21,"futur"],[10,31,31,"halloween"]];
+      const D = ["thriller","sf","western","fantasy","noel","nouvelan","lumiere","rois","chandeleur","marmotte","valentin","etoiles","futur","halloween"];
       const s = S.find(s => s[0] === m && j >= s[1] && j <= s[2]);
       if (s) d = s[3]; else if (d !== "noel" && S.some(s => s[3] === d)) d = null;
       if (D.includes(d)) document.body.dataset.genre = d; } catch {}</script>
