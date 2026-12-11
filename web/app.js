@@ -69,6 +69,9 @@ const etat = {
   // « Seulement quand je suis libre » : décochée (par défaut), toutes les séances restent, barrées avec la raison quand on
   // n'est pas libre ; cochée, ces séances sont masquées. Gardée dans ce navigateur, comme « Tous les cinémas ».
   libre: memoire.lire("libre") === "1",
+  // cinémas masqués depuis la barre des pastilles (vue Par salle) : leurs séances ne sont plus montrées dans cette vue.
+  // Gardés dans ce navigateur, comme « Tous les cinémas » (demande de Julien, 11 décembre 2026).
+  sallesMasquees: new Set(lireSalles(memoire.lire("salles-masquees"))),
   jour: null,
   texteFilm: "",
   texteSalle: "",
@@ -691,6 +694,12 @@ async function afficherSeances({ sansCharger = false } = {}) {
     ? `${libelleJour(etat.jour, auj).long} : ${nbFilms} film${nbFilms > 1 ? "s" : ""}, ${gardees.length} séance${gardees.length > 1 ? "s" : ""} ${ouNommes ? ouNommes : cherche && !etat.tous && cinemasEnPlus().length ? `dans ${nbAvec} cinéma${nbAvec > 1 ? "s" : ""}` : etat.tous ? `dans ${cherche ? nbAvec : salles.length} cinéma${(cherche ? nbAvec : salles.length) > 1 ? "s" : ""} de Paris et d'à côté` : cherche && nbAvec < salles.length ? `dans ${nbAvec} de tes ${salles.length} salles` : `dans tes ${salles.length > 1 ? `${salles.length} salles` : "salle"}`}${passees ? ` (${passees} déjà commencée${passees > 1 ? "s" : ""}, masquée${passees > 1 ? "s" : ""})` : ""}.${sansTrajets ? " Temps de trajet indisponibles : seuls les enchaînements dans une même salle sont proposés." : ""}${texteMasques}${texteVF}`
     : "";
 
+  // vue Par salle : la phrase près des filtres compte aussi les cinémas masqués ce jour-là, avec de quoi tout réafficher
+  const nbSallesMasquees = etat.vue === "salle" ? [...new Set(gardees.map(s => s.cinema))].filter(id => etat.sallesMasquees.has(id)).length : 0;
+  $("note-filtres").innerHTML = nbSallesMasquees
+    ? `Les filtres et ${nbSallesMasquees > 1 ? `les ${nbSallesMasquees} cinémas masqués` : "le cinéma masqué"} peuvent cacher des séances. <button type="button" class="lien-jour" data-afficher-tout>Tout réafficher</button>`
+    : "Les filtres peuvent cacher des séances.";
+
   dessinerJournee(chaine);
   majBarreJournee(chaine);
   $("aide-liste").hidden = !gardees.length || chaine.length > 0;
@@ -748,18 +757,27 @@ const etiquetteRubrique = (f) => { const e = ETIQUETTES[rubriqueFilm(f, etat.jou
 // montrées, ni en pastille (demande de Julien, 7 décembre 2026 : pas de défilement inutile) ; une phrase près des filtres
 // prévient qu'ils peuvent cacher des séances.
 function vueParSalle(seances, salles, chaine) {
-  const liste = parCinema(seances, salles, { sansVides: true });
+  const liste = parCinema(seances, salles, { sansVides: true }).map((c, i) => ({ ...c, id: `salle-${i}`, masquee: etat.sallesMasquees.has(c.cinema) }));
+  const visibles = liste.filter(c => !c.masquee);
+  // Chaque pastille mène à son cinéma ; sa petite croix masque les séances de ce cinéma (demande de Julien, 11 décembre 2026).
+  // La pastille d'un cinéma masqué reste à sa place, estompée : la toucher le réaffiche.
+  const pastille = (c) => {
+    const nom = nomCinema(c.cinema), court = echapper(nomCourt(nom));
+    return c.masquee
+      ? `<span class="pastille masquee"><button type="button" data-afficher-salle="${echapper(c.cinema)}" title="Réafficher ${echapper(nom)}" aria-label="Réafficher les séances de ${echapper(nom)}">${court}<span class="signe" aria-hidden="true">+</span></button></span>`
+      : `<span class="pastille${c === visibles[0] ? " courante" : ""}"><button type="button" data-aller="${c.id}"${c === visibles[0] ? ` aria-current="true"` : ""} title="${echapper(nom)}">${court}</button><button type="button" class="masquer" data-masquer-salle="${echapper(c.cinema)}" title="Masquer ce cinéma" aria-label="Masquer les séances de ${echapper(nom)}"><span aria-hidden="true">×</span></button></span>`;
+  };
   // la barre défile de côté ; des flèches (‹ ›) apparaissent du côté où il reste des salles (demande de Julien, 8 décembre 2026)
-  const barre = liste.length > 1 ? `<div class="barre-defile barre-cinemas" id="barre-cinemas">
+  const barre = liste.length > 1 || visibles.length < liste.length ? `<div class="barre-defile barre-cinemas" id="barre-cinemas">
     <button type="button" class="fleche gauche" data-defile="-1" aria-label="Cinémas précédents" tabindex="-1"><span>‹</span></button>
-    <nav class="pastilles-salles" id="pastilles-salles" aria-label="Aller à un cinéma">${liste.map((c, i) =>
-    `<button type="button" data-aller="salle-${i}"${i === 0 ? ` aria-current="true"` : ""} title="${echapper(nomCinema(c.cinema))}">${echapper(nomCourt(nomCinema(c.cinema)))}</button>`).join("")}</nav>
+    <nav class="pastilles-salles" id="pastilles-salles" aria-label="Aller à un cinéma, ou le masquer">${liste.map(pastille).join("")}</nav>
     <button type="button" class="fleche droite" data-defile="1" aria-label="Cinémas suivants" tabindex="-1"><span>›</span></button>
   </div>` : "";
-  return barre + liste.map((c, i) => {
+  if (!visibles.length) return barre + `<p class="vide">${liste.length > 1 ? "Tous les cinémas de ce jour sont masqués." : "Ce cinéma est masqué."} Touche une pastille estompée pour le réafficher, ou <button type="button" class="lien-jour" data-afficher-tout>réaffiche tout</button>.</p>`;
+  return barre + visibles.map((c) => {
     const cine = etat.parId.get(c.cinema);
     return `
-    <section class="cinema${barre ? " avec-pastilles" : ""}" id="salle-${i}" data-cinema="${echapper(c.cinema)}">
+    <section class="cinema${barre ? " avec-pastilles" : ""}" id="${c.id}" data-cinema="${echapper(c.cinema)}">
       <h2>${echapper(nomCinema(c.cinema))} <small>${echapper(lieuCinema(cine))}</small></h2>
       ${c.films.map(f => `
         <article class="film compact">
@@ -773,6 +791,18 @@ function vueParSalle(seances, salles, chaine) {
     </section>`;
   }).join("");
 }
+
+// masquer ou réafficher un cinéma (vue Par salle) : la barre des pastilles garde sa position de défilement
+function changerSallesMasquees(maj, { allerA = null } = {}) {
+  maj(etat.sallesMasquees);
+  memoire.ecrire("salles-masquees", JSON.stringify([...etat.sallesMasquees]));
+  const avant = $("pastilles-salles")?.scrollLeft || 0;
+  afficherSeances({ sansCharger: true });
+  const piste = $("pastilles-salles");
+  if (piste) { piste.style.scrollBehavior = "auto"; piste.scrollLeft = avant; piste.style.scrollBehavior = ""; }
+  if (allerA) document.querySelector(`#programme section.cinema[data-cinema="${CSS.escape(allerA)}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+$("note-filtres").addEventListener("click", (ev) => { if (ev.target.closest("[data-afficher-tout]")) changerSallesMasquees(m => m.clear()); });
 
 // petit message en bas de l'écran après un ajout ou un retrait
 let minuteurToast = null;
@@ -843,9 +873,14 @@ function suivrePastilles() {
   sections.forEach((sec, k) => { if (sec.getBoundingClientRect().top <= limite) i = k; });
   // tout en bas de la page, la dernière salle
   if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) i = sections.length - 1;
-  const boutons = barre.querySelectorAll("button");
-  boutons.forEach((b, k) => b.toggleAttribute("aria-current", k === i));
-  const b = boutons[i];
+  const id = sections[i]?.id;
+  let b = null;
+  barre.querySelectorAll("[data-aller]").forEach(x => {
+    const oui = x.dataset.aller === id;
+    x.toggleAttribute("aria-current", oui);
+    x.parentElement.classList.toggle("courante", oui);
+    if (oui) b = x.parentElement;
+  });
   if (b && (b.offsetLeft < barre.scrollLeft + 40 || b.offsetLeft + b.offsetWidth > barre.scrollLeft + barre.clientWidth - 40)) barre.scrollLeft = b.offsetLeft - 48;
 }
 window.addEventListener("scroll", () => { if (!suiviPastilles) suiviPastilles = requestAnimationFrame(() => { suiviPastilles = 0; suivrePastilles(); majBarres(); }); }, { passive: true });
@@ -915,6 +950,16 @@ function retablirDefilement(repere) {
   window.scrollTo({ top: Math.max(0, window.scrollY + suivant.getBoundingClientRect().top - dessous) });
 }
 $("programme").addEventListener("click", (ev) => {
+  const masquer = ev.target.closest("[data-masquer-salle]");
+  if (masquer) {
+    const id = masquer.dataset.masquerSalle;
+    changerSallesMasquees(m => m.add(id));
+    toast(`« ${echapper(nomCourt(nomCinema(id)))} » est masqué. <button type="button" class="lien-toast" data-annuler-masque="${echapper(id)}">Annuler</button>`);
+    return;
+  }
+  const afficher = ev.target.closest("[data-afficher-salle]");
+  if (afficher) { const id = afficher.dataset.afficherSalle; changerSallesMasquees(m => m.delete(id), { allerA: id }); return; }
+  if (ev.target.closest("[data-afficher-tout]")) { changerSallesMasquees(m => m.clear()); return; }
   const aller = ev.target.closest("[data-aller]");
   if (aller) { $(aller.dataset.aller)?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
   const remettre = ev.target.closest("[data-remettre]");
@@ -995,7 +1040,9 @@ $("toast").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-annuler-vu]");
   if (b) { remettreVu(b.dataset.annulerVu); $("toast").hidden = true; return; }
   const e = ev.target.closest("[data-annuler-ecarte]");
-  if (e) { remettreEcarte(e.dataset.annulerEcarte); $("toast").hidden = true; }
+  if (e) { remettreEcarte(e.dataset.annulerEcarte); $("toast").hidden = true; return; }
+  const m = ev.target.closest("[data-annuler-masque]");
+  if (m) { const id = m.dataset.annulerMasque; changerSallesMasquees(x => x.delete(id), { allerA: id }); $("toast").hidden = true; }
 });
 
 // --- la journée : les séances épinglées du jour, retrouvées dans le programme du jour (une séance disparue du programme,

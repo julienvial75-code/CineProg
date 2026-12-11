@@ -41,7 +41,7 @@ body[data-genre=thriller] {
 [data-genre=thriller] .horaire.epinglee { box-shadow:0 0 12px #ff3d3d66; }
 [data-genre=thriller] .jours button { border-radius:3px; font-family:"Oswald",sans-serif; text-transform:uppercase; letter-spacing:.05em; background:transparent; }
 [data-genre=thriller] .jours button[aria-selected=true] { background:#ff3d3d; color:#0c0e13; box-shadow:0 0 14px #ff3d3d77; }
-[data-genre=thriller] .raccourcis-rubriques button, [data-genre=thriller] .pastilles-salles button { border-radius:3px; font-family:"Oswald",sans-serif; text-transform:uppercase; letter-spacing:.05em; background:transparent; }
+[data-genre=thriller] .raccourcis-rubriques button, [data-genre=thriller] .pastilles-salles .pastille { border-radius:3px; font-family:"Oswald",sans-serif; text-transform:uppercase; letter-spacing:.05em; background:transparent; }
 [data-genre=thriller] .etiquette-rubrique { border-radius:2px; font-family:"Oswald",sans-serif; text-transform:uppercase; letter-spacing:.05em; font-weight:500; }
 [data-genre=thriller] .journee, [data-genre=thriller] .carte { border-radius:4px; border-top:2px solid #ff3d3d; }
 [data-genre=thriller] .affiche { border-radius:2px; filter:saturate(.75) contrast(1.05); }
@@ -206,7 +206,7 @@ body[data-genre=western], body[data-genre=fantasy] { color-scheme: light; }
 [data-genre=western] .segment button[aria-pressed=true] { background:#a92f1c; color:#fff7ea; }
 [data-genre=western] .jours button { border-radius:3px; font-family:"Bitter",serif; background:#fbf1dc; border-color:#c9a978; }
 [data-genre=western] .jours button[aria-selected=true] { background:#3a2817; border-color:#3a2817; color:#f6e7c9; box-shadow: inset 0 -3px #a92f1c; }
-[data-genre=western] .raccourcis-rubriques button, [data-genre=western] .pastilles-salles button { border-radius:3px; font-family:"Bitter",serif; }
+[data-genre=western] .raccourcis-rubriques button, [data-genre=western] .pastilles-salles .pastille { border-radius:3px; font-family:"Bitter",serif; }
 [data-genre=western] .etiquette-rubrique { border-radius:2px; font-family:"Bitter",serif; }
 [data-genre=western] .cinema h2 { font-family:"Rye",serif; font-weight:400; color:#a92f1c; border-bottom:3px double #a92f1c; background:var(--fond); }
 [data-genre=western] .lieu, [data-genre=western] .etapes .etape .cine, [data-genre=western] .salle-ench { font-family:"Bitter",serif; }
@@ -244,7 +244,7 @@ body[data-genre=western], body[data-genre=fantasy] { color-scheme: light; }
 [data-genre=sf] .segment button[aria-pressed=true] { background:rgba(63,224,255,.12); color:#3fe0ff; }
 [data-genre=sf] .jours button { border-radius:2px; font-family:"Orbitron",sans-serif; font-size:.72rem; letter-spacing:.06em; text-transform:uppercase; background:rgba(13,22,42,.6); border-color:#1d3557; }
 [data-genre=sf] .jours button[aria-selected=true] { background:transparent; color:#3fe0ff; border-color:#3fe0ff; box-shadow:0 0 12px #3fe0ff55, inset 0 0 10px #3fe0ff33; }
-[data-genre=sf] .raccourcis-rubriques button, [data-genre=sf] .pastilles-salles button { border-radius:2px; font-family:"Orbitron",sans-serif; font-size:.7rem; letter-spacing:.06em; text-transform:uppercase; background:transparent; }
+[data-genre=sf] .raccourcis-rubriques button, [data-genre=sf] .pastilles-salles .pastille { border-radius:2px; font-family:"Orbitron",sans-serif; font-size:.7rem; letter-spacing:.06em; text-transform:uppercase; background:transparent; }
 [data-genre=sf] .etiquette-rubrique { border-radius:1px; font-family:"Orbitron",sans-serif; font-size:.62rem; letter-spacing:.08em; text-transform:uppercase; }
 [data-genre=sf] .titre-page h1 { font-size:1.25rem; }
 [data-genre=sf] .cinema h2 { font-family:"Orbitron",sans-serif; font-weight:600; letter-spacing:.08em; text-transform:uppercase; font-size:.95rem; color:#ff5468; border-bottom:1px solid #ff546866; background:#060a15; text-shadow:0 0 12px #ff546855; }
@@ -289,7 +289,7 @@ body[data-genre=western], body[data-genre=fantasy] { color-scheme: light; }
 [data-genre=fantasy] .segment button[aria-pressed=true] { background:#7d1f2c; color:#fbf3e0; }
 [data-genre=fantasy] .jours button { border-radius:2px; font-family:"Cinzel",serif; background:#f8efd8; border-color:#cbb282; }
 [data-genre=fantasy] .jours button[aria-selected=true] { background:#7d1f2c; border-color:#a98326; color:#fbf3e0; box-shadow:0 0 0 2px #f8efd8, 0 0 0 3px #a98326; }
-[data-genre=fantasy] .raccourcis-rubriques button, [data-genre=fantasy] .pastilles-salles button { border-radius:2px; font-family:"Cinzel",serif; }
+[data-genre=fantasy] .raccourcis-rubriques button, [data-genre=fantasy] .pastilles-salles .pastille { border-radius:2px; font-family:"Cinzel",serif; }
 [data-genre=fantasy] .etiquette-rubrique { border-radius:2px; font-family:"Cinzel",serif; font-weight:600; }
 [data-genre=fantasy] .cinema h2 { color:#7d1f2c; background:var(--fond); border-bottom:1px solid #a98326; }
 [data-genre=fantasy] .corps h3 { font-family:"Cinzel",serif; font-weight:700; font-size:1.08rem; }

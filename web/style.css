@@ -558,13 +558,30 @@ body:has(.panneau[open]) { overflow: hidden; }
   padding: 6px 0 8px; height: 46px; box-sizing: border-box;
 }
 .pastilles-salles::-webkit-scrollbar { display: none; }
-.pastilles-salles button {
-  flex: 0 0 auto; white-space: nowrap; border: 1px solid var(--bord); background: var(--carte); color: inherit;
-  border-radius: 999px; padding: 4px 12px; font-weight: 600; font-size: 0.9rem;
+/* chaque pastille : le nom (mène au cinéma) et une petite croix (masque ses séances) ; un cinéma masqué garde sa pastille,
+   estompée et en pointillés, qu'on touche pour le réafficher (demande de Julien, 11 décembre 2026) */
+.pastilles-salles .pastille {
+  flex: 0 0 auto; display: inline-flex; align-items: stretch; white-space: nowrap; border: 1px solid var(--bord);
+  background: var(--carte); color: inherit; border-radius: 999px; font-weight: 600; font-size: 0.9rem; overflow: hidden;
 }
-.pastilles-salles button:hover { border-color: var(--accent); color: var(--accent); }
-#programme .pastilles-salles button[aria-current] { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); }
+.pastilles-salles .pastille button {
+  border: 0; background: none; color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit;
+  border-radius: 0; padding: 4px 4px 4px 12px; white-space: nowrap;
+}
+.pastilles-salles .pastille:hover { border-color: var(--accent); }
+.pastilles-salles .pastille button:hover { color: var(--accent); }
+.pastilles-salles .pastille .masquer {
+  padding: 0 10px 0 6px; min-width: 30px; font-size: 1.05rem; line-height: 1; font-weight: 400; opacity: .55;
+}
+.pastilles-salles .pastille .masquer:hover, .pastilles-salles .pastille .masquer:focus-visible { opacity: 1; }
+#programme .pastilles-salles .pastille.courante { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); }
+#programme .pastilles-salles .pastille.courante button:hover { color: inherit; }
+.pastilles-salles .pastille.masquee { opacity: .45; border-style: dashed; background: transparent; }
+.pastilles-salles .pastille.masquee button { padding-right: 12px; text-decoration: line-through; text-decoration-thickness: 1px; }
+.pastilles-salles .pastille.masquee:hover { opacity: .8; }
+.pastilles-salles .pastille.masquee .signe { display: inline-block; margin-left: 6px; text-decoration: none; font-weight: 400; }
 .pastilles-salles small { color: inherit; opacity: .6; font-weight: 400; }
+.outils .note-filtres .lien-jour { font-size: inherit; font-style: normal; padding: 0 0 0 4px; }
 .cinema.avec-pastilles { scroll-margin-top: calc(var(--h-entete) + var(--h-jours) + 47px); }
 .cinema.avec-pastilles h2 { top: calc(var(--h-entete) + var(--h-jours) + 47px); }
 
