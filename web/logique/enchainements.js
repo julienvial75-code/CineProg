@@ -59,7 +59,9 @@ export const finSeance = (s, reglages = REGLAGES_DEFAUT) => { const p = plageSea
 
 export const memeSeance = (a, b) => a.film === b.film && a.heure === b.heure && a.cinema === b.cinema && a.jour === b.jour;
 // Cette séance tient-elle avec les séances déjà choisies ce jour-là ? { etat: "libre" | "serre" | "conflit", avec, ecart, trajet }
-//   conflit : les films se chevauchent, même en arrivant pendant les pubs ;
+//   conflit : les films se chevauchent, même en arrivant pendant les pubs (cause « chevauche »), ou le trajet entre les deux
+//     cinémas fait arriver après la fin des pubs tolérée (cause « trajet », seulement quand le trajet est connu) ;
+//     apres : true si la séance vérifiée vient après l'autre ;
 //   serre : on arrive pendant les pubs, ou le trajet ne laisse pas le temps d'arriver à l'heure ;
 //   ecart : minutes d'avance à l'arrivée, trajet déduit (négatif : en retard sur l'heure de la séance).
 export function verifierSeance(s, choisies, { trajets, reglages = REGLAGES_DEFAUT } = {}) {
@@ -68,9 +70,14 @@ export function verifierSeance(s, choisies, { trajets, reglages = REGLAGES_DEFAU
   for (const o of choisies || []) {
     if (o.jour !== s.jour || memeSeance(o, s)) continue;
     const po = plageSeance(o, reglages);
-    const [avant, apres, cAvant, cApres] = plage.debut <= po.debut ? [plage, po, s.cinema, o.cinema] : [po, plage, o.cinema, s.cinema];
-    if (apres.debut + reglages.retardTolere < avant.fin) return { etat: "conflit", avec: o };
-    const trajet = trajets?.tempsTrajet(cAvant, cApres) ?? (cAvant === cApres ? 0 : reglages.trajetInconnu);
+    const sAvant = plage.debut <= po.debut;
+    const [avant, apres, cAvant, cApres] = sAvant ? [plage, po, s.cinema, o.cinema] : [po, plage, o.cinema, s.cinema];
+    if (apres.debut + reglages.retardTolere < avant.fin) return { etat: "conflit", cause: "chevauche", avec: o, apres: !sAvant };
+    const connu = trajets?.tempsTrajet(cAvant, cApres) ?? (cAvant === cApres ? 0 : null);
+    // trajet connu : arriver plus de retardTolere minutes après l'heure de la séance suivante, c'est rater le début du film
+    if (connu != null && avant.fin + connu > apres.debut + reglages.retardTolere)
+      return { etat: "conflit", cause: "trajet", avec: o, apres: !sAvant, trajet: connu, ecart: apres.debut - avant.fin - connu };
+    const trajet = connu ?? reglages.trajetInconnu;
     const ecart = apres.debut - avant.fin - trajet;
     if (ecart < 0 && pire.etat === "libre") pire = { etat: "serre", avec: o, ecart, trajet };
   }

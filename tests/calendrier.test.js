@@ -58,7 +58,8 @@ test("chevauchements et enchaînements serrés signalés dans la journée", () =
   const sansPubs = seancesDuJour(basculerEpingle(basculerEpingle({}, s("a", "18:00")), s("c", "20:00", AUJ, { cinema: "C0050" })), AUJ, { trajets, reglages: completerReglages({ pendantPubs: false }) });
   assert.deepEqual(sansPubs.map(x => x.etat), ["serre", "serre"]);
   const retard = seancesDuJour(basculerEpingle(basculerEpingle({}, s("a", "18:00")), s("c", "19:55", AUJ, { cinema: "C0050" })), AUJ, { trajets });
-  assert.deepEqual(retard.map(x => x.etat), ["serre", "serre"]);
+  // arrivée 20:10 à une séance de 19:55 : le film a commencé (plus de 10 min de retard), impossible
+  assert.deepEqual(retard.map(x => [x.etat, x.conflit?.cause]), [["conflit", "trajet"], ["conflit", "trajet"]]);
   const ok = seancesDuJour(basculerEpingle(basculerEpingle({}, s("a", "18:00")), s("c", "20:30", AUJ, { cinema: "C0050" })), AUJ, { trajets });
   assert.deepEqual(ok.map(x => x.etat), ["libre", "libre"]);
 });

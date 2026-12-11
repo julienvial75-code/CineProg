@@ -76,14 +76,15 @@ export const nbAVenir = (epingles, aujourdhui) => Object.entries(epingles).filte
 
 // Séances d'un jour, chacune avec son état par rapport aux autres du même jour :
 // { ...séance, jour, etat: "libre" | "serre" | "conflit", avec } :
-//   conflit : deux films se chevauchent, même en arrivant pendant les pubs (verifierSeance) ;
+//   conflit : deux films se chevauchent, même en arrivant pendant les pubs, ou le trajet entre eux est trop long
+//   (verifierSeance, détail dans conflit) ;
 //   serre : l'attente avec la séance voisine, trajet compris, sort des règles choisies (arrivée en retard, ou pendant les
 //   pubs alors qu'on ne l'accepte pas). Arriver pendant les pubs quand on l'a accepté n'est pas signalé.
 export function seancesDuJour(epingles, jour, { trajets, reglages = REGLAGES_DEFAUT } = {}) {
   const l = trier(epingles[jour] || []).map(x => ({ ...x, jour })), min = bornesAttente(reglages).min;
   return l.map((s, i) => {
     const v = verifierSeance(s, l, { trajets, reglages });
-    if (v.etat === "conflit") return { ...s, etat: "conflit", avec: v.avec };
+    if (v.etat === "conflit") return { ...s, etat: "conflit", avec: v.avec, conflit: v };
     for (const o of [l[i - 1], l[i + 1]].filter(Boolean)) {
       const [a, b] = o === l[i - 1] ? [o, s] : [s, o];
       const trajet = trajets?.tempsTrajet(a.cinema, b.cinema) ?? (a.cinema === b.cinema ? 0 : reglages.trajetInconnu);

@@ -59,6 +59,13 @@ test("vérification d'une séance face aux séances déjà choisies", () => {
   const v = verifierSeance(s("b", BERCY, "20:05"), [choisie], { trajets });
   assert.equal(v.etat, "serre"); assert.equal(v.trajet, 20); assert.equal(v.ecart, -10);
   assert.equal(verifierSeance(s("b", HALLES, "19:00", 100, "2026-12-03"), [choisie]).etat, "libre");
+  // cas signalé par Julien : fin 19:55 aux Halles, séance à 19:45 à Beaubourg (15 min de trajet) : arrivée 20:10, 25 min après
+  // l'heure, le film a commencé. Avant, seul le chevauchement sans trajet comptait (19:45 + 10 ≥ 19:55) : rien n'était barré.
+  const loin = verifierSeance(s("b", BEAUBOURG, "19:45"), [choisie], { trajets });
+  assert.deepEqual([loin.etat, loin.cause, loin.apres, loin.trajet, loin.ecart], ["conflit", "trajet", true, trajets.tempsTrajet(HALLES, BEAUBOURG), 19 * 60 + 45 - (19 * 60 + 55) - trajets.tempsTrajet(HALLES, BEAUBOURG)]);
+  assert.equal(verifierSeance(choisie, [s("b", BEAUBOURG, "19:45")], { trajets }).apres, false);   // vu depuis l'autre séance
+  assert.equal(verifierSeance(s("b", AILLEURS, "19:45"), [choisie], { trajets }).etat, "serre");   // trajet inconnu : pas barrée
+  assert.equal(verifierSeance(s("b", HALLES, "19:00"), [choisie]).cause, "chevauche");
 });
 
 test("réglages : attente maximale bornée de 20 à 90 min", () => {
