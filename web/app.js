@@ -361,6 +361,14 @@ const cleSeance = (s) => `${s.cinema}|${s.film}|${s.heure}`;
 const enregistrerSoirees = () => { memoire.ecrire("soirees", JSON.stringify(etat.soirees)); majCompteur(); };
 const enregistrerVus = () => memoire.ecrire("vus", JSON.stringify(etat.vus));
 const enregistrerEcartes = () => memoire.ecrire("ecartes", JSON.stringify(etat.ecartes));
+// Pourquoi une séance ne tient pas avec une autre de la journée (résultat « conflit » de verifierSeance) :
+// { court } sur le bouton de l'horaire, { long } au survol et dans l'alerte du panneau.
+function motifConflit(c) {
+  const t = c.avec?.titre || "une séance de ta journée", h = c.avec?.heure ? ` (${c.avec.heure})` : "";
+  if (c.cause === "trajet") return { court: `pas le temps ${c.apres ? "après" : "avant"} ${t}`,
+    long: `pas le temps ${c.apres ? "après" : "avant"} ${t}${h} : ${c.trajet} min de trajet, arrivée ${-c.ecart} min après l'heure de la séance` };
+  return { court: `pendant ${t}`, long: `chevauche ${t}${h}` };
+}
 const texteAttente = (a) => a < 0 ? `arrivée pendant les pubs, ${-a} min après l'heure` : a === 0 ? "arrivée pile à l'heure" : `${a} min d'attente`;
 const texteLien = (l) => `${l.trajet ? `${l.trajet} min de trajet · ` : "sur place · "}${texteAttente(l.attente)}`;
 const debutFin = (s) => { const f = finSeance(s, etat.reglages); return `${echapper(s.heure)}${f ? `–${f}` : ""}`; };
@@ -575,9 +583,9 @@ function horaire(s, chaine) {
   const conflit = !ep && chaine.length ? verifierSeance(s, chaine, { trajets: etat.trajets, reglages: etat.reglages }) : null;
   const etiquettes = [s.v, s.f, s.ap ? "Avant-première" : null].filter(Boolean);
   const raison = s.raison ? (s.raison.type === "empechement" ? `pendant « ${s.raison.texte} »` : s.raison.texte) : null;
-  const pendant = conflit?.etat === "conflit" ? `pendant ${conflit.avec.titre || "une séance de ta journée"}` : null;
+  const motif = conflit?.etat === "conflit" ? motifConflit(conflit) : null, pendant = motif?.court;
   const titre = [ep ? "Dans ta journée : touche pour la retirer" : "Touche pour l'ajouter à ta journée",
-    raison ? `pas dans tes créneaux : ${raison}` : null, pendant ? `chevauche ${conflit.avec.titre || "une séance de ta journée"} (${conflit.avec.heure})` : null,
+    raison ? `pas dans tes créneaux : ${raison}` : null, motif?.long,
     s.n ? "séance de nuit, après minuit" : null, fin ? `fin vers ${fin}` : "durée inconnue"].filter(Boolean).join(" · ");
   const classes = ["horaire", s.n && "nuit", s.raison && "hors", ep && "epinglee", pendant && "chevauche"].filter(Boolean).join(" ");
   return `<button type="button" class="${classes}" data-epingler="${echapper(cleEpingle(s))}" aria-pressed="${ep}" title="${echapper(titre)}"
@@ -940,7 +948,7 @@ $("programme").addEventListener("click", (ev) => {
   const conflit = !avant && seancesDuJour(etat.soirees, s.jour, { trajets: etat.trajets, reglages: etat.reglages }).find(x => cleEpingle(x) === cleEpingle(s) && x.etat === "conflit");
   afficherSeances({ sansCharger: true });
   if (avant) toast(`Retirée de ta journée : ${echapper(s.titre)} à ${echapper(s.heure)}.`);
-  else { etat.alerte = conflit ? `${s.titre} (${s.heure}) chevauche ${conflit.avec.titre || "une autre séance"} (${conflit.avec.heure}).` : ""; ouvrirPanneau(); }
+  else { etat.alerte = conflit ? `${s.titre} (${s.heure}) : ${motifConflit(conflit.conflit).long}.` : ""; ouvrirPanneau(); }
 });
 $("programme").addEventListener("error", (ev) => {
   const img = ev.target;
@@ -1503,7 +1511,8 @@ function celluleJour(j, seances, auj) {
 }
 function blocSeance(s, j) {
   const fin = finSeance(s, etat.reglages), resa = lienReservation(s);
-  const alerte = s.etat === "conflit" ? `<b class="alerte">Chevauche ${echapper(s.avec?.titre || "une autre séance")}</b>`
+  const alerte = s.etat === "conflit" ? `<b class="alerte">${s.conflit?.cause === "trajet" ? `Pas le temps ${s.conflit.apres ? "après" : "avant"} ${echapper(s.avec?.titre || "une autre séance")}`
+      : `Chevauche ${echapper(s.avec?.titre || "une autre séance")}`}</b>`
     : s.etat === "serre" ? `<b class="alerte douce">Enchaînement serré</b>` : "";
   return `<article class="seance-cal ${s.etat}">
     <p class="heure">${echapper(s.heure)}${fin ? `–${fin}` : ""}${s.v ? ` <i>${echapper(s.v)}</i>` : ""}</p>
