@@ -9,6 +9,7 @@ rules_version = '2';
 //   etat/releve                        date et bilan des derniers relevés (« horaires mis à jour le… »)
 //   trajets/paris                      temps de trajet entre cinémas (calcul mensuel, releve/trajets.js)
 //   utilisateurs/{uid}                 copie des réglages d'un compte : { donnees: { cle: { v, t } }, majLe } (web/logique/synchro.js)
+//   etat/nouveautes                    nouveaux films de la semaine, salle par salle (fenêtre « Quoi de neuf »)
 //   systeme/…                          interne au relevé, illisible depuis le site
 service cloud.firestore {
   match /databases/{database}/documents {

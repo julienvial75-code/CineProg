@@ -21,6 +21,8 @@
 //   etat/versions                { doubles: [idFilm], majLe } : films proposés aussi en VO dans Paris, pour le filtre VO du site
 //   jours/{AAAA-MM-JJ}           toutes les salles d'un jour en un document, pour la case « Tous les cinémas » (web/logique/tous.js)
 //   etat/films                   index compact de toutes les séances, pour la barre des jours du site (web/logique/index-films.js)
+//   etat/nouveautes              nouveaux films de la semaine, salle par salle, pour la fenêtre « Quoi de neuf » (web/logique/nouveautes.js)
+//   systeme/nouveautes           programme de la semaine relevée et de la précédente, salle par salle (privé)
 //   systeme/releve               { aRelire: [{ c, j, n }] } : jours à relire par les passages quotidiens (privé)
 import { appendFileSync } from "node:fs";
 import { CINEMAS } from "./cinemas.js";
@@ -28,6 +30,7 @@ import { UA_ALLOCINE, lireJour } from "./allocine.js";
 import { filmsDoubles } from "../web/logique/versions.js";
 import { agregerParJour, tenirDansLaLimite } from "../web/logique/tous.js";
 import { indexerFilms, tenirIndexDansLaLimite } from "../web/logique/index-films.js";
+import { joursDeLaSemaine, programmeDeLaSemaine, referencePour, calculerNouveautes } from "../web/logique/nouveautes.js";
 import { HORIZON, plusJours, isoParis, joursComplet, semaineVisee, bilanComplet, aLireQuotidien, bilanQuotidien, refusRienDePublie, nouveauxCinemas, joursLointain, bilanLointain, ecartsOffi, PART_ECART } from "./plan.js";
 import { SALLES_OFFI, UA_OFFI, urlOffi, compterSeancesOffi } from "./offi.js";
 
@@ -218,16 +221,37 @@ async function effacerPasses() {
 // n'écarte que leur VF, même dans une salle qui ne les donne qu'en VF (web/logique/versions.js)
 // Même lecture, sans coût de plus : un document par jour qui réunit toutes les salles (jours/{AAAA-MM-JJ}), pour la case
 // « Tous les cinémas » du site (une lecture au lieu d'une par cinéma). Environ 30 écritures par passage.
+let seancesLues = [];      // séances à venir lues par ecrireVersions (servent aussi aux nouveautés de ecrireNouveautes)
 async function ecrireVersions() {
   if (DRY_RUN) return 0;
   const snap = await db.collection("seances").where("jour", ">=", aujourdhui).select("cinema", "jour", "films").get();
   const docs = snap.docs.map(d => d.data());
+  seancesLues = docs;
   const doubles = [...filmsDoubles(docs)].sort();
   await db.collection("etat").doc("versions").set({ doubles, majLe: Timestamp.fromDate(new Date()) });
   await ecrireJours(docs);
   await ecrireIndexFilms(docs);
   return doubles.length;
 }
+// « Quoi de neuf » (web/logique/nouveautes.js) : le programme de la semaine relevée est gardé salle par salle, et comparé à
+// celui de la semaine d'avant. amorcer (mode agreger) : ne fait que garder le programme, et seulement si rien n'est encore gardé.
+async function ecrireNouveautes(docs, semaine, { amorcer = false } = {}) {
+  if (DRY_RUN || !semaine) return;
+  const ref = db.collection("systeme").doc("nouveautes");
+  const garde = (await ref.get()).data() || null;
+  if (amorcer && garde) return;
+  const jours = joursDeLaSemaine(semaine);
+  const programme = programmeDeLaSemaine(docs, jours);
+  const reference = amorcer ? null : referencePour(garde, semaine);
+  const majLe = Timestamp.fromDate(new Date());
+  await ref.set({ semaine, programme, reference, majLe });
+  if (!reference) { noter(`Nouveautés : programme de la semaine du ${semaine} gardé (${Object.keys(programme).length} cinémas) ; pas de semaine précédente pour comparer.`); return; }
+  const films = calculerNouveautes(docs, jours, reference.programme);
+  await db.collection("etat").doc("nouveautes").set({ semaine, reference: reference.semaine, films, majLe });
+  const parSalle = films.reduce((n, f) => n + Object.keys(f.c).length, 0);
+  noter(`Nouveautés de la semaine du ${semaine} (par rapport à celle du ${reference.semaine}) : ${films.length} films, ${parSalle} arrivées en salle, ${Math.round(JSON.stringify(films).length / 1000)} Ko.`);
+}
+
 // Barre des jours du site : toutes les séances en un document compact (etat/films, une écriture par passage, lue une fois par visite).
 async function ecrireIndexFilms(docs) {
   const jours = Array.from({ length: HORIZON + 1 }, (_, k) => plusJours(aujourdhui, k));
@@ -314,6 +338,8 @@ if (MODE === "controle") {
 if (MODE === "agreger") {
   if (DRY_RUN) { noter("Essai à blanc : rien à faire en mode agreger."); finir(0); }
   const n = await ecrireVersions();
+  const etat = (await etatRef.get()).data() || {};
+  if (etat.complet?.termine) await ecrireNouveautes(seancesLues, etat.complet.semaine, { amorcer: true });
   noter(`Documents « Tous les cinémas » réécrits pour ${HORIZON + 1} jours ; ${n} films proposés en VO et en VF.`);
   finir(0);
 }
@@ -349,6 +375,7 @@ if (MODE === "complet") {
   await ecrire([...aEcrire].filter(k => !ecrits.has(k)), r.lus);
   const efface = await effacerPasses();
   const nbDoubles = await ecrireVersions();
+  await ecrireNouveautes(seancesLues, semaine);
   const manques = [...r.lus].filter(([, x]) => x.echec).map(([k]) => k);   // (après classerRefus : les refus « rien de publié » n'y sont plus)
   if (!DRY_RUN) {
     const lot = db.batch();

@@ -8,6 +8,7 @@
 //   etat/versions              les films proposés aussi en VO dans Paris (filtre VO)
 //   jours/{AAAA-MM-JJ}         toutes les salles d'un jour en un document (case « Tous les cinémas », web/logique/tous.js)
 //   etat/films                 toutes les séances en un document compact (barre des jours, web/logique/index-films.js)
+//   etat/nouveautes            les nouveaux films de la semaine, salle par salle (fenêtre « Quoi de neuf », web/logique/nouveautes.js)
 import { CONFIG } from "./config.js";
 import { deplierJour } from "./logique/tous.js";
 import { indexValide } from "./logique/index-films.js";
@@ -178,4 +179,22 @@ export async function chargerIndexFilms() {
   if (indexValide(c.index)) return c.index;
   indexEnCours ??= lireDoc("etat/films").then(({ v, films = [] }) => { c.index = { v, films }; garder(); return c.index; }).catch(() => null);
   return indexEnCours;
+}
+
+// Dernier relevé (etat/releve, déjà lu une fois par visite) : sert à savoir s'il y a une fenêtre « Quoi de neuf » à montrer.
+export const etatReleve = () => lireReleve();
+
+// « Quoi de neuf » : les nouveautés de la semaine relevée (etat/nouveautes, écrit par le passage complet du mardi), lues
+// seulement quand la fenêtre est à montrer (une fois par appareil et par semaine) ou rouverte, et gardées dans la copie locale.
+// null si le document manque ou ne correspond pas à la semaine demandée ; erreur si la base ne répond pas.
+export async function chargerNouveautes(semaine) {
+  const c = await copie();
+  if (c.nouveautes?.semaine !== semaine) {
+    let doc;
+    try { doc = await lireDoc("etat/nouveautes"); } catch (e) { if (e.status === 404) return null; throw e; }
+    const { semaine: s, reference, films = [] } = doc;
+    c.nouveautes = { semaine: s, reference, films };
+    garder();
+  }
+  return c.nouveautes?.semaine === semaine ? c.nouveautes : null;
 }
