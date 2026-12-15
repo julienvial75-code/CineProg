@@ -143,3 +143,12 @@ test("rythme lu : semaine finie oubliée, valeurs abîmées remplacées", () => 
   assert.equal(r.semaines["2026-12-09"].dimanche, 4);
   assert.deepEqual(lireRythme("{").base, RYTHME_DEFAUT);
 });
+
+import { semaineParDefaut } from "../web/logique/semaine.js";
+test("le mardi après le relevé complet, la page s'ouvre sur la semaine suivante (bug du 15 déc. 2026)", () => {
+  const mardi = semainesProposees("2026-12-15", "2026-12-16");
+  assert.equal(mardi.length, 2);
+  assert.equal(semaineParDefaut(mardi), "2026-12-16");
+  assert.equal(semaineParDefaut(semainesProposees("2026-12-15", "2026-12-09")), "2026-12-09");   // relevé pas encore passé
+  assert.equal(semaineParDefaut(semainesProposees("2026-12-16", "2026-12-16")), "2026-12-16");   // mercredi : la nouvelle semaine
+});

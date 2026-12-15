@@ -29,6 +29,9 @@ export function semainesProposees(aujourdhui, semaineComplete = null) {
     res.push({ id: suivant, jours: joursEntre(suivant, plusJours(suivant, 6)), suivante: true });
   return res;
 }
+// Semaine montrée à l'ouverture : la suivante dès qu'elle est proposée (le mardi après le relevé complet, il ne reste que la
+// journée du mardi dans la semaine en cours), sinon celle en cours. Bug du 15 déc. 2026 : la page restait sur « Cette semaine ».
+export const semaineParDefaut = (semaines) => (semaines.find(x => x.suivante) || semaines[0]).id;
 
 // Films de la période, tirés de l'index compact (etat/films). options :
 //   salles : mes salles (identifiants) ; masques : Set des films à ne pas proposer (vus, écartés) ;

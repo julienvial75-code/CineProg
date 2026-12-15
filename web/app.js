@@ -19,7 +19,7 @@ import {
 } from "./logique/programme.js";
 import { parRubrique, rubriqueFilm } from "./logique/rubriques.js";
 import { programmerSemaine, PREFERENCES, CONDITIONS, MODES_REPARTITION, lireReglagesProgrammation, basculerPreference, reglerPreference, monterPreference, conditionValide, conditionsUtiles } from "./logique/programmation.js";
-import { semainesProposees, filmsDeLaSemaine, lireEnvies, basculerEnvie, lireRythme, rythmeDeLaSemaine, semaineModifiee, changerRythme, revenirALaBase, garderCommeBase, RYTHME_MAX } from "./logique/semaine.js";
+import { semainesProposees, semaineParDefaut, filmsDeLaSemaine, lireEnvies, basculerEnvie, lireRythme, rythmeDeLaSemaine, semaineModifiee, changerRythme, revenirALaBase, garderCommeBase, RYTHME_MAX } from "./logique/semaine.js";
 import { installerChoixDecor, appliquerDecor } from "./decor.js";
 import { poserCitation } from "./citations.js";
 
@@ -94,6 +94,7 @@ const etat = {
   rythme: lireRythme(memoire.lire("rythme"), isoJour(new Date())),   // nombre maximum de films par jour (réglage de base, semaines)
   programmation: lireReglagesProgrammation(memoire.lire("programmation")),   // préférences et conditions de la Programmation automatique
   semaine: null,
+  semaineChoisie: false,    // vrai quand on a touché « Cette semaine » / « Semaine suivante »
   texteSemaine: "",
   revoir: false,            // « Revoir les films masqués » : ne plus masquer les films vus, écartés ni ceux programmés un autre jour
   plusIdees: false,         // montrer toutes les idées de programmes, pas seulement les 2 premières
@@ -1211,7 +1212,8 @@ function epinglesDeLaSemaine(jours) {
 async function afficherSemaine() {
   const auj = aujourdhui();
   const semaines = semainesProposees(auj, semaineCompletePubliee);
-  if (!semaines.some(x => x.id === etat.semaine)) etat.semaine = semaines[0].id;
+  // la semaine choisie à la main reste ; sinon la suivante dès qu'elle est relevée
+  if (!etat.semaineChoisie || !semaines.some(x => x.id === etat.semaine)) etat.semaine = semaineParDefaut(semaines);
   const semaine = semaines.find(x => x.id === etat.semaine);
   const seg = $("segment-semaine");
   seg.hidden = semaines.length < 2;
@@ -1498,7 +1500,7 @@ $("vue-semaine").addEventListener("change", (ev) => {
 });
 $("vue-semaine").addEventListener("click", (ev) => {
   const sem = ev.target.closest("[data-semaine]");
-  if (sem) { etat.semaine = sem.dataset.semaine; afficherSemaine(); return; }
+  if (sem) { etat.semaine = sem.dataset.semaine; etat.semaineChoisie = true; afficherSemaine(); return; }
   const aller = ev.target.closest("[data-aller]");
   if (aller) $(aller.dataset.aller)?.scrollIntoView({ behavior: "smooth", block: "start" });
 });
@@ -1855,8 +1857,16 @@ async function demarrer() {
   if (redirige) finirConnexionRedirigee();
   else if (connu) moduleCompte().catch(() => { compte.echec = true; majBoutonCompte(); messageCompte("Impossible de joindre ton compte pour le moment."); });
   quoiDeNeuf().catch(() => {});
-  semaineComplete().then(s => { semaineCompletePubliee = s; if (afficherJours()) afficherSeances(); }).catch(() => {});
+  // la page Programmer, si elle est déjà ouverte, apprend aussi qu'une semaine suivante est relevée (bug du 15 déc. 2026 : arrivé
+  // directement sur #semaine, on ne voyait jamais « Semaine suivante »)
+  semaineComplete().then(s => { semaineCompletePubliee = s; if (afficherJours()) afficherSeances(); if (!$("vue-semaine").hidden) afficherSemaine(); }).catch(() => {});
   const maj = await dernierReleve();
   if (maj) $("maj").textContent = `Horaires mis à jour le ${new Date(maj).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" })}.`;
 }
 demarrer();
+// Site gardé ouvert (raccourci de l'écran d'accueil d'un téléphone) : il ne se recharge jamais tout seul et ne voit pas le relevé
+// du mardi. Au retour après plus de 6 h, on recharge la page : une lecture (etat/releve) si rien n'a changé.
+const ouvertLe = Date.now(), RECHARGER_APRES = 6 * 3600 * 1000;
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && Date.now() - ouvertLe > RECHARGER_APRES) location.reload();
+});
