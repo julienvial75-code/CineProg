@@ -656,3 +656,17 @@ body:has(.panneau[open]) { overflow: hidden; }
 .raisons-sc b { color: var(--texte); }
 .aide-condition { display: block; color: var(--discret); font-size: 0.85rem; margin-top: 2px; flex-basis: 100%; }
 #liste-conditions li > span { flex: 1; }
+
+/* « Quoi de neuf » : les nouveaux films de la semaine dans mes salles, groupés par cinéma (web/logique/nouveautes.js) */
+@media (min-width: 641px) { .nouveautes { width: min(560px, calc(100% - 32px)); } }
+.nouveautes .intro { margin: 0 0 14px; color: var(--discret); }
+.nouveautes .salle-neuve { margin: 0 0 16px; }
+.nouveautes .salle-neuve h3 { margin: 0 0 8px; font-size: 1rem; }
+.nouveautes ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.nouveautes li { display: flex; align-items: center; gap: 10px; }
+.nouveautes .affiche { flex: 0 0 36px; width: 36px; height: 48px; border-radius: 4px; }
+.nouveautes .titre-neuf { font-weight: 600; }
+.nouveautes .titre-neuf a { color: inherit; }
+.nouveautes .des-le { display: block; font-size: 0.82rem; color: var(--discret); font-weight: 400; }
+.lien-texte { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.lien-texte[hidden] { display: none; }

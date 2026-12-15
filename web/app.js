@@ -1,7 +1,8 @@
 // Point d'entrée du site : choisir ses salles (#salles), dire quand on est libre (#dispos, étape 4), voir les séances et
 // composer sa journée en les enchaînant (#seances, étapes 3 et 6), la retrouver sur un calendrier (#calendrier, étape 7).
 // Les salles choisies, les disponibilités et les préférences d'affichage restent dans le navigateur (aucun compte).
-import { chargerCinemas, chargerSeances, chargerTous, dernierReleve, chargerTrajets, chargerDoubles, semaineComplete, chargerIndexFilms } from "./donnees.js";
+import { chargerCinemas, chargerSeances, chargerTous, dernierReleve, chargerTrajets, chargerDoubles, semaineComplete, chargerIndexFilms, etatReleve, chargerNouveautes } from "./donnees.js";
+import { aMontrer, nouveautesDeMesSalles } from "./logique/nouveautes.js";
 import { indexValide, seancesParJour, joursAvecSeances, jourAffiche } from "./logique/index-films.js";
 import { decoderTable, trajetsEntre, creerTableTrajets, ajusterTable, lireTrajetsPerso, corrigerTrajet, clePaire, MARGE_TRAJET } from "./logique/trajets.js";
 import { isoJour, JOURS, plusJours, versHeure } from "./logique/jours.js";
@@ -1776,6 +1777,58 @@ $("compte").addEventListener("click", async (ev) => {
   } finally { b.disabled = false; afficherCompte(); }
 });
 
+// ============================== « Quoi de neuf » ==============================
+// À la première visite qui suit le relevé complet du mardi, une fenêtre liste les nouveaux films de la semaine dans mes salles
+// (demande de Julien, 15 décembre 2026) : pour informer seulement, on ferme et on va programmer dans le site.
+// cineprog.quoi-de-neuf (ce navigateur seulement) : { semaine, groupes } de la dernière fenêtre préparée. Elle n'est
+// préparée qu'une fois par semaine (une lecture de la base), et le lien du bas de page la rouvre sans rien relire.
+const fenetreNouveautes = $("quoi-de-neuf");
+function lireQuoiDeNeuf() { try { const x = JSON.parse(memoire.lire("quoi-de-neuf") || "null"); return x && typeof x === "object" ? x : null; } catch { return null; } }
+// l'écran d'ouverture (ouverture.js) passe avant : la fenêtre attend qu'il soit retiré
+const apresOuverture = () => new Promise(fini => {
+  const racine = document.documentElement;
+  if (!racine.classList.contains("ouverture")) return fini();
+  const obs = new MutationObserver(() => { if (!racine.classList.contains("ouverture")) { obs.disconnect(); fini(); } });
+  obs.observe(racine, { attributes: true, attributeFilter: ["class"] });
+});
+function dessinerNouveautes({ semaine, groupes }) {
+  const nbFilms = new Set(groupes.flatMap(g => g.films.map(f => f.id))).size;
+  $("semaine-nouveautes").textContent = `Semaine du ${libelleJour(semaine, aujourdhui()).long}`;
+  $("corps-nouveautes").innerHTML = `<p class="intro">${nbFilms} nouveau${nbFilms > 1 ? "x" : ""} film${nbFilms > 1 ? "s" : ""} dans ${groupes.length > 1 ? `${groupes.length} de tes salles` : "une de tes salles"}, par rapport à la semaine dernière.</p>`
+    + groupes.map(g => `<section class="salle-neuve"><h3>${echapper(nomCinema(g.cinema))}</h3><ul>${g.films.map(f => `<li>${affiche({ affiche: f.p })}
+      <span class="titre-neuf">${titreFilm({ film: f.id, titre: f.t })}${f.jour > semaine ? `<span class="des-le">à partir du ${echapper(libelleJour(f.jour, aujourdhui()).long)}</span>` : ""}</span></li>`).join("")}</ul></section>`).join("");
+}
+function ouvrirNouveautes(vu = lireQuoiDeNeuf()) {
+  if (!vu?.groupes?.length) return;
+  dessinerNouveautes(vu);
+  if (!fenetreNouveautes.open) { fenetreNouveautes.showModal(); $("corps-nouveautes").scrollTop = 0; }
+}
+const fermerNouveautes = () => { if (fenetreNouveautes.open) fenetreNouveautes.close(); };
+$("fermer-nouveautes").addEventListener("click", fermerNouveautes);
+$("ok-nouveautes").addEventListener("click", fermerNouveautes);
+$("seances-nouveautes").addEventListener("click", () => { fermerNouveautes(); if (location.hash !== "#seances") location.hash = "#seances"; });
+fenetreNouveautes.addEventListener("click", (ev) => { if (ev.target === fenetreNouveautes) fermerNouveautes(); });   // clic sur le fond
+$("corps-nouveautes").addEventListener("error", (ev) => {
+  const img = ev.target;
+  if (img.tagName !== "IMG") return;
+  if (img.dataset.originale && img.src !== img.dataset.originale) img.src = img.dataset.originale;
+  else img.replaceWith(Object.assign(document.createElement("div"), { className: "affiche" }));
+}, true);
+$("rouvrir-nouveautes").addEventListener("click", () => ouvrirNouveautes());
+async function quoiDeNeuf() {
+  const releve = await etatReleve();
+  let vu = lireQuoiDeNeuf();
+  // sans salle choisie, rien à dire (et rien de lu) : la fenêtre viendra une fois les salles choisies
+  if (aMontrer(releve, vu?.semaine) && etat.salles.length) {
+    const semaine = releve.complet.semaine;
+    const doc = await chargerNouveautes(semaine);         // base injoignable : erreur, rien n'est noté, on réessaiera
+    vu = { semaine, groupes: doc ? nouveautesDeMesSalles(doc, sallesTriees()) : [] };
+    memoire.ecrire("quoi-de-neuf", JSON.stringify(vu));
+    if (vu.groupes.length) { await apresOuverture(); ouvrirNouveautes(vu); }
+  }
+  $("rouvrir-nouveautes").hidden = !(vu?.groupes?.length && vu.semaine === releve?.complet?.semaine);
+}
+
 // ============================== démarrage ==============================
 async function demarrer() {
   majCompteur();
@@ -1801,6 +1854,7 @@ async function demarrer() {
   try { redirige = !!localStorage.getItem("cineprog._redirection"); } catch {}
   if (redirige) finirConnexionRedirigee();
   else if (connu) moduleCompte().catch(() => { compte.echec = true; majBoutonCompte(); messageCompte("Impossible de joindre ton compte pour le moment."); });
+  quoiDeNeuf().catch(() => {});
   semaineComplete().then(s => { semaineCompletePubliee = s; if (afficherJours()) afficherSeances(); }).catch(() => {});
   const maj = await dernierReleve();
   if (maj) $("maj").textContent = `Horaires mis à jour le ${new Date(maj).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" })}.`;

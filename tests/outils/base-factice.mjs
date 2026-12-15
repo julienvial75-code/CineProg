@@ -12,6 +12,7 @@
 import { CINEMAS } from "../../releve/cinemas.js";
 import { agregerParJour } from "../../web/logique/tous.js";
 import { indexerFilms } from "../../web/logique/index-films.js";
+import { joursDeLaSemaine, programmeDeLaSemaine, calculerNouveautes } from "../../web/logique/nouveautes.js";
 
 const enFirestore = (v) => {
   if (v === null || v === undefined) return { nullValue: null };
@@ -85,6 +86,11 @@ export async function brancherBaseFactice(context, { avecListeCinemas = true } =
   for (const [j, agrege] of agregerParJour(docsSeances, tousJours)) docs.set(`jours/${j}`, { jour: j, ...agrege });
   // recherche d'un film : l'index film → jours → salles, comme l'écrit le relevé
   docs.set("etat/films", indexerFilms(docsSeances, tousJours));
+  // « Quoi de neuf » : comme si, la semaine d'avant, chaque salle avait déjà passé une partie de ses films (une autre partie selon la salle)
+  const programme = programmeDeLaSemaine(docsSeances, joursDeLaSemaine(mercredi));
+  const reference = Object.fromEntries(Object.entries(programme).map(([c, ids]) =>
+    [c, ids.split(" ").filter((id, k) => (rang.get(c) + k) % 3).join(" ")]));
+  docs.set("etat/nouveautes", { semaine: mercredi, reference: jourParis(nbComplet - 14), films: calculerNouveautes(docsSeances, joursDeLaSemaine(mercredi), reference) });
   // temps de trajet inventés entre les 12 premiers cinémas (format de trajets/paris : ligne i = temps vers i+1, i+2…)
   const ids = CINEMAS.slice(0, 12).map(c => c.id);
   docs.set("trajets/paris", { cinemas: ids, temps: ids.map((_, i) => ids.slice(i + 1).map((_, k) => 6 + ((i * 7 + k * 5) % 25)).join(",")) });
