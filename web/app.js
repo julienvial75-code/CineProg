@@ -1781,11 +1781,14 @@ $("compte").addEventListener("click", async (ev) => {
 
 // ============================== « Quoi de neuf » ==============================
 // À la première visite qui suit le relevé complet du mardi, une fenêtre liste les nouveaux films de la semaine dans mes salles
-// (demande de Julien, 15 décembre 2026) : pour informer seulement, on ferme et on va programmer dans le site.
-// cineprog.quoi-de-neuf (ce navigateur seulement) : { semaine, groupes } de la dernière fenêtre préparée. Elle n'est
-// préparée qu'une fois par semaine (une lecture de la base), et le lien du bas de page la rouvre sans rien relire.
+// (demande de Julien, 15 décembre 2026). On peut y cocher les films qu'on veut voir : ce sont les mêmes cases que la page
+// Programmer (envies de la semaine), et « Programmer » y mène (demande de Julien, 22 décembre 2026). Le bandeau
+// « Quoi de neuf » en haut des pages Séances et Programmer la rouvre pendant toute la semaine.
+// cineprog.quoi-de-neuf (ce navigateur seulement) : { semaine, salles, groupes } de la dernière fenêtre préparée. Elle n'est
+// préparée qu'une fois par semaine (une lecture de la base), ou de nouveau si les salles ont changé (copie locale, sinon une lecture).
 const fenetreNouveautes = $("quoi-de-neuf");
 function lireQuoiDeNeuf() { try { const x = JSON.parse(memoire.lire("quoi-de-neuf") || "null"); return x && typeof x === "object" ? x : null; } catch { return null; } }
+let semaineNouveautes = null;       // semaine du dernier relevé complet (etat/releve), connue une fois quoiDeNeuf() passé
 // l'écran d'ouverture (ouverture.js) passe avant : la fenêtre attend qu'il soit retiré
 const apresOuverture = () => new Promise(fini => {
   const racine = document.documentElement;
@@ -1793,12 +1796,22 @@ const apresOuverture = () => new Promise(fini => {
   const obs = new MutationObserver(() => { if (!racine.classList.contains("ouverture")) { obs.disconnect(); fini(); } });
   obs.observe(racine, { attributes: true, attributeFilter: ["class"] });
 });
+const nbNouveaux = (groupes) => new Set(groupes.flatMap(g => g.films.map(f => f.id))).size;
+const cochesNouveautes = (semaine) => new Set(etat.envies[semaine] || []);
 function dessinerNouveautes({ semaine, groupes }) {
-  const nbFilms = new Set(groupes.flatMap(g => g.films.map(f => f.id))).size;
+  const n = nbNouveaux(groupes), coches = cochesNouveautes(semaine);
   $("semaine-nouveautes").textContent = `Semaine du ${libelleJour(semaine, aujourdhui()).long}`;
-  $("corps-nouveautes").innerHTML = `<p class="intro">${nbFilms} nouveau${nbFilms > 1 ? "x" : ""} film${nbFilms > 1 ? "s" : ""} dans ${groupes.length > 1 ? `${groupes.length} de tes salles` : "une de tes salles"}, par rapport à la semaine dernière.</p>`
-    + groupes.map(g => `<section class="salle-neuve"><h3>${echapper(nomCinema(g.cinema))}</h3><ul>${g.films.map(f => `<li>${affiche({ affiche: f.p })}
-      <span class="titre-neuf">${titreFilm({ film: f.id, titre: f.t })}${f.jour > semaine ? `<span class="des-le">à partir du ${echapper(libelleJour(f.jour, aujourdhui()).long)}</span>` : ""}</span></li>`).join("")}</ul></section>`).join("");
+  $("corps-nouveautes").innerHTML = `<p class="intro">${n} nouveau${n > 1 ? "x" : ""} film${n > 1 ? "s" : ""} dans ${groupes.length > 1 ? `${groupes.length} de tes salles` : "une de tes salles"}, par rapport à la semaine dernière. Coche ceux que tu veux voir : tu les retrouveras cochés dans Programmer.</p>`
+    + groupes.map(g => `<section class="salle-neuve"><h3>${echapper(nomCinema(g.cinema))}</h3>${g.films.map(f => `<label class="salle envie">
+        <input type="checkbox" value="${echapper(f.id)}" ${coches.has(f.id) ? "checked" : ""}>
+        ${affiche({ affiche: f.p }).replace('class="affiche"', 'class="affiche petite"')}
+        <span><b>${echapper(f.t)}</b>${f.jour > semaine ? `<small>à partir du ${echapper(libelleJour(f.jour, aujourdhui()).long)}</small>` : ""}</span>
+      </label>`).join("")}</section>`).join("");
+  majPiedNouveautes(semaine);
+}
+function majPiedNouveautes(semaine) {
+  const n = cochesNouveautes(semaine).size;
+  $("programmer-nouveautes").textContent = n ? `Programmer mes ${n} film${n > 1 ? "s" : ""}` : "Programmer";
 }
 function ouvrirNouveautes(vu = lireQuoiDeNeuf()) {
   if (!vu?.groupes?.length) return;
@@ -1808,27 +1821,65 @@ function ouvrirNouveautes(vu = lireQuoiDeNeuf()) {
 const fermerNouveautes = () => { if (fenetreNouveautes.open) fenetreNouveautes.close(); };
 $("fermer-nouveautes").addEventListener("click", fermerNouveautes);
 $("ok-nouveautes").addEventListener("click", fermerNouveautes);
-$("seances-nouveautes").addEventListener("click", () => { fermerNouveautes(); if (location.hash !== "#seances") location.hash = "#seances"; });
+$("programmer-nouveautes").addEventListener("click", () => {
+  const vu = lireQuoiDeNeuf();
+  fermerNouveautes();
+  if (vu?.semaine && semainesProposees(aujourdhui(), semaineCompletePubliee).some(x => x.id === vu.semaine)) { etat.semaine = vu.semaine; etat.semaineChoisie = true; }
+  if (location.hash === "#semaine") afficherSemaine(); else location.hash = "#semaine";
+});
 fenetreNouveautes.addEventListener("click", (ev) => { if (ev.target === fenetreNouveautes) fermerNouveautes(); });   // clic sur le fond
+// une case cochée ici coche le film pour la semaine (envies), dans toutes les salles de la fenêtre et sur la page Programmer
+$("corps-nouveautes").addEventListener("change", (ev) => {
+  const c = ev.target, vu = lireQuoiDeNeuf();
+  if (c.type !== "checkbox" || !vu?.semaine) return;
+  etat.envies = basculerEnvie(etat.envies, vu.semaine, c.value, c.checked);
+  enregistrerEnvies();
+  for (const x of $("corps-nouveautes").querySelectorAll("input[type=checkbox]")) if (x.value === c.value) x.checked = c.checked;
+  majPiedNouveautes(vu.semaine);
+  if (scenarios) { scenarios = null; dessinerScenarios(); }
+  if (location.hash === "#semaine") afficherSemaine();
+});
 $("corps-nouveautes").addEventListener("error", (ev) => {
   const img = ev.target;
   if (img.tagName !== "IMG") return;
   if (img.dataset.originale && img.src !== img.dataset.originale) img.src = img.dataset.originale;
-  else img.replaceWith(Object.assign(document.createElement("div"), { className: "affiche" }));
+  else img.replaceWith(Object.assign(document.createElement("div"), { className: "affiche petite" }));
 }, true);
-$("rouvrir-nouveautes").addEventListener("click", () => ouvrirNouveautes());
+document.addEventListener("click", (ev) => { if (ev.target.closest("[data-quoi-de-neuf]")) rouvrirNouveautes(); });
+// Bandeaux « Quoi de neuf » (Séances, Programmer) : visibles toute la semaine du dernier relevé complet, s'il y a des nouveautés.
+function majBandeauxNouveautes(vu = lireQuoiDeNeuf()) {
+  const n = vu?.semaine && vu.semaine === semaineNouveautes ? nbNouveaux(vu.groupes || []) : 0;
+  for (const b of document.querySelectorAll("[data-quoi-de-neuf]")) {
+    b.hidden = !n;
+    const t = b.querySelector("[data-texte]");
+    if (t) t.textContent = `${n} nouveau${n > 1 ? "x" : ""} film${n > 1 ? "s" : ""} dans tes salles cette semaine`;
+  }
+}
+const memesSalles = (a = [], b = []) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
+// Prépare la fenêtre de la semaine : { semaine, salles, groupes }, gardée dans ce navigateur.
+async function preparerNouveautes(semaine) {
+  const doc = await chargerNouveautes(semaine);         // base injoignable : erreur, rien n'est noté, on réessaiera
+  const vu = { semaine, salles: [...etat.salles], groupes: doc ? nouveautesDeMesSalles(doc, sallesTriees()) : [] };
+  memoire.ecrire("quoi-de-neuf", JSON.stringify(vu));
+  majBandeauxNouveautes(vu);
+  return vu;
+}
+// rouvrir : si les salles ont changé depuis, la liste est refaite d'après elles
+async function rouvrirNouveautes() {
+  let vu = lireQuoiDeNeuf();
+  if (vu?.semaine && !memesSalles(vu.salles || etat.salles, etat.salles)) vu = await preparerNouveautes(vu.semaine).catch(() => vu);
+  ouvrirNouveautes(vu);
+}
 async function quoiDeNeuf() {
   const releve = await etatReleve();
+  semaineNouveautes = releve?.complet?.termine ? releve.complet.semaine || null : null;
   let vu = lireQuoiDeNeuf();
   // sans salle choisie, rien à dire (et rien de lu) : la fenêtre viendra une fois les salles choisies
   if (aMontrer(releve, vu?.semaine) && etat.salles.length) {
-    const semaine = releve.complet.semaine;
-    const doc = await chargerNouveautes(semaine);         // base injoignable : erreur, rien n'est noté, on réessaiera
-    vu = { semaine, groupes: doc ? nouveautesDeMesSalles(doc, sallesTriees()) : [] };
-    memoire.ecrire("quoi-de-neuf", JSON.stringify(vu));
+    vu = await preparerNouveautes(semaineNouveautes);
     if (vu.groupes.length) { await apresOuverture(); ouvrirNouveautes(vu); }
   }
-  $("rouvrir-nouveautes").hidden = !(vu?.groupes?.length && vu.semaine === releve?.complet?.semaine);
+  majBandeauxNouveautes(vu);
 }
 
 // ============================== démarrage ==============================

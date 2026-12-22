@@ -46,6 +46,7 @@
           <button type="button" data-vue="salle">Par salle</button>
         </div>
       </div>
+      <button type="button" class="bandeau-neuf" data-quoi-de-neuf hidden><b>Quoi de neuf</b> <span data-texte></span><span class="voir">Voir ›</span></button>
       <div class="outils">
         <input type="search" id="cherche-film" placeholder="Chercher un film ou un cinéma" autocomplete="off" aria-label="Chercher un film ou un cinéma">
         <label class="bascule" title="Voir les séances de tous les cinémas de Paris et d'à côté, pas seulement de tes salles"><input type="checkbox" id="tous"> Tous les cinémas</label>
@@ -123,7 +124,7 @@
       <div class="panneau-corps" id="corps-nouveautes"></div>
       <footer class="panneau-pied">
         <button type="button" class="secondaire" id="ok-nouveautes">Fermer</button>
-        <button type="button" class="bouton" id="seances-nouveautes">Voir les séances</button>
+        <button type="button" class="bouton" id="programmer-nouveautes">Programmer</button>
       </footer>
     </dialog>
 
@@ -133,6 +134,7 @@
         <h1>Programmation automatique</h1>
         <div class="segment" role="group" aria-label="Semaine" id="segment-semaine" hidden></div>
       </div>
+      <button type="button" class="bandeau-neuf" data-quoi-de-neuf hidden><b>Quoi de neuf</b> <span data-texte></span><span class="voir">Voir ›</span></button>
       <p class="aide">Coche les films de la semaine que tu veux voir, règle ton rythme, et MatchCut te propose les meilleurs programmes. <b id="periode-semaine"></b>. Les films viennent de tes salles, et ceux qui ne passent qu'ailleurs sont plus bas.</p>
       <details class="rythme" id="rythme">
         <summary id="resume-rythme"></summary>
@@ -299,7 +301,7 @@
 
   <footer class="pied">
     <p>Gratuit, sans compte obligatoire, sans publicité. Horaires relevés sur AlloCiné : vérifie toujours sur le site de la salle avant de partir.</p>
-    <p><span id="maj"></span> <button type="button" class="lien-texte" id="rouvrir-nouveautes" hidden>Quoi de neuf cette semaine ?</button></p>
+    <p><span id="maj"></span> <button type="button" class="lien-texte" data-quoi-de-neuf hidden>Quoi de neuf cette semaine ?</button></p>
     <p class="liens-pied"><a href="#compte">Retrouver mes réglages sur un autre appareil</a> · <a href="mentions-legales.html">Mentions légales</a> · <a href="confidentialite.html">Confidentialité</a></p>
   </footer>
   <script type="module" src="ouverture.js"></script>

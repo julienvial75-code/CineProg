@@ -543,7 +543,7 @@ body:has(.panneau[open]) { overflow: hidden; }
   transition: max-height .25s ease, opacity .25s ease; }
 .citation-film::before { content: "— "; }
 .citation[aria-expanded="true"] .citation-film { max-height: 3em; opacity: 1; }
-.titre-page .citation { flex: 1 1 0; min-width: 0; max-width: none; margin: 0; text-align: right; }
+.titre-page .citation { flex: 1 1 0; min-width: min(16em, 100%); max-width: none; margin: 0; text-align: right; }
 @media (max-width: 640px) {
   .citation { max-width: none; }
   .titre-page .citation { flex: 1 1 100%; order: 2; text-align: left; }
@@ -662,11 +662,12 @@ body:has(.panneau[open]) { overflow: hidden; }
 .nouveautes .intro { margin: 0 0 14px; color: var(--discret); }
 .nouveautes .salle-neuve { margin: 0 0 16px; }
 .nouveautes .salle-neuve h3 { margin: 0 0 8px; font-size: 1rem; }
-.nouveautes ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.nouveautes li { display: flex; align-items: center; gap: 10px; }
-.nouveautes .affiche { flex: 0 0 36px; width: 36px; height: 48px; border-radius: 4px; }
-.nouveautes .titre-neuf { font-weight: 600; }
-.nouveautes .titre-neuf a { color: inherit; }
-.nouveautes .des-le { display: block; font-size: 0.82rem; color: var(--discret); font-weight: 400; }
+.nouveautes .salle.envie { margin: 0 0 6px; }
+.bandeau-neuf { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 12px; padding: 10px 14px; text-align: left;
+  border: 1px solid var(--accent); border-radius: 12px; background: var(--carte); color: var(--texte); font: inherit; cursor: pointer; }
+.bandeau-neuf b { color: var(--accent); white-space: nowrap; }
+.bandeau-neuf [data-texte] { flex: 1; min-width: 0; color: var(--discret); font-size: 0.92rem; }
+.bandeau-neuf .voir { font-weight: 700; white-space: nowrap; }
+.bandeau-neuf[hidden] { display: none; }
 .lien-texte { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .lien-texte[hidden] { display: none; }
