@@ -1314,7 +1314,7 @@ async function programmer() {
     dispos: etat.dispos, empechements: etat.empechements, maintenant: { jour: aujourdhui(), minutes: maintenantMinutes() },
     vo: etat.vo, doubles: doublesParis, ...reglagesProgrammation(),
   });
-  scenarios = { semaine: semaine.id, liste: r.scenarios, impossible: r.impossible, conditionsImpossibles: r.conditionsImpossibles };
+  scenarios = { semaine: semaine.id, liste: r.scenarios, impossible: r.impossible, conditionsImpossibles: r.conditionsImpossibles, jourBloquant: r.jourBloquant };
   dessinerScenarios();
 }
 // préférences et conditions choisies ; les conditions sur un film qui n'est plus coché sont laissées de côté
@@ -1399,19 +1399,21 @@ function dessinerScenarios() {
   const zone = $("scenarios");
   if (!scenarios || scenarios.semaine !== etat.semaine) { zone.hidden = true; return; }
   zone.hidden = false;
-  const { liste, impossible, conditionsImpossibles } = scenarios;
+  const { liste, impossible, conditionsImpossibles, jourBloquant } = scenarios;
+  const blocage = `Aucun scénario ne respecte toutes tes conditions obligatoires${jourBloquant ? ` (le ${jourBloquant}, elles ne peuvent pas être tenues ensemble)` : ""}.`;
   const fermer = `<button type="button" class="fermer" id="fermer-scenarios" aria-label="Fermer les scénarios">✕</button>`;
   if (!liste.length) {
     zone.innerHTML = `<header class="tete-scenarios"><h2>Programmation automatique</h2>${fermer}</header>
-      <p class="vide petit">${conditionsImpossibles ? "Aucun scénario ne respecte toutes tes conditions obligatoires. Essaie d'en retirer une."
+      <p class="vide petit">${conditionsImpossibles ? `${blocage} Essaie d'en retirer une.`
         : "Aucun des films cochés ne peut être casé cette semaine."}</p>${listeManquants(impossible)}`;
     return;
   }
   const nbVoulus = liste[0].nb + liste[0].manquants.length;
   zone.innerHTML = `<header class="tete-scenarios"><h2>${liste.length > 1 ? `${liste.length} scénarios` : "Un scénario"} <small>${liste[0].nb === nbVoulus ? "tous tes films casés" : `${liste[0].nb} film${liste[0].nb > 1 ? "s" : ""} sur ${nbVoulus}`}</small></h2>${fermer}</header>
+    ${conditionsImpossibles ? `<p class="manque">${echapper(blocage)} Voici le meilleur en retirant une condition.</p>` : ""}
     ${liste.map((sc, i) => `
-      <details class="scenario" ${i === 0 ? "open" : ""}>
-        <summary><b>Scénario ${i + 1}</b> <span>${echapper(resumeScenario(sc))}</span></summary>
+      <details class="scenario${sc.unDeMoins || sc.sansCondition ? " variante" : ""}" ${i === 0 ? "open" : ""}>
+        <summary><b>Scénario ${i + 1}</b>${sc.unDeMoins ? ` <span class="etiquette-rubrique">1 film de moins</span>` : ""}${sc.sansCondition ? ` <span class="etiquette-rubrique">sans « ${echapper(texteCondition(sc.sansCondition))} »</span>` : ""} <span>${echapper(resumeScenario(sc))}</span></summary>
         ${sc.raisons?.length ? `<p class="raisons-sc"><b>Classé ${i + 1}<sup>${i ? "e" : "er"}</sup> :</b> ${sc.raisons.map(echapper).join(" · ")}</p>` : ""}
         ${listeManquants(sc.manquants)}
         <ol class="jours-scenario">${sc.parJour.map(j => `
