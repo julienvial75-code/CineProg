@@ -72,21 +72,36 @@ const enMin = (h) => { const [a, b] = String(h || "").split(":").map(Number); re
 //   preferences : [{ id, jour? }] dans l'ordre ; conditions : [{ id, … }].
 export function programmerSemaine({ seances = [], jours = [], films = [], fixes = [], rythme = {}, salles = [], trajets = null,
   reglages = REGLAGES_DEFAUT, dispos = null, empechements = [], maintenant = null, vo = false, doubles = new Set(),
-  preferences = [], conditions = [], nbScenarios = NB_SCENARIOS } = {}) {
+  preferences = [], conditions = [], nbScenarios = NB_SCENARIOS, sansRelache = false } = {}) {
   preferences = lireReglagesProgrammation(JSON.stringify({ preferences })).preferences;   // anciens identifiants convertis
   const ctx = preparer({ seances, jours, films, fixes, rythme, salles, trajets, reglages: completerReglages(reglages), dispos, empechements, maintenant, vo, doubles, preferences, conditions });
   // 1er passage : mes salles seulement (les films qui n'y passent pas du tout : partout)
-  let res = chercher(ctx, nbScenarios, false);
+  let { retenus: res, bloque } = chercher(ctx, nbScenarios, false);
   // un film qui n'a pas trouvé de place dans mes salles mais passe ailleurs : 2e passage avec les autres cinémas pour lui
   const best = res[0];
   const aRelancer = ctx.films.filter(f => !best || !best.choix.has(f.id)).filter(f => f.ailleursPossibles.length);
   if (aRelancer.length) {
-    const res2 = chercher(ctx, nbScenarios, true);
-    if (res2.length && (!res.length || res2[0].nb > res[0].nb)) res = res2;
+    const r2 = chercher(ctx, nbScenarios, true);
+    if (r2.retenus.length && (!res.length || r2.retenus[0].nb > res[0].nb)) { res = r2.retenus; bloque = null; }
   }
-  const scenarios = res.map(r => decrire(ctx, r));
-  // aucun scénario alors que des films pouvaient être placés : ce sont les conditions obligatoires qui bloquent
-  return { scenarios, impossible: ctx.impossible, conditionsImpossibles: !scenarios.length && ctx.conditions.some(c => c.id === "auMoins") };
+  const scenarios = res.map(r => ({ ...decrire(ctx, r), unDeMoins: !!r.unDeMoins }));
+  // demande de Julien (22 déc. 2026) : quand une condition obligatoire coûte des films (ou bloque tout), proposer aussi le
+  // meilleur scénario sans elle, une condition à la fois, s'il case plus de films
+  if (!sansRelache && ctx.conditions.length && ctx.conditions.length <= CONDITIONS_A_ESSAYER) {
+    const nbAvec = scenarios.find(x => !x.unDeMoins)?.nb ?? 0;
+    const essais = [];
+    ctx.conditions.forEach((c, i) => {
+      const sans = programmerSemaine({ seances, jours, films, fixes, rythme, salles, trajets, reglages, dispos, empechements, maintenant, vo,
+        doubles, preferences, conditions: ctx.conditions.filter((_, k) => k !== i), nbScenarios: 1, sansRelache: true }).scenarios.find(x => !x.unDeMoins);
+      if (sans && sans.nb > nbAvec) essais.push({ ...sans, sansCondition: c });
+    });
+    essais.sort((a, b) => b.nb - a.nb || b.score - a.score);
+    scenarios.push(...essais.slice(0, NB_SANS_CONDITION));
+  }
+  // aucun scénario alors que des films pouvaient être placés : ce sont les conditions obligatoires qui bloquent ; jourBloquant :
+  // le jour dont les conditions ne peuvent pas être tenues (« au moins N films », enchaîner, un seul cinéma)
+  return { scenarios, impossible: ctx.impossible, conditionsImpossibles: !res.length && ctx.conditions.length > 0,
+    jourBloquant: !res.length && bloque ? ctx.nomJour.get(bloque) : null };
 }
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -196,6 +211,10 @@ function pointsJour(ctx, l) {
 // bornée, passait à côté du scénario que Julien voulait). Puis on retient jusqu'à nbScenarios scénarios assez différents.
 const PLANS_PAR_GROUPE = 3;         // meilleurs plans gardés pour un même groupe de films, un même jour
 const ASSEMBLAGES_MAX = 2500;       // meilleurs assemblages gardés après chaque jour
+const ASSEMBLAGES_PREFS = 500;      // en plus : les meilleurs pour les préférences seules, quel que soit le nombre de films
+export const NB_UN_DE_MOINS = 2;    // scénarios proposés en plus avec un film de moins
+export const NB_SANS_CONDITION = 2; // scénarios proposés en plus sans une des conditions, s'ils casent plus de films
+const CONDITIONS_A_ESSAYER = 8;     // au-delà, on n'essaie pas de retirer les conditions une à une (temps de calcul)
 const FILMS_MAX = 30;               // au-delà, les films les plus programmés sont laissés de côté (masques sur 31 bits)
 
 function chercher(ctx, nbScenarios, avecAilleurs) {
@@ -206,30 +225,47 @@ function chercher(ctx, nbScenarios, avecAilleurs) {
   const enchainer = ctx.conditions.some(c => c.id === "enchainer");
   const auMoins = new Map();
   for (const c of ctx.conditions.filter(c => c.id === "auMoins")) auMoins.set(c.jour, Math.max(auMoins.get(c.jour) || 0, Number(c.n) || 1));
+  const minimum = (j) => auMoins.get(ctx.nomJour.get(j)) || 0;
+  // les jours qui exigent des films d'abord : leurs films sont choisis avant que les autres jours ne les prennent (bug du
+  // 22 déc. 2026 : les assemblages gardés pouvaient avoir déjà placé ailleurs tous les films possibles d'un tel jour)
+  const ordre = [...ctx.jours].sort((a, b) => (minimum(b) > 0) - (minimum(a) > 0));
+  const nbFilms = (m) => { let n = 0; for (; m; m &= m - 1) n++; return n; };
   let etats = [{ masque: 0, score: 0, parent: null, plan: null }];
-  for (const j of ctx.jours) {
-    const plans = plansDuJour(ctx, j, films, bit, { unCinema, enchainer, auMoins: auMoins.get(ctx.nomJour.get(j)) || 0 });
-    if (!plans.length) return [];                      // une condition de ce jour ne peut pas être tenue
+  for (const j of ordre) {
+    const plans = plansDuJour(ctx, j, films, bit, { unCinema, enchainer, auMoins: minimum(j) });
+    if (!plans.length) return { retenus: [], bloque: j };     // une condition de ce jour ne peut pas être tenue
     const suivants = [];
     for (const e of etats) for (const p of plans) if (!(p.masque & e.masque)) suivants.push({ masque: e.masque | p.masque, score: e.score + p.score, parent: e, plan: p });
+    if (!suivants.length) return { retenus: [], bloque: j };
     suivants.sort((a, b) => b.score - a.score);
-    // pas plus de PLANS_PAR_GROUPE assemblages pour un même groupe de films, puis les ASSEMBLAGES_MAX meilleurs
+    // pas plus de PLANS_PAR_GROUPE assemblages pour un même groupe de films, puis les ASSEMBLAGES_MAX meilleurs, plus les
+    // meilleurs pour les préférences seules (avec moins de films) : de quoi proposer aussi des scénarios à un film de moins
     const parMasque = new Map();
-    etats = suivants.filter(e => { const n = parMasque.get(e.masque) || 0; parMasque.set(e.masque, n + 1); return n < PLANS_PAR_GROUPE; }).slice(0, ASSEMBLAGES_MAX);
+    const tries = suivants.filter(e => { const n = parMasque.get(e.masque) || 0; parMasque.set(e.masque, n + 1); return n < PLANS_PAR_GROUPE; });
+    const gardes = tries.slice(0, ASSEMBLAGES_MAX);
+    const prefs = (e) => e.score - nbFilms(e.masque) * POINTS_FILM;
+    etats = [...gardes, ...tries.slice(ASSEMBLAGES_MAX).sort((a, b) => prefs(b) - prefs(a)).slice(0, ASSEMBLAGES_PREFS)];
   }
   const versChoix = (e) => { const choix = new Map(); for (let x = e; x?.plan; x = x.parent) for (const c of x.plan.seances) choix.set(c.film, c); return choix; };
-  const finaux = etats.map(e => { const choix = versChoix(e); return { score: e.score, nb: choix.size, choix }; });
-  if (!finaux.length) return [];
+  const finaux = etats.map(e => { const choix = versChoix(e); return { score: e.score, nb: choix.size, choix }; }).sort((a, b) => b.score - a.score);
+  if (!finaux.length) return { retenus: [], bloque: null };
   const nbMax = Math.max(...finaux.map(f => f.nb));
   // des scénarios assez différents : au moins deux films à une autre séance que dans chacun de ceux déjà retenus
-  const retenus = [];
   const cle = (c) => `${c.jour}|${c.heure}|${c.cinema}`;
   const ecart = (a, b) => [...a.choix].filter(([id, c]) => !b.choix.has(id) || cle(b.choix.get(id)) !== cle(c)).length;
-  for (const f of finaux.filter(f => f.nb === nbMax)) {
-    if (retenus.length >= nbScenarios) break;
-    if (retenus.every(r => ecart(f, r) >= Math.min(2, f.nb))) retenus.push(f);
-  }
-  return retenus;
+  // deja : scénarios déjà retenus (complets) dont il suffit de différer d'un film, pour ne pas proposer un simple sous-ensemble
+  const choisir = (liste, combien, deja = []) => {
+    const res = [];
+    for (const f of liste) {
+      if (res.length >= combien) break;
+      if (res.every(r => ecart(f, r) >= Math.min(2, f.nb)) && deja.every(r => ecart(f, r) >= 1)) res.push(f);
+    }
+    return res;
+  };
+  const retenus = choisir(finaux.filter(f => f.nb === nbMax), nbScenarios);
+  // demande de Julien (22 déc. 2026) : quelques scénarios avec un film de moins, pour choisir le meilleur
+  if (nbMax >= 2) retenus.push(...choisir(finaux.filter(f => f.nb === nbMax - 1), NB_UN_DE_MOINS, retenus).map(f => ({ ...f, unDeMoins: true })));
+  return { retenus, bloque: null };
 }
 
 // Plans possibles d'un jour : [{ masque, score, seances }], le plan vide compris quand il est permis.

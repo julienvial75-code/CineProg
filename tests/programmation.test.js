@@ -102,10 +102,12 @@ test("conditions obligatoires : au moins N films tel jour, tel film tel jour, fi
   assert.equal(sc.nouvelles.find(x => x.film === "a").jour, "2026-12-13");
   sc = lancer([{ id: "finAvant", jour: null, heure: "21:00" }], [{ id: "jour", jour: "dimanche" }]);
   assert.ok(sc.nouvelles.every(x => x.heure !== "21:30"));
-  sc = lancer([{ id: "unCinema" }, { id: "auMoins", jour: "samedi", n: 2 }]);
-  assert.equal(sc, undefined);                   // samedi : a à C1, b à C2 seulement
+  // samedi : a à C1, b à C2 seulement → impossible avec les deux conditions ; on propose alors sans l'une d'elles
   const r = programmerSemaine({ ...base, seances, films: ["a", "b"], conditions: [{ id: "unCinema" }, { id: "auMoins", jour: "samedi", n: 2 }] });
   assert.equal(r.conditionsImpossibles, true);
+  assert.equal(r.jourBloquant, "samedi");
+  assert.ok(r.scenarios.length >= 1 && r.scenarios.every(x => x.sansCondition));
+  assert.equal(r.scenarios[0].nb, 2);
 });
 
 test("rapide même avec beaucoup de séances", () => {
@@ -154,7 +156,7 @@ test("préférence « premier film de la journée le plus tôt possible » et co
   // b à 11 h finit 12 h 55, c à 13 h : 5 min d'attente, ça s'enchaîne.
   const avec = programmerSemaine({ ...base, seances, films: ["b", "c"], conditions: [{ id: "enchainer" }] }).scenarios;
   assert.ok(avec.length >= 1);
-  for (const x of avec) assert.equal(x.nouvelles.find(y => y.film === "b").heure, "11:00");
+  for (const x of avec.filter(x => !x.unDeMoins)) assert.equal(x.nouvelles.find(y => y.film === "b").heure, "11:00");
   // b seulement à 16 h : 65 min après c, la condition interdit les deux le même jour ; sans elle, les deux passent
   const loin = [s("b", "2026-12-13", "16:00"), s("c", "2026-12-13", "13:00")];
   assert.equal(programmerSemaine({ ...base, seances: loin, films: ["b", "c"], conditions: [{ id: "enchainer" }] }).scenarios[0].nb, 1);
@@ -204,4 +206,22 @@ test("raisons du classement affichées sur chaque scénario", () => {
   assert.equal(sc.raisons[3], "films sur 1 jour");
   const sans = programmerSemaine({ ...base, seances, films: ["a", "b"] }).scenarios[0];
   assert.equal(sans.raisons.length, 1);                                // sans préférence : le temps perdu
+});
+
+test("scénarios en plus : un film de moins, ou tous les films sans une condition (demandes du 22 déc. 2026)", () => {
+  // samedi (rythme 3) : a à 10 h ou 14 h, b à 12 h, c à 21 h ; un scénario à un film de moins n'est pas un simple morceau
+  // d'un scénario complet (au moins un film à une autre séance)
+  const seances = [s("a", "2026-12-12", "10:00"), s("a", "2026-12-12", "14:00"), s("b", "2026-12-12", "12:00"), s("c", "2026-12-12", "21:00")];
+  const r = programmerSemaine({ ...base, seances, films: ["a", "b", "c"], preferences: [{ id: "perdu" }] });
+  assert.equal(r.scenarios[0].nb, 3);
+  const moins = r.scenarios.filter(x => x.unDeMoins);
+  assert.ok(moins.length >= 1 && moins.every(x => x.nb === 2));
+  for (const m of moins) assert.ok(r.scenarios.filter(x => !x.unDeMoins).every(x => m.nouvelles.some(y => !x.nouvelles.some(z => z.film === y.film && z.heure === y.heure))));
+  // « fini avant 20 h » coûte le film c : on propose aussi le scénario sans cette condition
+  const c = programmerSemaine({ ...base, seances, films: ["a", "b", "c"], conditions: [{ id: "finAvant", jour: null, heure: "20:00" }] });
+  assert.equal(c.scenarios[0].nb, 2);
+  const sans = c.scenarios.find(x => x.sansCondition);
+  assert.equal(sans.nb, 3);
+  assert.equal(sans.sansCondition.id, "finAvant");
+  assert.equal(c.conditionsImpossibles, false);
 });
