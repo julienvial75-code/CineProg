@@ -65,6 +65,9 @@ const poidsRang = (i) => [3, 2, 1.5, 1.2, 1, 1, 1][i] ?? 1;
 // passait pour la plus matinale) : une séance avant 8 h compte comme la fin de la nuit précédente, après les séances du soir.
 export const DEBUT_JOURNEE = 8 * 60;
 export const heureHumaine = (debut) => (debut < DEBUT_JOURNEE ? debut + 1440 : debut);
+export const FIN_NUIT = 6 * 60;
+export const nuitDAvant = (s) => !s.n && enMinutesHeure(s.heure) < FIN_NUIT;
+const enMinutesHeure = (h) => { const [a, b] = String(h || "").split(":").map(Number); return a * 60 + b; };
 const enMin = (h) => { const [a, b] = String(h || "").split(":").map(Number); return a * 60 + b; };
 
 // Tout ce qui sert à décider : séances, films voulus, règles. Renvoie { scenarios, manquants, films } (voir plus bas).
@@ -131,7 +134,9 @@ function preparer(o) {
   const impossible = [];
   const films = [];
   for (const id of voulus) {
-    const toutes = o.seances.filter(s => String(s.film) === id && garder.has(s.jour));
+    // une séance « 0 h 30 » rangée au matin d'un jour est celle de la nuit d'avant, déjà rangée la veille avec le repère « nuit »
+    // (bug du 22 déc. 2026 : Jumanji proposé « vendredi à 0 h 30 », casé dans la journée du vendredi)
+    const toutes = o.seances.filter(s => String(s.film) === id && garder.has(s.jour) && !nuitDAvant(s));
     const titre = toutes[0]?.titre || id;
     if (!toutes.length) { impossible.push({ id, titre, raison: "plus de séance cette semaine" }); continue; }
     const raisons = new Map();
