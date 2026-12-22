@@ -225,3 +225,11 @@ test("scénarios en plus : un film de moins, ou tous les films sans une conditio
   assert.equal(sans.sansCondition.id, "finAvant");
   assert.equal(c.conditionsImpossibles, false);
 });
+
+test("« premier film de la journée le plus tôt » : la journée commence à 8 h, pas à minuit (22 déc. 2026)", () => {
+  // samedi : a à 0 h 30 ou à 10 h ; avec la préférence, 10 h (une séance à 0 h 30 n'est pas « tôt dans la journée »)
+  const seances = [s("a", "2026-12-12", "00:30"), s("a", "2026-12-12", "10:00")];
+  const sc = programmerSemaine({ ...base, seances, films: ["a"], preferences: [{ id: "debut" }] }).scenarios[0];
+  assert.equal(sc.nouvelles[0].heure, "10:00");
+  assert.match(sc.raisons[0], /^1 journée sur 1/);
+});

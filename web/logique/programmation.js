@@ -61,6 +61,10 @@ export const CONDITIONS = [
 // Poids d'une préférence selon son rang (la première compte le plus).
 const poidsRang = (i) => [3, 2, 1.5, 1.2, 1, 1, 1][i] ?? 1;
 
+// « Le plus tôt dans la journée », pour un humain, commence vers 8 h (demande de Julien, 22 déc. 2026 : une séance à 0 h 30
+// passait pour la plus matinale) : une séance avant 8 h compte comme la fin de la nuit précédente, après les séances du soir.
+export const DEBUT_JOURNEE = 8 * 60;
+export const heureHumaine = (debut) => (debut < DEBUT_JOURNEE ? debut + 1440 : debut);
 const enMin = (h) => { const [a, b] = String(h || "").split(":").map(Number); return a * 60 + b; };
 
 // Tout ce qui sert à décider : séances, films voulus, règles. Renvoie { scenarios, manquants, films } (voir plus bas).
@@ -152,8 +156,8 @@ function preparer(o) {
   }
   // première séance possible de chaque jour, parmi les films à placer (préférence « premier film de la journée le plus tôt »)
   const premiereSeance = new Map();
-  for (const f of films) for (const c of [...f.chezMoi, ...f.ailleursPossibles]) premiereSeance.set(c.jour, Math.min(premiereSeance.get(c.jour) ?? Infinity, c.p.debut));
-  for (const [j, l] of fixesParJour) for (const x of l) premiereSeance.set(j, Math.min(premiereSeance.get(j) ?? Infinity, x.p.debut));
+  for (const f of films) for (const c of [...f.chezMoi, ...f.ailleursPossibles]) premiereSeance.set(c.jour, Math.min(premiereSeance.get(c.jour) ?? Infinity, heureHumaine(c.p.debut)));
+  for (const [j, l] of fixesParJour) for (const x of l) premiereSeance.set(j, Math.min(premiereSeance.get(j) ?? Infinity, heureHumaine(x.p.debut)));
   return { ...o, bornes, rangJour, nomJour, fixesParJour, trajet, compatibles, films, impossible, conditions, premiereSeance };
 }
 
@@ -190,7 +194,10 @@ function pointsJour(ctx, l) {
   const iDebut = ctx.preferences.findIndex(p => p.id === "debut");
   // « premier film de la journée le plus tôt possible » : chaque journée commence au plus près de la première séance possible
   // ce jour-là (une journée de plus ne coûte rien si elle commence à la première heure)
-  if (iDebut >= 0) pts -= poidsRang(iDebut) * Math.max(0, l[0].p.debut - (ctx.premiereSeance.get(l[0].jour) ?? l[0].p.debut)) / 2;
+  if (iDebut >= 0) {
+    const premier = Math.min(...l.map(x => heureHumaine(x.p.debut)));
+    pts -= poidsRang(iDebut) * Math.max(0, premier - (ctx.premiereSeance.get(l[0].jour) ?? premier)) / 2;
+  }
   // sans préférence, un peu moins de trajet et d'attente départage les scénarios
   pts -= (trajets + attente) / 10;
   ctx.preferences.forEach((pr, i) => {
@@ -343,7 +350,7 @@ function raisonsClassement(ctx, parJour, liens) {
   return prefs.map(p => {
     if (p.id === "perdu") return textePerdu;
     if (p.id === "debut") {
-      const tot = parJour.filter(j => j.seances[0].debut <= (ctx.premiereSeance.get(j.jour) ?? Infinity)).length;
+      const tot = parJour.filter(j => Math.min(...j.seances.map(x => heureHumaine(x.debut))) <= (ctx.premiereSeance.get(j.jour) ?? Infinity)).length;
       return `${tot} journée${tot > 1 ? "s" : ""} sur ${parJour.length} commence${tot > 1 ? "nt" : ""} à la première séance possible`;
     }
     if (p.id === "jour") {
