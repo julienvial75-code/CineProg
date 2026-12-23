@@ -460,11 +460,16 @@ body:has(.panneau[open]) { overflow: hidden; }
 }
 @media (max-width: 640px) { .panneau-pied .bouton { letter-spacing: .02em; font-size: 0.86rem; } }
 
-/* --- Séances : les filtres sur une ligne, le détail (résumé, séances masquées, films vus) en bas de page --- */
+/* --- Séances : les filtres en haut, le détail (résumé, séances masquées, films vus) en bas de page --- */
 #vue-seances .outils { gap: 8px 12px; }
 #vue-seances .outils .bascule { font-size: .95rem; }
+/* Cases alignées en deux colonnes, à côté de la recherche ; sous la recherche au téléphone, en une colonne s'il est étroit */
+#vue-seances .cases { display: grid; grid-template-columns: repeat(2, max-content); gap: 8px 16px; }
+#vue-seances .cases input { flex: none; margin: 0; }
+@media (max-width: 640px) { #vue-seances .cases { flex: 1 0 100%; } }
+@media (max-width: 419px) { #vue-seances .cases { grid-template-columns: 1fr; } }
 #vue-seances .outils input[type=search] { flex: 1 1 140px; width: auto; min-width: 0; }
-#vue-seances .outils .note-filtres { font-size: .8rem; font-style: italic; color: var(--discret); opacity: .8; }
+#vue-seances .outils .note-filtres { flex: 1 0 100%; font-size: .8rem; font-style: italic; color: var(--discret); opacity: .8; }
 .pied-seances { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--bord); }
 .pied-seances:not(:has(> :not([hidden]):not(:empty))) { display: none; }
 .pied-seances .resume { margin-bottom: 10px; min-height: 0; }
