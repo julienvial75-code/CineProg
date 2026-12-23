@@ -1411,8 +1411,7 @@ function dessinerScenarios() {
     ${conditionsImpossibles ? `<p class="manque">${echapper(blocage)} Voici le meilleur en retirant une condition.</p>` : ""}
     ${liste.map((sc, i) => `
       <details class="scenario${sc.unDeMoins || sc.sansCondition ? " variante" : ""}" ${i === 0 ? "open" : ""}>
-        <summary><b>Scénario ${i + 1}</b>${sc.unDeMoins ? ` <span class="etiquette-rubrique">1 film de moins</span>` : ""}${sc.sansCondition ? ` <span class="etiquette-rubrique">sans « ${echapper(texteCondition(sc.sansCondition))} »</span>` : ""} <span>${echapper(resumeScenario(sc))}</span></summary>
-        ${sc.raisons?.length ? `<p class="raisons-sc"><b>Classé ${i + 1}<sup>${i ? "e" : "er"}</sup> :</b> ${sc.raisons.map(echapper).join(" · ")}</p>` : ""}
+        <summary><b>Scénario ${i + 1}</b>${sc.unDeMoins ? ` <span class="etiquette-rubrique">1 film de moins</span>` : ""}${sc.sansCondition ? ` <span class="etiquette-rubrique">sans « ${echapper(texteCondition(sc.sansCondition))} »</span>` : ""}</summary>
         ${listeManquants(sc.manquants)}
         <ol class="jours-scenario">${sc.parJour.map(j => `
           <li><b class="jour-sc">${jourCourt(j.jour)}</b><ul>${j.seances.map(x => `
@@ -1423,13 +1422,6 @@ function dessinerScenarios() {
         </ol>
         <p class="actions-sc"><button type="button" class="bouton" data-adopter="${i}">Ajouter au calendrier</button></p>
       </details>`).join("")}`;
-}
-function resumeScenario(sc) {
-  const bouts = [`${plurielS(sc.nb, "film")} sur ${plurielS(sc.nbJours, "jour")}`];
-  if (sc.fin) bouts.push(`fini ${jourCourt(sc.fin.jour)} vers ${heureMin(sc.fin.minutes)}`);
-  if (sc.trajetTotal) bouts.push(`${sc.trajetTotal} min de trajet`);
-  if (sc.ailleurs) bouts.push(`${sc.ailleurs} hors de tes salles`);
-  return bouts.join(" · ");
 }
 const listeManquants = (l) => l?.length ? `<p class="manque">Il manque : ${l.map(m => `<b>${echapper(m.titre)}</b> (${echapper(m.raison)})`).join(", ")}.</p>` : "";
 function adopterScenario(i) {
