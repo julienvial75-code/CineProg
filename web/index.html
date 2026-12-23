@@ -55,8 +55,7 @@
         <label class="bascule" id="bascule-revoir" hidden title="Montrer aussi les films déjà vus, ceux qui ne t'intéressent pas et ceux déjà ajoutés à ton calendrier un autre jour"><input type="checkbox" id="revoir"> Revoir les films masqués</label>
         <span class="note-filtres" id="note-filtres">Les filtres peuvent cacher des séances.</span>
       </div>
-      <p class="aide-liste" id="aide-liste" hidden>Touche un horaire pour commencer ta journée : on te propose ensuite ce qui peut s'enchaîner, trajet compris.
-        <button type="button" class="lien-jour" id="ouvrir-idees">Ou pars d'un programme tout fait</button></p>
+      <p class="aide-liste" id="aide-liste" hidden><button type="button" class="lien-jour" id="ouvrir-idees">Ou pars d'un programme tout fait</button></p>
       <!-- Pastilles des rubriques (vue par film), puis les jours juste au-dessus des films : on voit à quel jour la liste correspond -->
       <nav class="raccourcis-rubriques" id="raccourcis" aria-label="Aller à une rubrique" hidden></nav>
       <!-- La barre des jours reste collée sous l'en-tête au défilement ; des flèches la font défiler quand les jours débordent -->
@@ -100,8 +99,6 @@
         <div id="soiree"></div>
         <details class="reglages-ench" id="reglages-ench">
           <summary>Mes règles : <span data-resume-reglages></span></summary>
-          <p class="aide petit">L'attente se compte entre ton arrivée (fin du film précédent, plus le trajet) et l'heure de la séance suivante.
-            Une séance commence par environ 15 min de pubs et de bandes-annonces. Ces règles valent partout : Séances, Programmer et ses scénarios.</p>
           <label class="reglage">Attente minimale <output data-val="min"></output>
             <input type="range" data-regle="min" min="0" max="30" step="5"></label>
           <label class="bascule"><input type="checkbox" data-regle="pubs"> J'accepte d'arriver pendant les pubs (jusqu'à 10 min après l'heure)</label>
@@ -137,7 +134,6 @@
       <button type="button" class="bandeau-neuf" data-quoi-de-neuf hidden><b>Quoi de neuf</b> <span data-texte></span><span class="voir">Voir ›</span></button>
       <details class="rythme" id="rythme">
         <summary id="resume-rythme"></summary>
-        <p class="aide petit">Combien de films au plus tu peux voir chaque jour. Ton réglage de base revient chaque semaine ; ce que tu changes ici ne vaut que pour cette semaine.</p>
         <div class="grille-rythme" id="grille-rythme"></div>
         <p class="actions-rythme">
           <button type="button" class="secondaire" id="rythme-base">Revenir à mon réglage de base</button>
@@ -146,8 +142,6 @@
       </details>
       <details class="reglages-ench" id="reglages-semaine">
         <summary>Mes règles d'enchaînement : <span data-resume-reglages></span></summary>
-        <p class="aide petit">L'attente se compte entre ton arrivée (fin du film précédent, plus le trajet) et l'heure de la séance suivante.
-          Une séance commence par environ 15 min de pubs et de bandes-annonces. Ces règles valent partout : Séances, Programmer et ses scénarios.</p>
         <label class="reglage">Attente minimale <output data-val="min"></output>
           <input type="range" data-regle="min" min="0" max="30" step="5"></label>
         <label class="bascule"><input type="checkbox" data-regle="pubs"> J'accepte d'arriver pendant les pubs (jusqu'à 10 min après l'heure)</label>
@@ -157,10 +151,8 @@
       <details class="rythme" id="choix-programmation">
         <summary id="resume-programmation"></summary>
         <h3 class="sous-titre">Mes préférences</h3>
-        <p class="aide petit">Le nombre de films casés passe toujours en premier ; tes préférences départagent ensuite les scénarios qui en casent autant. La première compte le plus : « Monter » change l'ordre. Sans préférence, le moins de temps perdu départage.</p>
         <ul class="preferences" id="liste-preferences"></ul>
         <h3 class="sous-titre">Mes conditions obligatoires</h3>
-        <p class="aide petit">Un scénario qui ne les respecte pas n'est pas proposé.</p>
         <ul class="conditions" id="liste-conditions"></ul>
         <form class="ajout-condition" id="ajout-condition">
           <select id="type-condition" aria-label="Condition">
@@ -173,7 +165,6 @@
           </select>
           <span id="champs-condition"></span>
           <button type="submit" class="secondaire">Ajouter</button>
-          <small class="aide-condition" id="aide-type-condition"></small>
         </form>
       </details>
       <section class="scenarios" id="scenarios" hidden aria-live="polite"></section>
@@ -198,7 +189,6 @@
     <!-- Calendrier des séances épinglées (étape 7) -->
     <section id="vue-calendrier" hidden>
       <h1>Mon calendrier</h1>
-      <p class="aide">Les séances que tu ajoutes à tes journées depuis la page Séances. Elles restent sur cet appareil, sans compte.</p>
       <div class="outils">
         <p class="resume" id="resume-cal"></p>
         <button type="button" class="secondaire" id="exporter-cal" hidden>Ajouter à mon agenda (.ics)</button>
@@ -210,15 +200,12 @@
     <!-- Choix des salles -->
     <section id="vue-salles" hidden>
       <h1>Mes salles</h1>
-      <p class="aide">Coche les cinémas où tu vas. Ton choix reste sur cet appareil, sans compte.</p>
       <div class="outils">
         <input type="search" id="cherche-salle" placeholder="Nom, rue ou arrondissement (« 5e »)" autocomplete="off" aria-label="Chercher une salle">
         <label class="bascule"><input type="checkbox" id="inactifs"> Lieux sans séance cette semaine</label>
       </div>
       <details class="trajets" id="trajets" hidden>
         <summary>Temps de trajet entre mes salles</summary>
-        <p class="aide">Porte à porte, un soir de semaine, attente du métro comprise : à pied ou en transports, le plus rapide,
-          plus 4 min pour sortir d'une salle et trouver la suivante. Un temps te paraît faux ? Corrige-le : ton temps sert partout (✎).</p>
         <ul id="liste-trajets"></ul>
         <form class="corriger-trajet" id="corriger-trajet">
           <select id="trajet-de" aria-label="De"></select>
@@ -239,13 +226,9 @@
     <!-- Disponibilités et indisponibilités -->
     <section id="vue-dispos" hidden>
       <h1>Mes dispos</h1>
-      <p class="aide">Dis quand tu peux aller au cinéma : la page Séances ne montrera que les séances qui tiennent entièrement dans tes créneaux
-        (15 min de pubs et film compris). Tout reste sur cet appareil, sans compte.</p>
 
       <div class="carte bloc">
         <h2>Chaque semaine</h2>
-        <p class="aide petit">Coche un jour pour n'y garder que les séances d'une plage horaire. Jour décoché ou férié : libre toute la journée.
-          Compte le trajet : libre à 18 h 30 si tu sors du travail à 18 h. Une fin avant le début veut dire après minuit (20:00 à 01:00).</p>
         <div id="grille-dispos"></div>
         <div class="actions">
           <button type="button" class="bouton" id="enregistrer-dispos">Enregistrer</button>
@@ -256,7 +239,6 @@
 
       <div class="carte bloc">
         <h2>Pas libre exceptionnellement</h2>
-        <p class="aide petit">Un match, un dîner, une réunion… Les séances qui tombent dessus, même en partie, disparaissent de la page Séances.</p>
         <div id="liste-empechements"></div>
         <div class="form-empechement">
           <label class="pleine">Nom <input type="text" id="emp-nom" placeholder="Match du PSG, dîner, réunion…" maxlength="40" autocomplete="off"></label>
@@ -277,8 +259,6 @@
       </div>
       <details class="reglages-ench" id="reglages-dispos" open>
           <summary>Mes règles d'enchaînement : <span data-resume-reglages></span></summary>
-          <p class="aide petit">L'attente se compte entre ton arrivée (fin du film précédent, plus le trajet) et l'heure de la séance suivante.
-            Une séance commence par environ 15 min de pubs et de bandes-annonces. Ces règles valent partout : Séances, Programmer et ses scénarios.</p>
           <label class="reglage">Attente minimale <output data-val="min"></output>
             <input type="range" data-regle="min" min="0" max="30" step="5"></label>
           <label class="bascule"><input type="checkbox" data-regle="pubs"> J'accepte d'arriver pendant les pubs (jusqu'à 10 min après l'heure)</label>

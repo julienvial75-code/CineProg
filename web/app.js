@@ -746,7 +746,6 @@ function vueParFilm(seances, salles, chaine) {
   return rubriques.map(r => `
     <section class="cinema rubrique" id="rubrique-${r.id}">
       <h2>${echapper(r.titre)} <small>${r.films.length} film${r.films.length > 1 ? "s" : ""}</small></h2>
-      <p class="aide petit aide-rubrique">${echapper(r.aide)}</p>
       ${r.films.map(f => carteFilm(f, chaine)).join("")}
     </section>`).join("");
 }
@@ -1096,7 +1095,6 @@ function dessinerIdees() {
   $("soiree").innerHTML = `
     <section class="bloc-idees">
       <div class="entete-idees">
-        <p class="aide petit">Des programmes tout faits, avec le moins d'attente et de trajet. Choisis-en un, puis complète-le.</p>
         <div class="segment" role="group" aria-label="Nombre de films">
           ${[[0, "Le plus possible"], [2, "2 films"], [3, "3 films"]].map(([n, t]) => `<button type="button" data-nb="${n}" aria-pressed="${etat.nbFilms === n}">${t}</button>`).join("")}
         </div>
@@ -1156,7 +1154,7 @@ function dessinerChaine(chaine) {
     <section class="bloc-suite" aria-labelledby="titre-suite">
       <p class="sur-titre">Et ensuite ?</p>
       <h3 id="titre-suite">Enchaîner après <i>${echapper(dernier.titre)}</i></h3>
-      <p class="aide petit">${finDernier ? `Fin vers ${finDernier}. ` : ""}Touche une séance pour l'ajouter à ta journée.</p>
+      ${finDernier ? `<p class="aide petit">Fin vers ${finDernier}.</p>` : ""}
       ${apres.length ? `<div class="candidats">${candidats(apres, "apres")}</div>`
         : `<div class="fin-options"><p><b>Plus rien à enchaîner après ce film</b> avec tes règles.</p>
             <p class="aide petit">Ta journée est complète. Tu peux allonger l'attente maximale dans « Mes règles » ci-dessous.</p></div>`}
@@ -1344,8 +1342,7 @@ function dessinerProgrammation() {
         ${p.avecMode ? `<select id="mode-preference" aria-label="Répartition des films">${MODES_REPARTITION.map(m => `<option value="${m.id}" ${(preferences.find(x => x.id === "repartition")?.mode || "etaler") === m.id ? "selected" : ""}>${echapper(m.titre)}</option>`).join("")}</select>` : ""}
         ${choisie && rang > 0 ? `<button type="button" class="lien-jour" data-monter="${p.id}">Monter</button>` : ""}</li>`;
   }).join("");
-  const aideCondition = (id) => CONDITIONS.find(x => x.id === id)?.aide || "";
-  $("liste-conditions").innerHTML = conditions.length ? conditions.map((c, i) => `<li><span>${echapper(texteCondition(c))}<small class="aide-condition">${echapper(aideCondition(c.id))}</small></span>
+  $("liste-conditions").innerHTML = conditions.length ? conditions.map((c, i) => `<li><span>${echapper(texteCondition(c))}</span>
       <button type="button" class="fermer" data-retirer-condition="${i}" aria-label="Retirer cette condition">✕</button></li>`).join("")
     : `<li class="vide petit">Aucune condition.</li>`;
   dessinerChampsCondition();
@@ -1356,7 +1353,6 @@ function dessinerChampsCondition() {
   $("champs-condition").innerHTML = type === "auMoins" ? `<input type="number" id="n-condition" min="1" max="6" value="1" aria-label="Nombre de films"> ${choixJour("jour-condition")}`
     : type === "filmJour" || type === "pasFilmJour" ? (films.length ? `<select id="film-condition" aria-label="Film">${films.map(f => `<option value="${echapper(f.id)}">${echapper(f.titre)}</option>`).join("")}</select> ${choixJour("jour-condition")}` : `<small>Coche d'abord des films.</small>`)
     : type === "finAvant" ? `<input type="time" id="heure-condition" value="23:00" aria-label="Heure"> ${choixJour("jour-condition", "", true)}` : "";
-  $("aide-type-condition").textContent = CONDITIONS.find(x => x.id === type)?.aide || "";
 }
 $("choix-programmation").addEventListener("change", (ev) => {
   const c = ev.target;
@@ -1718,8 +1714,6 @@ function afficherCompte() {
       <h2>Connecté</h2>
       <p>${echapper(u.nom || "")}${u.nom ? " · " : ""}<b>${echapper(u.email || "")}</b></p>
       <p class="aide petit" aria-live="polite">${echapper(compte.etat)}</p>
-      <p class="aide petit">Sur ton autre appareil, ouvre cine-prog.web.app et touche « Se connecter » en haut à droite, avec le même compte Google :
-        tes salles, tes dispos, tes règles d'enchaînement, tes films déjà vus ou écartés, ton calendrier et ton décor s'y retrouvent.</p>
       <div class="actions">
         <button type="button" class="secondaire" data-compte="exporter">Télécharger mes données</button>
         <button type="button" class="secondaire" data-compte="deconnecter">Me déconnecter</button>
@@ -1727,15 +1721,10 @@ function afficherCompte() {
     </div>
     <div class="carte bloc">
       <h2>Supprimer mon compte</h2>
-      <p class="aide petit">Efface la copie de tes réglages et ton compte MatchCut. Tes réglages restent sur cet appareil.</p>
       <div class="actions"><button type="button" class="secondaire danger" data-compte="supprimer">${compte.confirmer ? "Confirmer : tout supprimer" : "Supprimer mon compte et mes données"}</button></div>
     </div>` : `
     <div class="carte bloc">
       <h2>Retrouver mes réglages sur mes autres appareils</h2>
-      <p class="aide petit">Facultatif. Sans compte, le site marche pareil et tout reste sur cet appareil.
-        Avec un compte Google, une copie de tes salles, de tes dispos, de tes règles, de tes films déjà vus ou écartés et de ton calendrier est gardée
-        dans la base du site (en Europe), pour les retrouver sur ton téléphone comme sur ton ordinateur.
-        MatchCut ne reçoit que ton nom et ton adresse e-mail, et ne t'écrira jamais.</p>
       <p class="aide petit" aria-live="polite">${echapper(compte.etat)}</p>
       <div class="actions"><button type="button" class="bouton" data-compte="connecter">Se connecter avec Google</button></div>
       <p class="aide petit">Détails dans la <a href="confidentialite.html">page confidentialité</a>.</p>
