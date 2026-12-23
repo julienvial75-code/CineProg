@@ -233,3 +233,11 @@ test("« premier film de la journée le plus tôt » : la journée commence à 8
   assert.equal(sc.nouvelles[0].heure, "10:00");
   assert.match(sc.raisons[0], /^1 journée sur 1/);
 });
+
+test("une séance à 0 h 30 rangée au matin d'un jour (doublon de la nuit d'avant) n'est jamais programmée (22 déc. 2026)", () => {
+  const seances = [{ ...s("a", "2026-12-11", "00:30"), n: 1 }, s("a", "2026-12-12", "00:30"), s("a", "2026-12-12", "15:00")];
+  const r = programmerSemaine({ ...base, seances, films: ["a"], dispos: null });
+  for (const sc of r.scenarios) assert.ok(!sc.nouvelles.some(x => x.jour === "2026-12-12" && x.heure === "00:30"));
+  const seul = programmerSemaine({ ...base, seances: [s("b", "2026-12-12", "00:30")], films: ["b"] });
+  assert.ok(seul.scenarios.every(x => x.nb === 0) && seul.impossible.some(m => m.id === "b"));
+});
