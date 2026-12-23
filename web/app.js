@@ -1218,7 +1218,6 @@ async function afficherSemaine() {
   const seg = $("segment-semaine");
   seg.hidden = semaines.length < 2;
   seg.innerHTML = semaines.map(x => `<button type="button" data-semaine="${x.id}" aria-pressed="${x.id === semaine.id}">${x.suivante ? "Semaine suivante" : "Cette semaine"}</button>`).join("");
-  $("periode-semaine").textContent = semaine.jours.length > 1 ? `Du ${jourCourt(semaine.jours[0])} au ${jourCourt(semaine.jours.at(-1))} ${MOIS[Number(semaine.jours.at(-1).slice(5, 7)) - 1]}` : `Aujourd'hui, ${jourCourt(semaine.jours[0])}`;
   $("vo-semaine").checked = etat.vo;
   dessinerRythme(semaine);
   dessinerProgrammation();
@@ -1336,8 +1335,7 @@ const texteCondition = (c) => c.id === "auMoins" ? `Au moins ${plurielS(c.n, "fi
   : c.id === "finAvant" ? `Fini avant ${c.heure.replace(":", " h ")}${c.jour ? ` le ${c.jour}` : " chaque jour"}` : c.id === "enchainer" ? `Plusieurs films le même jour : les enchaîner (au plus ${bornesAttente(etat.reglages).max} min d'attente, comme dans « Ma journée »)` : "Un seul cinéma par jour";
 function dessinerProgrammation() {
   const { preferences, conditions } = etat.programmation;
-  const n = preferences.length + conditions.length;
-  $("resume-programmation").innerHTML = `Mes préférences et conditions <small>· ${n ? `${preferences.length} préférence${preferences.length > 1 ? "s" : ""}, ${conditions.length} condition${conditions.length > 1 ? "s" : ""}` : "aucune pour l'instant"}</small>`;
+  $("resume-programmation").textContent = "Mes préférences et conditions";   // sans le nombre de préférences et conditions (demande de Julien, 23 déc. 2026)
   $("liste-preferences").innerHTML = PREFERENCES.map(p => {
     const rang = preferences.findIndex(x => x.id === p.id), choisie = rang >= 0;
     return `<li class="${choisie ? "choisie" : ""}"><label class="bascule"><input type="checkbox" data-preference="${p.id}" ${choisie ? "checked" : ""}>
@@ -1467,7 +1465,7 @@ function dessinerRythme(semaine) {
   const restants = new Set(semaine.jours);
   const total = semaine.jours.reduce((t, j) => t + g[JOURS[(new Date(j + "T12:00:00").getDay() + 6) % 7]], 0);
   const modifiee = semaineModifiee(etat.rythme, semaine.id);
-  $("resume-rythme").innerHTML = `Mon rythme : <b>${plurielS(total, "film")} au plus</b> ${semaine.jours.length > 1 ? "d'ici mardi" : "aujourd'hui"} <small>${modifiee ? "· changé pour cette semaine" : "· réglage de base"}</small>`;
+  $("resume-rythme").innerHTML = `Mon rythme : <b>${plurielS(total, "film")} au plus</b> ${semaine.jours.length > 1 ? "d'ici mardi" : "aujourd'hui"}`;
   $("grille-rythme").innerHTML = jours.map(j => {
     const nom = JOURS[(new Date(j + "T12:00:00").getDay() + 6) % 7], n = g[nom], passe = !restants.has(j);
     return `<div class="jour-rythme${passe ? " passe" : ""}">
