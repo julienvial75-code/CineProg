@@ -48,7 +48,9 @@ export function sansFilmsVus(seances, vus) {
 
 // Efface les films qui ne sont plus au programme nulle part. auProgramme : Set des identifiants présents dans l'index.
 // Renvoie la même liste (même objet) quand rien n'est effacé : rien à écrire.
-export function oublierHorsProgramme(liste, auProgramme, aujourdhui) {
-  const res = liste.filter(v => auProgramme.has(v.film) || (estJour(v.le) && ecart(v.le, aujourdhui) < GRACE));
+// grace : MatchCut France ne connaît que le programme de la ville affichée, le film peut passer ailleurs (GRACE_VILLES).
+export const GRACE_VILLES = 90;
+export function oublierHorsProgramme(liste, auProgramme, aujourdhui, grace = GRACE) {
+  const res = liste.filter(v => auProgramme.has(v.film) || (estJour(v.le) && ecart(v.le, aujourdhui) < grace));
   return res.length === liste.length ? liste : res;
 }

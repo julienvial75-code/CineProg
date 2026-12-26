@@ -1,4 +1,5 @@
-# Met le site en ligne sur Firebase Hosting (adresse gratuite en .web.app) à chaque envoi sur main qui touche web/.
+# Deux sites pour le même dossier web/ (web/config.js) : Paris, et MatchCut France (secret FIREBASE_SERVICE_ACCOUNT_FRANCE).
+# Met chaque site en ligne sur Firebase Hosting (adresse gratuite en .web.app) à chaque envoi sur main qui touche web/.
 # Tant que le projet Firebase n'est pas créé (projectId vide dans web/config.js) ou que le secret FIREBASE_SERVICE_ACCOUNT
 # manque, la mise en ligne est sautée sans erreur.
 name: Mise en ligne du site
@@ -12,6 +13,12 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { site: paris, secret: FIREBASE_SERVICE_ACCOUNT }
+          - { site: france, secret: FIREBASE_SERVICE_ACCOUNT_FRANCE }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,13 +26,14 @@ jobs:
           node-version: 22
       - id: projet
         env:
-          COMPTE: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          COMPTE: ${{ secrets[matrix.secret] }}
+          SITE: ${{ matrix.site }}
         run: |
-          ID=$(node -e 'import("./web/config.js").then(m => process.stdout.write(m.CONFIG.firebase.projectId || ""))')
+          ID=$(node -e 'import("./web/config.js").then(m => process.stdout.write(m.SITES[process.env.SITE].firebase.projectId || ""))')
           echo "id=$ID" >> "$GITHUB_OUTPUT"
           if [ -z "$ID" ] || [ -z "$COMPTE" ]; then
             echo "pret=non" >> "$GITHUB_OUTPUT"
-            echo "::notice::Projet Firebase pas encore configuré : mise en ligne sautée."
+            echo "::notice::Projet Firebase ($SITE) pas encore configuré : mise en ligne sautée."
           else
             echo "pret=oui" >> "$GITHUB_OUTPUT"
           fi
@@ -33,6 +41,6 @@ jobs:
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          firebaseServiceAccount: ${{ secrets[matrix.secret] }}
           projectId: ${{ steps.projet.outputs.id }}
           channelId: live

@@ -9,7 +9,7 @@
 // Les cinémas sont les vrais (releve/cinemas.js) ; les films et les séances sont inventés : programme complet jusqu'au mardi
 // qui suit, puis quelques séances annoncées (avant-premières, reprises) jusqu'à 4 semaines, comme le relevé « lointain ».
 // Toute adresse de la vraie base qui n'est pas imitée ici est refusée (erreur 418), jamais transmise.
-import { CINEMAS } from "../../releve/cinemas.js";
+import { CINEMAS as CINEMAS_PARIS } from "../../releve/cinemas.js";
 import { agregerParJour } from "../../web/logique/tous.js";
 import { indexerFilms } from "../../web/logique/index-films.js";
 import { joursDeLaSemaine, programmeDeLaSemaine, calculerNouveautes } from "../../web/logique/nouveautes.js";
@@ -62,7 +62,7 @@ function annoncesFactices(c, j, rang) {
   return { cinema: c, jour: j, films: [ANNONCES[(n + rang) % ANNONCES.length]] };
 }
 
-export async function brancherBaseFactice(context, { avecListeCinemas = true } = {}) {
+export async function brancherBaseFactice(context, { avecListeCinemas = true, cinemas: CINEMAS = CINEMAS_PARIS, ville = null, villes = [] } = {}) {
   // fin du programme complet : le mardi qui suit (ou aujourd'hui si c'est mardi), comme après le passage complet du mardi
   const auj = jourParis(0), jsem = new Date(auj + "T12:00:00Z").getUTCDay();
   const nbComplet = jsem === 2 ? 8 : ((2 - jsem + 7) % 7) + 1;
@@ -94,6 +94,13 @@ export async function brancherBaseFactice(context, { avecListeCinemas = true } =
   // temps de trajet inventés entre les 12 premiers cinémas (format de trajets/paris : ligne i = temps vers i+1, i+2…)
   const ids = CINEMAS.slice(0, 12).map(c => c.id);
   docs.set("trajets/paris", { cinemas: ids, temps: ids.map((_, i) => ids.slice(i + 1).map((_, k) => 6 + ((i * 7 + k * 5) % 25)).join(",")) });
+
+  // MatchCut France (ville : « lyon », villes : [{ id, nom }]) : les mêmes documents sous villes/{ville}/, et le menu etat/villes
+  if (ville) {
+    docs.set("trajets/ville", docs.get("trajets/paris")); docs.delete("trajets/paris");
+    for (const [k, d] of [...docs]) { docs.delete(k); docs.set(`villes/${ville}/${k}`, d); }
+    docs.set("etat/villes", { liste: villes });
+  }
 
   const etat = { lectures: 0, demandes: 0 };
   const json = (route, status, corps) => route.fulfill({ status, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(corps) });

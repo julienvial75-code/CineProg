@@ -36,11 +36,11 @@ export function lireCache(texte) {
 
 // Enregistre la copie dans le stockage du navigateur ; si elle est trop grosse, laisse d'abord les jours « Tous les cinémas »
 // (jours, gros), puis garde au moins le plus utile (cinémas, trajets, versions) sans les séances. Ne lève jamais d'erreur.
-export function enregistrerCache(stockage, cache) {
+export function enregistrerCache(stockage, cache, cle = CLE_CACHE) {
   if (!stockage) return false;
-  try { stockage.setItem(CLE_CACHE, JSON.stringify(cache)); return true; } catch {}
-  if (cache.jours) try { const { jours, ...reste } = cache; stockage.setItem(CLE_CACHE, JSON.stringify(reste)); return true; } catch {}
-  try { const { jours, index, ...reste } = cache; stockage.setItem(CLE_CACHE, JSON.stringify({ ...reste, seances: {} })); return true; } catch {}
-  try { stockage.removeItem(CLE_CACHE); } catch {}
+  try { stockage.setItem(cle, JSON.stringify(cache)); return true; } catch {}
+  if (cache.jours) try { const { jours, ...reste } = cache; stockage.setItem(cle, JSON.stringify(reste)); return true; } catch {}
+  try { const { jours, index, ...reste } = cache; stockage.setItem(cle, JSON.stringify({ ...reste, seances: {} })); return true; } catch {}
+  try { stockage.removeItem(cle); } catch {}
   return false;
 }

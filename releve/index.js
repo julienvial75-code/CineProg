@@ -12,6 +12,7 @@
 // Variables : FIREBASE_SERVICE_ACCOUNT (clé du compte de service, secret GitHub), DRY_RUN=1 (tout lire, ne rien écrire),
 // PAUSE_MS (pause entre deux pages), SAUTER_SI_FAIT=1 (s'arrête si la semaine, ou la journée, est déjà relevée ; les passages planifiés choisissent plutôt leur mode avec choisir.js),
 // ESSAI_CINEMAS (identifiants séparés par des virgules, mode essai), OFFI=0 (pas de contrôle avec offi.fr au passage quotidien),
+// VILLE (MatchCut France : une ville de la base, voir base.js et france.js ; vide pour le site de Paris),
 // OFFI_CINEMAS (identifiants séparés par des virgules : contrôle limité à ces cinémas).
 //
 // Base Firestore (lisible par le site, voir firestore.rules) :
@@ -25,7 +26,7 @@
 //   systeme/nouveautes           programme de la semaine relevée et de la précédente, salle par salle (privé)
 //   systeme/releve               { aRelire: [{ c, j, n }] } : jours à relire par les passages quotidiens (privé)
 import { appendFileSync } from "node:fs";
-import { CINEMAS } from "./cinemas.js";
+import { VILLE, ouvrirBase, cinemasATraiter } from "./base.js";
 import { UA_ALLOCINE, lireJour } from "./allocine.js";
 import { filmsDoubles } from "../web/logique/versions.js";
 import { agregerParJour, tenirDansLaLimite } from "../web/logique/tous.js";
@@ -34,6 +35,7 @@ import { joursDeLaSemaine, programmeDeLaSemaine, referencePour, calculerNouveaut
 import { HORIZON, plusJours, isoParis, joursComplet, semaineVisee, bilanComplet, aLireQuotidien, bilanQuotidien, refusRienDePublie, nouveauxCinemas, joursLointain, bilanLointain, ecartsOffi, PART_ECART } from "./plan.js";
 import { SALLES_OFFI, UA_OFFI, urlOffi, compterSeancesOffi } from "./offi.js";
 
+const CINEMAS = await cinemasATraiter();
 const MODE = process.env.MODE || "quotidien";
 const ESSAI = MODE === "essai";
 const DRY_RUN = ESSAI || process.env.DRY_RUN === "1";
@@ -100,7 +102,7 @@ async function lireOffi(cinemas) {
 // Séances en base par cinéma et par jour, d'après les documents jours/{AAAA-MM-JJ} (une lecture par jour).
 async function compterBase(jours) {
   const base = new Map();
-  const snaps = await db.getAll(...jours.map(j => db.collection("jours").doc(j)));
+  const snaps = await db.getAll(...jours.map(j => racine.collection("jours").doc(j)));
   for (const snap of snaps) {
     const d = snap.data();
     if (!d) continue;
@@ -124,17 +126,13 @@ async function controleOffi() {
 }
 
 // --- base (sauf essai et essai à blanc) ---
-let db = null, Timestamp = null;
+let db = null, racine = null, Timestamp = null;      // racine : là où sont les documents (base.js)
 if (!DRY_RUN) {
   if (!process.env.FIREBASE_SERVICE_ACCOUNT) { noter("Secret FIREBASE_SERVICE_ACCOUNT absent : impossible d'écrire dans la base."); finir(1); }
-  const { initializeApp, cert } = await import("firebase-admin/app");
-  const fs = await import("firebase-admin/firestore");
-  initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
-  db = fs.getFirestore();
-  Timestamp = fs.Timestamp;
+  ({ db, racine, Timestamp } = await ouvrirBase());
 }
-const etatRef = db?.collection("etat").doc("releve");
-const systemeRef = db?.collection("systeme").doc("releve");
+const etatRef = racine?.collection("etat").doc("releve");
+const systemeRef = racine?.collection("systeme").doc("releve");
 
 // --- lecture d'une liste de (cinéma, jour), espacée ---
 // lus : Map « c|j » → { films: [...] } ou { echec, message, refus? } (refus : « no.showtime.error » d'AlloCiné)
@@ -188,7 +186,7 @@ function classerRefus(lus, garder = new Set()) {
 const resultatsPourBilan = (lus) => new Map([...lus].map(([k, r]) => [k, r.echec ? { echec: true, ...(r.refus ? { refus: true } : {}) } : { films: r.films.length, seances: r.films.reduce((n, f) => n + f.s.length, 0) }]));
 const docSeances = (k, films) => {
   const [c, j] = k.split("|");
-  return [db.collection("seances").doc(`${c}_${j}`), { cinema: c, jour: j, majLe: Timestamp.fromDate(new Date()), films }];
+  return [racine.collection("seances").doc(`${c}_${j}`), { cinema: c, jour: j, majLe: Timestamp.fromDate(new Date()), films }];
 };
 async function ecrire(cles, lus) {
   if (DRY_RUN) return 0;
@@ -208,7 +206,7 @@ async function effacerPasses() {
   if (DRY_RUN) return 0;
   let n = 0;
   for (;;) {
-    const snap = await db.collection("seances").where("jour", "<", aujourdhui).limit(400).get();
+    const snap = await racine.collection("seances").where("jour", "<", aujourdhui).limit(400).get();
     if (snap.empty) break;
     const batch = db.batch();
     snap.docs.forEach(d => batch.delete(d.ref));
@@ -224,11 +222,11 @@ async function effacerPasses() {
 let seancesLues = [];      // séances à venir lues par ecrireVersions (servent aussi aux nouveautés de ecrireNouveautes)
 async function ecrireVersions() {
   if (DRY_RUN) return 0;
-  const snap = await db.collection("seances").where("jour", ">=", aujourdhui).select("cinema", "jour", "films").get();
+  const snap = await racine.collection("seances").where("jour", ">=", aujourdhui).select("cinema", "jour", "films").get();
   const docs = snap.docs.map(d => d.data());
   seancesLues = docs;
   const doubles = [...filmsDoubles(docs)].sort();
-  await db.collection("etat").doc("versions").set({ doubles, majLe: Timestamp.fromDate(new Date()) });
+  await racine.collection("etat").doc("versions").set({ doubles, majLe: Timestamp.fromDate(new Date()) });
   await ecrireJours(docs);
   await ecrireIndexFilms(docs);
   return doubles.length;
@@ -237,7 +235,7 @@ async function ecrireVersions() {
 // celui de la semaine d'avant. amorcer (mode agreger) : ne fait que garder le programme, et seulement si rien n'est encore gardé.
 async function ecrireNouveautes(docs, semaine, { amorcer = false } = {}) {
   if (DRY_RUN || !semaine) return;
-  const ref = db.collection("systeme").doc("nouveautes");
+  const ref = racine.collection("systeme").doc("nouveautes");
   const garde = (await ref.get()).data() || null;
   if (amorcer && garde) return;
   const jours = joursDeLaSemaine(semaine);
@@ -247,7 +245,7 @@ async function ecrireNouveautes(docs, semaine, { amorcer = false } = {}) {
   await ref.set({ semaine, programme, reference, majLe });
   if (!reference) { noter(`Nouveautés : programme de la semaine du ${semaine} gardé (${Object.keys(programme).length} cinémas) ; pas de semaine précédente pour comparer.`); return; }
   const films = calculerNouveautes(docs, jours, reference.programme);
-  await db.collection("etat").doc("nouveautes").set({ semaine, reference: reference.semaine, films, majLe });
+  await racine.collection("etat").doc("nouveautes").set({ semaine, reference: reference.semaine, films, majLe });
   const parSalle = films.reduce((n, f) => n + Object.keys(f.c).length, 0);
   noter(`Nouveautés de la semaine du ${semaine} (par rapport à celle du ${reference.semaine}) : ${films.length} films, ${parSalle} arrivées en salle, ${Math.round(JSON.stringify(films).length / 1000)} Ko.`);
 }
@@ -256,7 +254,7 @@ async function ecrireNouveautes(docs, semaine, { amorcer = false } = {}) {
 async function ecrireIndexFilms(docs) {
   const jours = Array.from({ length: HORIZON + 1 }, (_, k) => plusJours(aujourdhui, k));
   const { index, allege } = tenirIndexDansLaLimite(indexerFilms(docs, jours));
-  await db.collection("etat").doc("films").set({ ...index, majLe: Timestamp.fromDate(new Date()) });
+  await racine.collection("etat").doc("films").set({ ...index, majLe: Timestamp.fromDate(new Date()) });
   noter(`Index des séances : ${index.films.length} films, ${Math.round(JSON.stringify(index).length / 1000)} Ko.`);
   if (allege) noter("⚠️ Index des séances trop gros : titres originaux et jours les plus lointains retirés.");
 }
@@ -267,16 +265,16 @@ async function ecrireJours(docs) {
   for (const [jour, brut] of agregerParJour(docs, jours)) {
     const { agrege, allege } = tenirDansLaLimite(brut);
     if (allege) alleges.push(jour);
-    lot.set(db.collection("jours").doc(jour), { jour, majLe, ...agrege });
+    lot.set(racine.collection("jours").doc(jour), { jour, majLe, ...agrege });
   }
   await lot.commit();
-  const passes = await db.collection("jours").where("jour", "<", aujourdhui).select().get();
+  const passes = await racine.collection("jours").where("jour", "<", aujourdhui).select().get();
   if (!passes.empty) { const l = db.batch(); passes.docs.forEach(d => l.delete(d.ref)); await l.commit(); }
   if (alleges.length) noter(`⚠️ Jours trop chargés pour « Tous les cinémas », enregistrés sans liens de réservation : ${alleges.join(", ")}.`);
 }
 // liste des cinémas en un seul document (etat/cinemas) : le site la lit en 1 lecture au lieu d'une par cinéma
 // (quota gratuit de Firebase : 50 000 lectures par jour pour tout le site, épuisé le 3 décembre 2026)
-const cinemasRef = db?.collection("etat").doc("cinemas");
+const cinemasRef = racine?.collection("etat").doc("cinemas");
 async function ecrireListeCinemas(liste) {
   if (DRY_RUN) return;
   await cinemasRef.set({ liste, majLe: Timestamp.fromDate(new Date()) });
@@ -284,7 +282,7 @@ async function ecrireListeCinemas(liste) {
 // vérification quotidienne : crée etat/cinemas d'après la collection cinemas s'il n'existe pas encore
 async function creerListeCinemasSiAbsente() {
   if (DRY_RUN || (await cinemasRef.get()).exists) return false;
-  const snap = await db.collection("cinemas").get();
+  const snap = await racine.collection("cinemas").get();
   await ecrireListeCinemas(snap.docs.map(d => { const c = d.data(); return { id: d.id, nom: c.nom, adresse: c.adresse, arrondissement: c.arrondissement, actif: !!c.actif }; }));
   return true;
 }
@@ -379,7 +377,7 @@ if (MODE === "complet") {
   const manques = [...r.lus].filter(([, x]) => x.echec).map(([k]) => k);   // (après classerRefus : les refus « rien de publié » n'y sont plus)
   if (!DRY_RUN) {
     const lot = db.batch();
-    for (const c of CINEMAS) lot.set(db.collection("cinemas").doc(c.id), { nom: c.nom, adresse: c.adresse, arrondissement: c.arrondissement, actif: actifs.has(c.id), majLe: Timestamp.fromDate(new Date()) }, { merge: true });
+    for (const c of CINEMAS) lot.set(racine.collection("cinemas").doc(c.id), { nom: c.nom, adresse: c.adresse, arrondissement: c.arrondissement, actif: actifs.has(c.id), majLe: Timestamp.fromDate(new Date()) }, { merge: true });
     await lot.commit();
     await ecrireListeCinemas(CINEMAS.map(c => ({ id: c.id, nom: c.nom, adresse: c.adresse, arrondissement: c.arrondissement, actif: actifs.has(c.id) })));
     await systemeRef.set({ aRelire, majLe: Timestamp.fromDate(new Date()) });
@@ -452,14 +450,14 @@ if (MODE === "lointain") {
   const resultats = new Map([...lus].map(([k, r]) => [k, r.saute ? { saute: true } : r.echec ? { echec: true, ...(r.refus ? { refus: true } : {}) } : { films: r.films.length }]));
   let existants = new Set();
   if (!DRY_RUN) {
-    const snap = await db.collection("seances").where("jour", ">=", du).where("jour", "<=", au).select().get();
+    const snap = await racine.collection("seances").where("jour", ">=", du).where("jour", "<=", au).select().get();
     existants = new Set(snap.docs.map(d => { const i = d.id.lastIndexOf("_"); return `${d.id.slice(0, i)}|${d.id.slice(i + 1)}`; }));
   }
   const { aEcrire, aEffacer } = bilanLointain(resultats, existants);
   const n = await ecrire(aEcrire, lus);
   if (!DRY_RUN && aEffacer.size) {
     const lot = db.batch();
-    for (const k of aEffacer) { const [c, j] = k.split("|"); lot.delete(db.collection("seances").doc(`${c}_${j}`)); }
+    for (const k of aEffacer) { const [c, j] = k.split("|"); lot.delete(racine.collection("seances").doc(`${c}_${j}`)); }
     await lot.commit();
   }
   await ecrireVersions();
@@ -483,7 +481,7 @@ if (MODE === "quotidien") {
   const avant = systemeRef ? ((await systemeRef.get()).data()?.aRelire || []) : [];
   // contrôle avec L'Officiel des spectacles : les jours où la base a bien moins de séances sont relus sur AlloCiné ce matin
   // (une seule fois : s'ils restent vides, c'est qu'AlloCiné n'a pas encore ces séances, et c'est signalé)
-  const controle = DRY_RUN || process.env.OFFI === "0" ? null : await controleOffi();
+  const controle = VILLE || DRY_RUN || process.env.OFFI === "0" ? null : await controleOffi();
   const avecOffi = [...avant];
   for (const x of controle?.ecarts || []) if (!avecOffi.some(y => y.c === x.c && y.j === x.j)) avecOffi.push({ c: x.c, j: x.j, n: 1 });
   const liste = aLireQuotidien(ids, aujourdhui, avecOffi);
@@ -520,7 +518,7 @@ if (MODE === "quotidien") {
     else if (nouveaux.length) {
       const fiches = CINEMAS.filter(c => nouveaux.includes(c.id));
       const lot = db.batch();
-      for (const c of fiches) lot.set(db.collection("cinemas").doc(c.id), { nom: c.nom, adresse: c.adresse, arrondissement: c.arrondissement, actif: neufs.actifs.has(c.id), majLe: Timestamp.fromDate(new Date()) }, { merge: true });
+      for (const c of fiches) lot.set(racine.collection("cinemas").doc(c.id), { nom: c.nom, adresse: c.adresse, arrondissement: c.arrondissement, actif: neufs.actifs.has(c.id), majLe: Timestamp.fromDate(new Date()) }, { merge: true });
       await lot.commit();
       await ecrireListeCinemas([...listeAvant, ...fiches.map(c => ({ id: c.id, nom: c.nom, adresse: c.adresse, arrondissement: c.arrondissement, actif: neufs.actifs.has(c.id) }))]);
       noter(`Nouveaux cinémas ajoutés à la liste du site : ${fiches.map(c => `${c.nom}${neufs.actifs.has(c.id) ? "" : " (aucune séance trouvée)"}`).join(", ")}.`);

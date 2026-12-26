@@ -1,0 +1,25 @@
+rules_version = '2';
+
+// MatchCut France : mêmes principes que firestore.rules (site de Paris), les documents de chaque ville étant rangés sous
+// villes/{ville}/. Publics en lecture, écrits seulement par le relevé (releve/france.js, SDK Admin).
+//   villes/{ville}                     nom, communes et cinémas de la ville
+//   villes/{ville}/cinemas, seances, jours, etat, trajets   comme à Paris (systeme/… reste illisible depuis le site)
+//   etat/villes                        villes prêtes, pour le menu du site
+//   utilisateurs/{uid}                 copie des réglages d'un compte ; les clés propres à une ville portent son nom (« salles@lyon »)
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /etat/villes { allow read: if true; allow write: if false; }
+    match /villes/{ville} {
+      allow read: if true; allow write: if false;
+      match /{collection}/{id} { allow read: if collection in ["cinemas", "seances", "jours", "etat", "trajets"]; allow write: if false; }
+    }
+    match /utilisateurs/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(["donnees", "majLe"])
+        && request.resource.data.donnees is map
+        && request.resource.data.donnees.size() <= 400;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

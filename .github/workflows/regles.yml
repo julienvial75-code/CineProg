@@ -1,16 +1,18 @@
-# Publie les règles de la base (firestore.rules) à chaque envoi sur main qui les modifie.
+# Publie les règles des deux bases (firestore.rules pour Paris, firestore.france.rules pour MatchCut France) à chaque envoi sur main qui les modifie.
 name: Règles de la base
 
 on:
   push:
     branches: [main]
-    paths: ["firestore.rules", ".github/workflows/regles.yml"]
+    paths: ["firestore.rules", "firestore.france.rules", ".github/workflows/regles.yml"]
   workflow_dispatch:
 
 jobs:
   regles:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      FRANCE: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_FRANCE != '' }}
     defaults:
       run:
         working-directory: releve
@@ -23,3 +25,8 @@ jobs:
       - run: node regles.js
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - if: ${{ !cancelled() && env.FRANCE == 'true' }}
+        run: node regles.js
+        env:
+          REGLES: firestore.france.rules
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_FRANCE }}
