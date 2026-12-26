@@ -10,13 +10,18 @@
 //   etat/films                 toutes les séances en un document compact (barre des jours, web/logique/index-films.js)
 //   etat/nouveautes            les nouveaux films de la semaine, salle par salle (fenêtre « Quoi de neuf », web/logique/nouveautes.js)
 import { CONFIG } from "./config.js";
+import { VILLE } from "./ville.js";
 import { deplierJour } from "./logique/tous.js";
 import { indexValide } from "./logique/index-films.js";
 import { CLE_CACHE, tamponReleve, choisirCache, lireCache, enregistrerCache } from "./logique/cache.js";
 
 const { projectId, apiKey } = CONFIG.firebase;
-const RACINE = `projects/${projectId}/databases/(default)/documents`;
-const API = `https://firestore.googleapis.com/v1/${RACINE}`;
+const BASE = `projects/${projectId}/databases/(default)/documents`;
+// MatchCut France : les mêmes documents, rangés sous villes/{ville}/
+const RACINE = VILLE ? `${BASE}/villes/${VILLE}` : BASE;
+const SERVEUR = "https://firestore.googleapis.com/v1";
+const API = `${SERVEUR}/${RACINE}`;
+const CLE = VILLE ? `${CLE_CACHE}@${VILLE}` : CLE_CACHE;
 
 // Valeur Firestore (format REST : { stringValue: "…" }, { mapValue: { fields } }…) → valeur JavaScript
 export function depuisFirestore(v) {
@@ -51,11 +56,22 @@ async function copie() {
   if (memo) return memo;
   const e = await lireReleve();
   let garde = null;
-  try { garde = lireCache(stockage()?.getItem(CLE_CACHE)); } catch {}
+  try { garde = lireCache(stockage()?.getItem(CLE)); } catch {}
   memo = choisirCache(garde, tamponReleve(e));
   return memo;
 }
-const garder = () => enregistrerCache(stockage(), memo);
+const garder = () => enregistrerCache(stockage(), memo, CLE);
+
+// MatchCut France : villes prêtes, pour le menu ([{ id, nom }]), gardées dans la copie locale. Site de Paris : liste vide, rien de lu.
+export async function chargerVilles() {
+  if (!VILLE) return [];
+  const c = await copie();
+  if (!c.villes?.some(v => v.id === VILLE)) {
+    c.villes = (champs((await lireJson(`${SERVEUR}/${BASE}/etat/villes?key=${apiKey}`)).fields).liste || []).map(({ id, nom }) => ({ id, nom }));
+    garder();
+  }
+  return c.villes;
+}
 
 // Tous les cinémas : [{ id, nom, adresse, arrondissement, actif }]. Une seule lecture (etat/cinemas, écrit par le relevé) ;
 // tant que ce document n'existe pas, la collection cinemas (une lecture par cinéma).
@@ -94,7 +110,7 @@ export async function chargerSeances(ids, jour) {
   const manquants = ids.filter(id => !(`${id}_${jour}` in cache));
   for (let i = 0; i < manquants.length; i += 100) {
     const lot = manquants.slice(i, i + 100);
-    const j = await lireJson(`${API.replace(/\/documents$/, "/documents:batchGet")}?key=${apiKey}`, {
+    const j = await lireJson(`${SERVEUR}/${BASE}:batchGet?key=${apiKey}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ documents: lot.map(id => `${RACINE}/seances/${id}_${jour}`) }),
@@ -156,7 +172,7 @@ export async function semaineComplete() {
 export async function chargerTrajets() {
   const c = await copie();
   if (c.trajets) return c.trajets;
-  try { c.trajets = await lireDoc("trajets/paris"); garder(); } catch { return null; }
+  try { c.trajets = await lireDoc(VILLE ? "trajets/ville" : "trajets/paris"); garder(); } catch { return null; }
   return c.trajets;
 }
 

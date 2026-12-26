@@ -6,6 +6,8 @@
 //
 // Variables : FIREBASE_SERVICE_ACCOUNT (secret GitHub), DRY_RUN=1 (calculer sans rien écrire), GTFS_URL (autre adresse du GTFS).
 //
+// MatchCut France (VILLE=lyon, voir base.js) : temps à pied seulement, en attendant les horaires des transports de la ville.
+//
 // Base Firestore (lisible par le site, voir firestore.rules) :
 //   trajets/paris  { majLe, jour, cinemas: [id…], temps: [texte…], marche: [texte…], positions: { id: { lat, lon } }, bilan }
 //     temps  : porte à porte, le plus rapide entre la marche et les transports (minutes), une ligne par cinéma (encoderTable)
@@ -13,12 +15,13 @@
 import { appendFileSync, createReadStream, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { execFileSync } from "node:child_process";
-import { CINEMAS } from "./cinemas.js";
+import { VILLE, ouvrirBase, cinemasATraiter } from "./base.js";
 import {
   lireLigneCsv, secondes, servicesDuJour, jourDeReference, grille, matriceTemps, symetriser, encoderTable,
   minutesMarche, DETOUR, VITESSE_MARCHE, RAYON_CORRESPONDANCE, CHANGEMENT,
 } from "./trajets-calcul.js";
 
+const CINEMAS = await cinemasATraiter();
 const DRY_RUN = process.env.DRY_RUN === "1";
 const DOSSIER = process.env.DOSSIER_GTFS || "/tmp/gtfs";
 const SOURCES_GTFS = [
@@ -54,7 +57,7 @@ function adresseNettoyee(adresse) {
 async function geocoder(c) {
   if (POSITIONS_FIXES[c.id]) return { pos: POSITIONS_FIXES[c.id], score: 1, label: "position corrigée à la main" };
   const q = adresseNettoyee(c.adresse);
-  const cp = (/\b(?:75|9[1-5])\d{3}\b/.exec(c.adresse) || [])[0];   // Paris et petite couronne (Ivry, Montreuil, Boulogne…)
+  const cp = (c.adresse.match(/\b\d{5}\b(?=\D*$)/) || [])[0];   // code postal, en fin d'adresse
   const urls = [
     `https://data.geopf.fr/geocodage/search?q=${encodeURIComponent(q)}&limit=1${cp ? `&postcode=${cp}` : ""}`,
     `https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(q)}&limit=1${cp ? `&postcode=${cp}` : ""}`,
@@ -78,14 +81,38 @@ const positions = [];
 const douteuses = [];
 for (const c of CINEMAS) {
   const g = await geocoder(c);
-  if (!g || !dansZone(...g.pos)) { noter(`❌ ${c.nom} (${c.adresse}) : adresse introuvable, cinéma laissé de côté.`); continue; }
+  if (!g || (!VILLE && !dansZone(...g.pos))) { noter(`❌ ${c.nom} (${c.adresse}) : adresse introuvable, cinéma laissé de côté.`); continue; }
   if (g.score < 0.6) douteuses.push(`${c.nom} : « ${c.adresse} » → ${g.label} (score ${g.score.toFixed(2)})`);
   positions.push({ ...c, pos: g.pos.map(x => Math.round(x * 1e5) / 1e5), label: g.label });
   await pause(150);
 }
 noter(`Positions trouvées pour ${positions.length} cinémas sur ${CINEMAS.length} (${duree()}).`);
 for (const d of douteuses) noter(`⚠️ À vérifier : ${d}`);
-if (positions.length < 2) finir(1);
+if (positions.length < 2) finir(VILLE ? 0 : 1);          // (une ville d'un seul cinéma n'a pas de trajets)
+const ids = positions.map(c => c.id);
+const points = positions.map(c => c.pos);
+const marche = symetriser(points.map((a, i) => points.map((b, j) => (i === j ? 0 : minutesMarche(a, b)))));
+
+// document trajets/paris (trajets/ville pour une ville de MatchCut France)
+async function enregistrer(temps, jour, bilan) {
+  const doc = {
+    jour, cinemas: ids, temps: encoderTable(ids, temps), marche: encoderTable(ids, marche),
+    positions: Object.fromEntries(positions.map(c => [c.id, { lat: c.pos[0], lon: c.pos[1] }])),
+    bilan: { ...bilan, cinemas: ids.length, sansPosition: CINEMAS.length - ids.length },
+  };
+  mkdirSync(DOSSIER, { recursive: true });
+  writeFileSync(`${DOSSIER}/trajets.json`, JSON.stringify(doc));
+  if (DRY_RUN) { noter("Essai à blanc : rien n'a été écrit dans la base."); finir(0); }
+  if (!process.env.FIREBASE_SERVICE_ACCOUNT) { noter("Secret FIREBASE_SERVICE_ACCOUNT absent : impossible d'écrire dans la base."); finir(1); }
+  const { racine, Timestamp } = await ouvrirBase();
+  await racine.collection("trajets").doc(VILLE ? "ville" : "paris").set({ ...doc, majLe: Timestamp.fromDate(new Date()) });
+  noter(`✅ Tableau des trajets enregistré dans la base (${duree()}).`);
+  finir(0);
+}
+if (VILLE) {
+  noter(`Temps à pied calculés pour ${ids.length} cinémas.`);
+  await enregistrer(marche, new Date().toISOString().slice(0, 10), { mode: "marche" });
+}
 
 // ============================== 2. horaires IDFM (GTFS) ==============================
 mkdirSync(DOSSIER, { recursive: true });
@@ -198,11 +225,8 @@ console.log(`${nbPietons} correspondances à pied entre arrêts.`);
 // ============================== 3. calcul ==============================
 const departs = [];
 for (let t = 18 * 3600; t <= 22 * 3600 + 50 * 60; t += 600) departs.push(t);
-const points = positions.map(c => c.pos);
 const orientee = matriceTemps(points, reseau, arrets, departs, { journal: console.log });
 const temps = symetriser(orientee);
-const marche = symetriser(points.map((a, i) => points.map((b, j) => (i === j ? 0 : minutesMarche(a, b)))));
-const ids = positions.map(c => c.id);
 noter(`Temps calculés pour ${ids.length * (ids.length - 1) / 2} paires de cinémas (${duree()}).`);
 
 // comparaison avec les temps relevés par Julien sur Google Maps pour Séquence-Plan (porte à porte, en soirée)
@@ -224,17 +248,4 @@ const inconnus = temps.flatMap((l, i) => l.slice(i + 1)).filter(v => !Number.isF
 if (inconnus) noter(`⚠️ ${inconnus} paires sans temps.`);
 
 // ============================== 4. écriture ==============================
-const doc = {
-  jour, cinemas: ids, temps: encoderTable(ids, temps), marche: encoderTable(ids, marche),
-  positions: Object.fromEntries(positions.map(c => [c.id, { lat: c.pos[0], lon: c.pos[1] }])),
-  bilan: { departs: "18:00 à 22:50, toutes les 10 min", cinemas: ids.length, sansPosition: CINEMAS.length - ids.length },
-};
-writeFileSync(`${DOSSIER}/trajets.json`, JSON.stringify(doc));
-if (DRY_RUN) { noter("Essai à blanc : rien n'a été écrit dans la base."); finir(0); }
-if (!process.env.FIREBASE_SERVICE_ACCOUNT) { noter("Secret FIREBASE_SERVICE_ACCOUNT absent : impossible d'écrire dans la base."); finir(1); }
-const { initializeApp, cert } = await import("firebase-admin/app");
-const { getFirestore, Timestamp } = await import("firebase-admin/firestore");
-initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
-await getFirestore().collection("trajets").doc("paris").set({ ...doc, majLe: Timestamp.fromDate(new Date()) });
-noter(`✅ Tableau des trajets enregistré dans la base (${duree()}).`);
-finir(0);
+await enregistrer(temps, jour, { departs: "18:00 à 22:50, toutes les 10 min" });

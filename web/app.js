@@ -1,7 +1,7 @@
 // Point d'entrée du site : choisir ses salles (#salles), dire quand on est libre (#dispos, étape 4), voir les séances et
 // composer sa journée en les enchaînant (#seances, étapes 3 et 6), la retrouver sur un calendrier (#calendrier, étape 7).
 // Les salles choisies, les disponibilités et les préférences d'affichage restent dans le navigateur (aucun compte).
-import { chargerCinemas, chargerSeances, chargerTous, dernierReleve, chargerTrajets, chargerDoubles, semaineComplete, chargerIndexFilms, etatReleve, chargerNouveautes } from "./donnees.js";
+import { chargerVilles, chargerCinemas, chargerSeances, chargerTous, dernierReleve, chargerTrajets, chargerDoubles, semaineComplete, chargerIndexFilms, etatReleve, chargerNouveautes } from "./donnees.js";
 import { aMontrer, nouveautesDeMesSalles } from "./logique/nouveautes.js";
 import { indexValide, seancesParJour, joursAvecSeances, jourAffiche } from "./logique/index-films.js";
 import { decoderTable, trajetsEntre, creerTableTrajets, ajusterTable, lireTrajetsPerso, corrigerTrajet, clePaire, MARGE_TRAJET } from "./logique/trajets.js";
@@ -9,9 +9,9 @@ import { isoJour, JOURS, plusJours, versHeure } from "./logique/jours.js";
 import { lireDispos, erreurDisponibilites } from "./logique/disponibilites.js";
 import { lireEmpechements, erreurEmpechement, empechementsAVenir, quandEmpechement } from "./logique/empechements.js";
 import { finSeance, plageSeance, enchainementsPossibles, programmesDuJour, seancesCompatibles, lireReglages, completerReglages, bornesAttente, memeSeance, verifierSeance } from "./logique/enchainements.js";
-import { lireVus, idsVus, marquerVu, retirerVu, oublierHorsProgramme } from "./logique/vus.js";
+import { lireVus, idsVus, marquerVu, retirerVu, oublierHorsProgramme, GRACE, GRACE_VILLES } from "./logique/vus.js";
 import { lienReservation } from "./logique/reservation.js";
-import { CLES, fusionner, exportDonnees } from "./logique/synchro.js";
+import { CLES, clesCopiees, fusionner, exportDonnees } from "./logique/synchro.js";
 import { lireEpingles, versEpingle, cleEpingle, estEpinglee, basculerEpingle, filmsProgrammesAilleurs, nbAVenir, seancesDuJour, semainesCalendrier, fichierIcs, MAX_PAR_JOUR } from "./logique/calendrier.js";
 import {
   rechercherCinemas, parArrondissement, joursProposes, libelleJour, finProgrammeComplet, HORIZON_JOURS, seancesAPlat, filtrerSeances, parFilm, parCinema,
@@ -22,6 +22,7 @@ import { programmerSemaine, PREFERENCES, CONDITIONS, MODES_REPARTITION, lireRegl
 import { semainesProposees, semaineParDefaut, filmsDeLaSemaine, lireEnvies, basculerEnvie, enviesActives, lireRythme, rythmeDeLaSemaine, semaineModifiee, changerRythme, revenirALaBase, garderCommeBase, RYTHME_MAX } from "./logique/semaine.js";
 import { installerChoixDecor, appliquerDecor } from "./decor.js";
 import { poserCitation } from "./citations.js";
+import { VILLE, cleVille, allerAVille } from "./ville.js";
 
 const $ = (id) => document.getElementById(id);
 const echapper = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -29,13 +30,13 @@ const echapper = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;"
 // --- préférences gardées dans le navigateur (navigation privée : gardées le temps de la visite) ---
 // Chaque écriture note sa date (cineprog._dates) : avec un compte, la modification la plus récente gagne (logique/synchro.js).
 const memoire = {
-  lire(cle) { try { return localStorage.getItem(`cineprog.${cle}`); } catch { return null; } },
+  lire(cle) { try { return localStorage.getItem(`cineprog.${cleVille(cle)}`); } catch { return null; } },
   ecrire(cle, v, { date = Date.now(), copier = true } = {}) {
     try {
-      localStorage.setItem(`cineprog.${cle}`, v);
+      localStorage.setItem(`cineprog.${cleVille(cle)}`, v);
       if (CLES.includes(cle)) {
         const dates = lireDates();
-        dates[cle] = date;
+        dates[cleVille(cle)] = date;
         localStorage.setItem("cineprog._dates", JSON.stringify(dates));
       }
     } catch {}
@@ -55,7 +56,7 @@ function lireDates() { try { return JSON.parse(localStorage.getItem("cineprog._d
 // réécrite une fois, sans changer la date de la clé : elle ne prend pas le pas sur celle du compte.
 function lireListe(cle) {
   const texte = memoire.lire(cle), liste = lireVus(texte, isoJour(new Date()));
-  if (texte && JSON.stringify(liste) !== texte) memoire.ecrire(cle, JSON.stringify(liste), { date: lireDates()[cle] || Date.now() });
+  if (texte && JSON.stringify(liste) !== texte) memoire.ecrire(cle, JSON.stringify(liste), { date: lireDates()[cleVille(cle)] || Date.now() });
   return liste;
 }
 const etat = {
@@ -125,6 +126,7 @@ const majCompteur = () => {
   const n = nbAVenir(etat.soirees, isoJour(new Date()));
   $("nb-epingles").textContent = n ? String(n) : "";
 };
+let nomVille = "Paris";     // MatchCut France : la ville affichée (installerVilles)
 const nomCinema = (id) => etat.parId.get(id)?.nom || id;
 // les salles choisies, dans l'ordre alphabétique (ordre d'affichage des séances)
 const sallesTriees = () => [...etat.salles].sort((a, b) => nomCinema(a).localeCompare(nomCinema(b), "fr"));
@@ -171,7 +173,7 @@ function afficherSalles() {
   const groupes = parArrondissement(trouves);
   $("liste-salles").innerHTML = groupes.length ? groupes.map(g => `
     <fieldset class="groupe">
-      <legend>${echapper(g.arrondissement ? `Paris ${g.libelle}` : g.libelle)}</legend>
+      <legend>${echapper(g.arrondissement ? `${nomVille} ${g.libelle}` : g.libelle)}</legend>
       ${g.cinemas.map(c => `
         <label class="salle ${c.actif ? "" : "inactive"}">
           <input type="checkbox" value="${echapper(c.id)}" ${choisies.has(c.id) ? "checked" : ""}>
@@ -434,10 +436,10 @@ function lireIndexFilms() {
 // Un index presque vide (relevé en panne) n'efface rien.
 function oublierFilmsPartis(index) {
   if ((index.films || []).length < 5) return;
-  const auProgramme = new Set(index.films.map(f => String(f.id))), auj = aujourdhui();
-  const vus = oublierHorsProgramme(etat.vus, auProgramme, auj);
+  const auProgramme = new Set(index.films.map(f => String(f.id))), auj = aujourdhui(), grace = VILLE ? GRACE_VILLES : GRACE;
+  const vus = oublierHorsProgramme(etat.vus, auProgramme, auj, grace);
   if (vus !== etat.vus) { etat.vus = vus; enregistrerVus(); }
-  const ecartes = oublierHorsProgramme(etat.ecartes, auProgramme, auj);
+  const ecartes = oublierHorsProgramme(etat.ecartes, auProgramme, auj, grace);
   if (ecartes !== etat.ecartes) { etat.ecartes = ecartes; enregistrerEcartes(); }
 }
 // Séances d'un jour qui passent les mêmes filtres que la liste (afficherSeances) : séances « gardées ».
@@ -625,7 +627,7 @@ async function afficherSeances({ sansCharger = false } = {}) {
   if (!etat.tous && !salles.length) {
     $("resume").textContent = ""; $("soiree").innerHTML = ""; $("filtre-creneaux").hidden = true;
     $("aide-liste").hidden = $("vus").hidden = $("barre-journee").hidden = true;
-    majRaccourcis(); $("programme").innerHTML = `<div class="carte invitation"><h2>Choisis d'abord tes salles</h2><p>Coche les cinémas où tu vas, à Paris ou juste à côté : leurs séances s'afficheront ici, jour par jour, et tu pourras composer tes journées, trajets compris.</p><a class="bouton" href="#salles">Choisir mes salles</a><p class="petit">Ou coche « Tous les cinémas » pour voir tout de suite les séances de tout Paris et des salles d'à côté.</p></div>`;
+    majRaccourcis(); $("programme").innerHTML = `<div class="carte invitation"><h2>Choisis d'abord tes salles</h2><p>Coche les cinémas où tu vas, à ${echapper(nomVille)} ou juste à côté : leurs séances s'afficheront ici, jour par jour, et tu pourras composer tes journées, trajets compris.</p><a class="bouton" href="#salles">Choisir mes salles</a><p class="petit">Ou coche « Tous les cinémas » pour voir tout de suite les séances de tout Paris et des salles d'à côté.</p></div>`;
     return;
   }
   if (!sansCharger) {
@@ -659,7 +661,7 @@ async function afficherSeances({ sansCharger = false } = {}) {
     }
   }
   if (etat.tous) salles = sallesVues;
-  const ou = etat.tous ? "à Paris et autour" : "dans tes salles";
+  const ou = etat.tous ? `à ${nomVille} et autour` : "dans tes salles";
   const auj = aujourdhui();
   const maintenant = etat.jour === auj ? maintenantMinutes() : null;
   const masques = idsMasques();
@@ -1601,8 +1603,9 @@ $("exporter-cal").addEventListener("click", () => {
 // puis chaque modification est recopiée dans le compte quelques secondes plus tard.
 const DEJA_CONNECTE = "cineprog._compte";       // uid du dernier compte connecté sur cet appareil
 const lireLocal = () => {
-  const dates = lireDates(), res = {};
-  for (const cle of CLES) { const v = memoire.lire(cle); if (v != null) res[cle] = { v, t: Number(dates[cle]) || 0 }; }
+  const dates = lireDates(), res = {}, presentes = {};
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith("cineprog.")) presentes[k.slice(9)] = localStorage.getItem(k); } catch {}
+  for (const cle of clesCopiees(presentes)) { const v = presentes[cle]; if (v != null) res[cle] = { v, t: Number(dates[cle]) || 0 }; }
   return res;
 };
 const heureCourte = () => new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
@@ -1692,7 +1695,9 @@ async function quandConnexion(u) {
   try { premiere = localStorage.getItem(DEJA_CONNECTE) !== u.uid; } catch {}
   try {
     const { donnees, versLocal, versDistant } = fusionner(lireLocal(), await compte.module.lireCompte(), { premiere });
-    for (const cle of versLocal) memoire.ecrire(cle, donnees[cle].v, { date: donnees[cle].t, copier: false });
+    const dates = lireDates();
+    for (const cle of versLocal) { try { localStorage.setItem(`cineprog.${cle}`, donnees[cle].v); dates[cle] = donnees[cle].t; } catch {} }
+    try { localStorage.setItem("cineprog._dates", JSON.stringify(dates)); } catch {}
     if (versDistant) await compte.module.ecrireCompte(donnees);
     try { localStorage.setItem(DEJA_CONNECTE, u.uid); } catch {}
     compte.pret = true;
@@ -1750,7 +1755,7 @@ $("compte").addEventListener("click", async (ev) => {
       clearTimeout(compte.minuteur);
       await m.deconnecter();
     } else if (action === "exporter") {
-      const texte = exportDonnees({ email: compte.utilisateur?.email, uid: compte.utilisateur?.uid, donnees: await m.lireCompte() });
+      const texte = exportDonnees({ email: compte.utilisateur?.email, uid: compte.utilisateur?.uid, donnees: await m.lireCompte(), site: location.origin });
       const url = URL.createObjectURL(new Blob([texte], { type: "application/json" }));
       const a = Object.assign(document.createElement("a"), { href: url, download: `cine-prog-mes-donnees-${aujourdhui()}.json` });
       document.body.append(a); a.click(); a.remove();
@@ -1878,11 +1883,23 @@ async function quoiDeNeuf() {
 }
 
 // ============================== démarrage ==============================
+// MatchCut France : menu des villes, en haut de chaque page (absent du site de Paris)
+async function installerVilles() {
+  if (!VILLE) return;
+  const villes = await chargerVilles(), sel = $("choix-ville");
+  nomVille = villes.find(v => v.id === VILLE)?.nom || VILLE;
+  sel.innerHTML = (villes.some(v => v.id === VILLE) ? villes : [{ id: VILLE, nom: nomVille }, ...villes])
+    .map(v => `<option value="${echapper(v.id)}" ${v.id === VILLE ? "selected" : ""}>${echapper(v.nom)}</option>`).join("");
+  sel.hidden = false;
+  sel.addEventListener("change", () => allerAVille(sel.value));
+}
 async function demarrer() {
   majCompteur();
   try {
+    await installerVilles();
     etat.cinemas = await chargerCinemas();
     etat.parId = new Map(etat.cinemas.map(c => [c.id, c]));
+    if (!etat.cinemas.some(c => c.arrondissement)) $("cherche-salle").placeholder = "Nom, rue ou commune";
     // une salle retirée de la liste depuis la dernière visite est oubliée
     const avant = etat.salles.length;
     etat.salles = etat.salles.filter(id => etat.parId.has(id));

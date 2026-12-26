@@ -8,7 +8,9 @@
 // Secret GITHUB_JETON (jeton limité au dépôt, droit « Actions : lecture et écriture ») et variable DEPOT, posés au
 // déploiement par .github/workflows/reveil.yml.
 
-const lancer = (env) => fetch(`https://api.github.com/repos/${env.DEPOT}/actions/workflows/releve.yml/dispatches`, {
+// deux relevés indépendants : Paris, et MatchCut France (projet Firebase distinct)
+const RELEVES = ["releve.yml", "releve-france.yml"];
+const lancer = (env, releve) => fetch(`https://api.github.com/repos/${env.DEPOT}/actions/workflows/${releve}/dispatches`, {
   method: "POST",
   headers: { Authorization: `Bearer ${env.GITHUB_JETON}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
     "User-Agent": "matchcut-reveil", "Content-Type": "application/json" },
@@ -23,9 +25,13 @@ const heureParis = (d) => Number(d.toLocaleTimeString("fr-FR", { timeZone: "Euro
 async function reveil(env) {
   if (!HEURES.includes(heureParis(new Date()))) return;
   if (!env.GITHUB_JETON || !env.DEPOT || env.DEPOT.startsWith("__")) { console.log("Jeton ou dépôt manquant : rien lancé."); return; }
-  const r = await lancer(env);
-  // 204 = accepté ; sinon on réessaie au créneau suivant
-  if (r.status !== 204) console.log(`Lancement du relevé refusé par GitHub (${r.status}) : ${(await r.text()).slice(0, 200)}`);
+  for (const releve of RELEVES) {
+    try {
+      const r = await lancer(env, releve);
+      // 204 = accepté ; sinon on réessaie au créneau suivant
+      if (r.status !== 204) console.log(`Lancement de ${releve} refusé par GitHub (${r.status}) : ${(await r.text()).slice(0, 200)}`);
+    } catch (e) { console.log(`Lancement de ${releve} impossible : ${e.message}`); }
+  }
 }
 
 export default {

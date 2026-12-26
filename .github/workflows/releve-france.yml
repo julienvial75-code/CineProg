@@ -1,0 +1,56 @@
+# Relevé de MatchCut France (releve/france.js) : chaque ville de la base, avec les mêmes règles de passage qu'à Paris
+# (voir releve.yml). Projet Firebase distinct de celui de Paris : secret FIREBASE_SERVICE_ACCOUNT_FRANCE. Sans ce secret, le
+# passage s'arrête tout de suite sans erreur.
+#  - Réveil Cloudflare (reveil/) : lance un passage « auto » à 6 h, 9 h, 12 h, 15 h et 18 h ; passages planifiés en secours.
+#  - Sur une pull request qui touche releve/ : essai sans base (cinémas de Lyon et Cannes, quelques séances, trajets à pied).
+name: Relevé France
+
+on:
+  schedule:
+    - cron: "37 5 * * *"
+    - cron: "37 10 * * *"
+    - cron: "37 15 * * *"
+    - cron: "52 8 * * 2"
+  pull_request:
+    paths: ["releve/**", ".github/workflows/releve-france.yml"]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "auto : choisit d'après l'heure et l'état de chaque ville · complet · quotidien · lointain · agreger"
+        type: choice
+        options: [auto, complet, quotidien, lointain, agreger]
+        default: auto
+      ville:
+        description: "Une seule ville (identifiant, par exemple lyon) ; vide : toutes"
+        type: string
+        default: ""
+
+concurrency:
+  group: releve-france-${{ github.event_name == 'pull_request' && github.head_ref || 'base' }}
+  cancel-in-progress: false
+
+jobs:
+  releve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: releve
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - if: github.event_name == 'pull_request'
+        run: node france.js
+        env:
+          ESSAI: "1"
+      - if: github.event_name != 'pull_request'
+        run: node france.js
+        env:
+          MODE: ${{ inputs.mode || 'auto' }}
+          SEULEMENT: ${{ inputs.ville }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_FRANCE }}

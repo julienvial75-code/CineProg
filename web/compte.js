@@ -15,9 +15,9 @@ const DOC = (uid) => `https://firestore.googleapis.com/v1/projects/${projectId}/
 // par une redirection (la page part chez Google puis revient), servie par le site lui-même (/__/auth/handler, fourni par
 // Firebase Hosting sur toutes ses adresses) pour que Safari ne bloque pas le retour : cf.
 // https://firebase.google.com/docs/auth/web/redirect-best-practices (option 1). Il faut pour cela que
-// https://cine-prog.web.app/__/auth/handler figure dans les « URI de redirection autorisés » du client OAuth Web
+// https://cine-prog.web.app/__/auth/handler (et la même adresse sur le site France, dans son propre projet) figure dans les « URI de redirection autorisés » du client OAuth Web
 // (console Google Cloud › API et services › Identifiants). Ailleurs (ordinateur, Safari normal) rien ne change.
-const ADRESSES_DU_SITE = ["cine-prog.web.app", "cine-prog.firebaseapp.com"];
+const ADRESSES_DU_SITE = [`${projectId}.web.app`, `${projectId}.firebaseapp.com`];
 export const parRedirection = () =>
   (navigator.standalone === true || matchMedia("(display-mode: standalone)").matches) && ADRESSES_DU_SITE.includes(location.hostname);
 const REDIRECTION = "cineprog._redirection";   // une connexion par redirection est partie de cet appareil

@@ -3,8 +3,13 @@
 // document utilisateurs/{uid} : { donnees: { cle: { v: "texte tel que rangé dans le navigateur", t: date de modification en ms } } }.
 // Module pur (aucune lecture de base) : testé dans tests/synchro.test.js.
 
+import { cleDeBase } from "./villes.js";
+
 // Réglages copiés dans le compte. Doit rester identique à la liste de firestore.rules (utilisateurs/{uid}).
 export const CLES = ["salles", "dispos", "empechements", "soirees", "reglages", "vo", "vue", "nbFilms", "vus", "ecartes", "decor", "envies", "rythme", "programmation", "trajetsPerso"];
+// Clés à copier parmi celles présentes : celles de CLES, et sur MatchCut France leurs variantes par ville (« salles@lyon »).
+export const clesCopiees = (...listes) => [...new Set([...CLES,
+  ...listes.flatMap(o => Object.keys(o || {})).filter(k => k.includes("@") && CLES.includes(cleDeBase(k)))])];
 const TAILLE_MAX = 200000;        // une valeur plus longue n'est pas copiée (le document de la base est limité à 1 Mo)
 
 const lireJson = (t, defaut) => { try { const o = JSON.parse(t); return o ?? defaut; } catch { return defaut; } };
@@ -13,7 +18,8 @@ const date = (x) => (Number.isFinite(x?.t) ? x.t : 0);
 
 // Réunit deux valeurs d'un même réglage, à la première connexion d'un appareil : rien de ce qui a été préparé
 // sur l'un ou l'autre appareil ne doit se perdre. Les listes (salles, empêchements, épingles, films vus ou écartés) s'additionnent, le reste suit le compte.
-export function reunir(cle, local, distant) {
+export function reunir(cleComplete, local, distant) {
+  const cle = cleDeBase(cleComplete);
   if (cle === "salles") {
     const a = lireJson(local, []), b = lireJson(distant, []);
     if (!Array.isArray(a) || !Array.isArray(b)) return distant;
@@ -61,7 +67,7 @@ export function reunir(cle, local, distant) {
 export function fusionner(local = {}, distant = {}, { premiere = false, maintenant = Date.now() } = {}) {
   const donnees = {}, versLocal = [];
   let versDistant = false;
-  for (const cle of CLES) {
+  for (const cle of clesCopiees(local, distant)) {
     const l = valide(local[cle]) ? local[cle] : null, d = valide(distant[cle]) ? distant[cle] : null;
     let choix;
     if (!l && !d) continue;
@@ -80,8 +86,8 @@ export function fusionner(local = {}, distant = {}, { premiere = false, maintena
 }
 
 // Fichier « mes données » (export RGPD) : tout ce que le site garde pour ce compte, lisible.
-export function exportDonnees({ email, uid, donnees, maintenant = new Date() }) {
+export function exportDonnees({ email, uid, donnees, maintenant = new Date(), site = "https://cine-prog.web.app" }) {
   const reglages = {};
-  for (const cle of CLES) if (donnees?.[cle]) reglages[cle] = { valeur: lireJson(donnees[cle].v, donnees[cle].v), modifie: new Date(date(donnees[cle])).toISOString() };
-  return JSON.stringify({ site: "MatchCut — https://cine-prog.web.app", exporte: maintenant.toISOString(), compte: { email, uid }, reglages }, null, 2);
+  for (const cle of clesCopiees(donnees)) if (donnees?.[cle]) reglages[cle] = { valeur: lireJson(donnees[cle].v, donnees[cle].v), modifie: new Date(date(donnees[cle])).toISOString() };
+  return JSON.stringify({ site: `MatchCut — ${site}`, exporte: maintenant.toISOString(), compte: { email, uid }, reglages }, null, 2);
 }

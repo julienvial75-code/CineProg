@@ -63,3 +63,13 @@ Plan détaillé : document « Ciné Prog — plan détaillé » (ancien nom du s
 9. **Séances et Enchaîner réunis** : une seule page « Séances ». Toucher un horaire l'ajoute à « Ma journée » (et au calendrier) au lieu
    d'ouvrir la billetterie ; la journée propose ce qui peut venir avant ou après, et les boutons Réserver, facultatifs. Idées de programmes
    tant que la journée est vide, cinémas en rouge, bouton « Déjà vu » pour masquer un film (gardé avec les réglages, copié dans le compte).
+
+## MatchCut France
+
+Le même code sert un second site pour d'autres villes (Lyon et Cannes au départ), sur son propre projet Firebase : si le quota
+gratuit d'un site est épuisé, l'autre continue.
+
+- `web/config.js` : les deux sites, reconnus à leur adresse. `web/ville.js` : la ville affichée. En local : `http://france.localhost:<port>`.
+- `releve/france.js` (workflow « Relevé France ») : pour chaque ville de la base, cherche ses cinémas sur AlloCiné
+  (`releve/decouverte.js`), puis lance le même relevé qu'à Paris (`VILLE=<ville>`, `releve/base.js`). Documents sous `villes/{ville}/`.
+- `firestore.france.rules` : règles de sa base. Secret GitHub : `FIREBASE_SERVICE_ACCOUNT_FRANCE`.
