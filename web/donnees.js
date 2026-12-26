@@ -62,14 +62,14 @@ async function copie() {
 }
 const garder = () => enregistrerCache(stockage(), memo, CLE);
 
-// MatchCut France : villes prêtes, pour le menu ([{ id, nom }]), gardées dans la copie locale. Site de Paris : liste vide, rien de lu.
+// MatchCut France : villes prêtes, pour le menu ([{ id, nom }]), relues à chaque visite (une lecture) ; la copie locale sert si la base ne répond pas. Site de Paris : liste vide, rien de lu.
 export async function chargerVilles() {
   if (!VILLE) return [];
   const c = await copie();
-  if (!c.villes?.some(v => v.id === VILLE)) {
+  try {
     c.villes = (champs((await lireJson(`${SERVEUR}/${BASE}/etat/villes?key=${apiKey}`)).fields).liste || []).map(({ id, nom }) => ({ id, nom }));
     garder();
-  }
+  } catch (e) { if (!c.villes) throw e; }
   return c.villes;
 }
 

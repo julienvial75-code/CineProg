@@ -167,8 +167,11 @@ a.horaire:hover { border-color: var(--accent); }
 .bouton { background: var(--accent); color: var(--sur-accent); border: 1px solid var(--accent); }
 .secondaire { background: transparent; color: var(--discret); border: 1px solid var(--bord); }
 .carte { background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; padding: 20px 22px; }
-.choix-ville { font: inherit; font-weight: 600; color: inherit; background: var(--carte); border: 1px solid var(--bord); border-radius: 10px; padding: 5px 8px; min-width: 0; max-width: 100%; margin: 0 0 6px; }
-.choix-ville:not([hidden]) { display: block; }
+.choix-ville { font: inherit; font-weight: 600; color: inherit; background: var(--carte); border: 1px solid var(--bord); border-radius: 10px; padding: 5px 8px; min-width: 0; max-width: 100%; }
+.ligne-ville { display: flex; align-items: center; gap: 14px; margin: 0 0 6px; }
+.ligne-ville[hidden] { display: none; }
+.form-ville label { display: grid; gap: 4px; margin: 0 0 10px; }
+.form-ville input { font: inherit; color: inherit; background: var(--fond); border: 1px solid var(--bord); border-radius: 10px; padding: 9px 12px; min-width: 0; }
 .choix-ville:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .invitation { text-align: center; margin-top: 24px; }
 .invitation p { color: var(--discret); }

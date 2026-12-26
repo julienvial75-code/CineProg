@@ -23,6 +23,7 @@ import { semainesProposees, semaineParDefaut, filmsDeLaSemaine, lireEnvies, basc
 import { installerChoixDecor, appliquerDecor } from "./decor.js";
 import { poserCitation } from "./citations.js";
 import { VILLE, cleVille, allerAVille } from "./ville.js";
+import { idVille, lireCommunes } from "./logique/villes.js";
 
 const $ = (id) => document.getElementById(id);
 const echapper = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -49,6 +50,7 @@ const compte = {
   etat: "",                 // dernier message (« Réglages à jour à 21:04 »…)
   minuteur: null,
   pret: false,              // fusion faite : les modifications peuvent partir vers le compte
+  admin: false,             // MatchCut France : ce compte peut ajouter et retirer des villes
   confirmer: false,         // premier clic sur « Supprimer mon compte » fait
 };
 function lireDates() { try { return JSON.parse(localStorage.getItem("cineprog._dates") || "{}") || {}; } catch { return {}; } }
@@ -150,8 +152,9 @@ installerChoixDecor({ lire: () => memoire.lire("decor"), ecrire: (v) => memoire.
 function afficherOnglet() {
   let onglet = location.hash.slice(1);
   if (onglet === "enchainer") { history.replaceState(null, "", "#seances"); onglet = "seances"; }   // ancienne page, réunie à Séances
-  const onglets = ["seances", "semaine", "salles", "dispos", "calendrier", "compte"];
+  const onglets = ["seances", "semaine", "salles", "dispos", "calendrier", "compte", ...(VILLE && compte.admin ? ["villes"] : [])];
   if (!onglets.includes(onglet)) onglet = etat.salles.length ? "seances" : "salles";
+  $("vue-villes").hidden = true;
   for (const o of onglets) $(`vue-${o}`).hidden = onglet !== o;
   if (onglet !== "seances") fermerPanneau();
   document.body.classList.toggle("large", onglet === "calendrier");
@@ -160,6 +163,7 @@ function afficherOnglet() {
   if (onglet === "salles") afficherSalles(); else if (onglet === "dispos") afficherDispos();
   else if (onglet === "calendrier") afficherCalendrier();
   else if (onglet === "semaine") afficherSemaine();
+  else if (onglet === "villes") afficherVilles();
   else if (onglet === "compte") afficherCompte(); else afficherSeances();
   window.scrollTo(0, 0);
 }
@@ -627,7 +631,7 @@ async function afficherSeances({ sansCharger = false } = {}) {
   if (!etat.tous && !salles.length) {
     $("resume").textContent = ""; $("soiree").innerHTML = ""; $("filtre-creneaux").hidden = true;
     $("aide-liste").hidden = $("vus").hidden = $("barre-journee").hidden = true;
-    majRaccourcis(); $("programme").innerHTML = `<div class="carte invitation"><h2>Choisis d'abord tes salles</h2><p>Coche les cinémas où tu vas, à ${echapper(nomVille)} ou juste à côté : leurs séances s'afficheront ici, jour par jour, et tu pourras composer tes journées, trajets compris.</p><a class="bouton" href="#salles">Choisir mes salles</a><p class="petit">Ou coche « Tous les cinémas » pour voir tout de suite les séances de tout Paris et des salles d'à côté.</p></div>`;
+    majRaccourcis(); $("programme").innerHTML = `<div class="carte invitation"><h2>Choisis d'abord tes salles</h2><p>Coche les cinémas où tu vas, à ${echapper(nomVille)} ou juste à côté : leurs séances s'afficheront ici, jour par jour, et tu pourras composer tes journées, trajets compris.</p><a class="bouton" href="#salles">Choisir mes salles</a><p class="petit">Ou coche « Tous les cinémas » pour voir tout de suite les séances de tout ${echapper(nomVille)} et des salles d'à côté.</p></div>`;
     return;
   }
   if (!sansCharger) {
@@ -700,7 +704,7 @@ async function afficherSeances({ sansCharger = false } = {}) {
   const horsSalles = nommes && !etat.tous && nommes.some(id => !etat.salles.includes(id));
   const ouNommes = nommes && `${nommes.length > 1 ? "aux cinémas" : "au cinéma"} ${nommes.map(nomCinema).join(" et ")}${horsSalles ? `, hors de tes salles` : ""}`;
   $("resume").textContent = gardees.length
-    ? `${libelleJour(etat.jour, auj).long} : ${nbFilms} film${nbFilms > 1 ? "s" : ""}, ${gardees.length} séance${gardees.length > 1 ? "s" : ""} ${ouNommes ? ouNommes : cherche && !etat.tous && cinemasEnPlus().length ? `dans ${nbAvec} cinéma${nbAvec > 1 ? "s" : ""}` : etat.tous ? `dans ${cherche ? nbAvec : salles.length} cinéma${(cherche ? nbAvec : salles.length) > 1 ? "s" : ""} de Paris et d'à côté` : cherche && nbAvec < salles.length ? `dans ${nbAvec} de tes ${salles.length} salles` : `dans tes ${salles.length > 1 ? `${salles.length} salles` : "salle"}`}${passees ? ` (${passees} déjà commencée${passees > 1 ? "s" : ""}, masquée${passees > 1 ? "s" : ""})` : ""}.${sansTrajets ? " Temps de trajet indisponibles : seuls les enchaînements dans une même salle sont proposés." : ""}${texteMasques}${texteVF}`
+    ? `${libelleJour(etat.jour, auj).long} : ${nbFilms} film${nbFilms > 1 ? "s" : ""}, ${gardees.length} séance${gardees.length > 1 ? "s" : ""} ${ouNommes ? ouNommes : cherche && !etat.tous && cinemasEnPlus().length ? `dans ${nbAvec} cinéma${nbAvec > 1 ? "s" : ""}` : etat.tous ? `dans ${cherche ? nbAvec : salles.length} cinéma${(cherche ? nbAvec : salles.length) > 1 ? "s" : ""} à ${nomVille} et autour` : cherche && nbAvec < salles.length ? `dans ${nbAvec} de tes ${salles.length} salles` : `dans tes ${salles.length > 1 ? `${salles.length} salles` : "salle"}`}${passees ? ` (${passees} déjà commencée${passees > 1 ? "s" : ""}, masquée${passees > 1 ? "s" : ""})` : ""}.${sansTrajets ? " Temps de trajet indisponibles : seuls les enchaînements dans une même salle sont proposés." : ""}${texteMasques}${texteVF}`
     : "";
 
   // vue Par salle : la phrase près des filtres compte aussi les cinémas masqués ce jour-là, avec de quoi tout réafficher
@@ -1688,6 +1692,7 @@ async function quandConnexion(u) {
   compte.utilisateur = u;
   compte.pret = false;
   majBoutonCompte();
+  await majAdmin();
   if (!u) {
     try { localStorage.removeItem(DEJA_CONNECTE); } catch {}
     if (avant && !compte.etat.startsWith("Ton compte")) messageCompte("Déconnecté. Tes réglages restent sur cet appareil.");
@@ -1773,6 +1778,51 @@ $("compte").addEventListener("click", async (ev) => {
   } catch {
     messageCompte("Ça n'a pas marché. Vérifie ta connexion et réessaie.");
   } finally { b.disabled = false; afficherCompte(); }
+});
+
+// ============================== MatchCut France : ajouter ou retirer une ville ==============================
+// Les demandes sont exécutées au passage suivant du relevé (releve/france.js).
+async function majAdmin() {
+  if (!VILLE) return;
+  try { compte.admin = !!compte.utilisateur && await compte.module.estAdmin(); } catch { compte.admin = false; }
+  $("lien-villes").hidden = !compte.admin;
+  if (location.hash === "#villes" && etat.cinemas.length) afficherOnglet();
+}
+let retraitVille = null;        // premier clic sur « Retirer » fait pour cette ville
+async function afficherVilles() {
+  let villes, demandes;
+  try { [villes, demandes] = await Promise.all([chargerVilles(), compte.module.lireDemandes()]); }
+  catch { $("liste-villes").innerHTML = `<p class="vide">Impossible de lire les villes pour le moment.</p>`; return; }
+  const enCours = new Map(demandes.map(d => [d.id, d]));
+  const statut = (d) => d.erreur || (d.retirer ? "Retirée au prochain relevé" : "Prête après le prochain relevé");
+  const lignes = [...villes.filter(v => !enCours.has(v.id)), ...demandes].sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+  $("liste-villes").innerHTML = lignes.map(v => { const d = enCours.get(v.id); return `
+    <div class="empechement">
+      <span><b>${echapper(v.nom)}</b>${d ? `<small>${echapper(statut(d))}</small>` : ""}</span>
+      ${d ? `<button type="button" class="secondaire" data-annuler-ville="${echapper(v.id)}">Annuler</button>`
+        : `<button type="button" class="secondaire ${retraitVille === v.id ? "danger" : ""}" data-retirer-ville="${echapper(v.id)}" data-nom="${echapper(v.nom)}">${retraitVille === v.id ? "Confirmer" : "Retirer"}</button>`}
+    </div>`; }).join("");
+}
+$("form-ville").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const nom = $("ville-nom").value.replace(/\s+/g, " ").trim(), id = idVille(nom);
+  if (!id) return messageForm("etat-ville", "Écris le nom de la ville.", "erreur");
+  try {
+    await compte.module.demanderVille(id, { nom, communes: lireCommunes(nom, $("ville-communes").value) });
+    ev.target.reset();
+    messageForm("etat-ville", `${nom} sera prête après le prochain relevé.`, "ok");
+  } catch { messageForm("etat-ville", "Ça n'a pas marché. Réessaie dans un instant.", "erreur"); }
+  afficherVilles();
+});
+$("liste-villes").addEventListener("click", async (ev) => {
+  const r = ev.target.closest("[data-retirer-ville]"), a = ev.target.closest("[data-annuler-ville]");
+  if (!r && !a) return;
+  try {
+    if (a) await compte.module.annulerDemande(a.dataset.annulerVille);
+    else if (retraitVille !== r.dataset.retirerVille) retraitVille = r.dataset.retirerVille;      // deuxième clic pour confirmer
+    else { retraitVille = null; await compte.module.demanderVille(r.dataset.retirerVille, { nom: r.dataset.nom, retirer: true }); }
+  } catch { messageForm("etat-ville", "Ça n'a pas marché. Réessaie dans un instant.", "erreur"); }
+  afficherVilles();
 });
 
 // ============================== « Quoi de neuf » ==============================
@@ -1889,10 +1939,12 @@ async function quoiDeNeuf() {
 async function installerVilles() {
   if (!VILLE) return;
   const villes = await chargerVilles(), sel = $("choix-ville");
+  // ville retirée depuis la dernière visite : on passe à la première de la liste
+  if (villes.length && !villes.some(v => v.id === VILLE)) allerAVille(villes[0].id);
   nomVille = villes.find(v => v.id === VILLE)?.nom || VILLE;
   sel.innerHTML = (villes.some(v => v.id === VILLE) ? villes : [{ id: VILLE, nom: nomVille }, ...villes])
     .map(v => `<option value="${echapper(v.id)}" ${v.id === VILLE ? "selected" : ""}>${echapper(v.nom)}</option>`).join("");
-  sel.hidden = false;
+  $("ligne-ville").hidden = false;
   sel.addEventListener("change", () => allerAVille(sel.value));
 }
 async function demarrer() {
