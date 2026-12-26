@@ -152,3 +152,12 @@ test("le mardi après le relevé complet, la page s'ouvre sur la semaine suivant
   assert.equal(semaineParDefaut(semainesProposees("2026-12-15", "2026-12-09")), "2026-12-09");   // relevé pas encore passé
   assert.equal(semaineParDefaut(semainesProposees("2026-12-16", "2026-12-16")), "2026-12-16");   // mercredi : la nouvelle semaine
 });
+
+import { enviesActives } from "../web/logique/semaine.js";
+test("un film coché puis marqué « Déjà vu » n'est plus programmé, et revient si on le remet (bug du 26 déc. 2026)", () => {
+  const envies = { "2026-12-23": ["274111", "324671", "5"], "2026-12-30": ["274111"] };
+  assert.deepEqual(enviesActives(envies, "2026-12-23", new Set(["274111", "324671"])), ["5"]);
+  assert.deepEqual(enviesActives(envies, "2026-12-30", new Set(["274111"])), []);
+  assert.deepEqual(enviesActives(envies, "2026-12-23"), ["274111", "324671", "5"]);
+  assert.deepEqual(enviesActives(envies, "2027-01-06", new Set(["5"])), []);
+});

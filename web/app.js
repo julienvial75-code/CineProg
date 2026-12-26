@@ -19,7 +19,7 @@ import {
 } from "./logique/programme.js";
 import { parRubrique, rubriqueFilm } from "./logique/rubriques.js";
 import { programmerSemaine, PREFERENCES, CONDITIONS, MODES_REPARTITION, lireReglagesProgrammation, basculerPreference, reglerPreference, monterPreference, conditionValide, conditionsUtiles } from "./logique/programmation.js";
-import { semainesProposees, semaineParDefaut, filmsDeLaSemaine, lireEnvies, basculerEnvie, lireRythme, rythmeDeLaSemaine, semaineModifiee, changerRythme, revenirALaBase, garderCommeBase, RYTHME_MAX } from "./logique/semaine.js";
+import { semainesProposees, semaineParDefaut, filmsDeLaSemaine, lireEnvies, basculerEnvie, enviesActives, lireRythme, rythmeDeLaSemaine, semaineModifiee, changerRythme, revenirALaBase, garderCommeBase, RYTHME_MAX } from "./logique/semaine.js";
 import { installerChoixDecor, appliquerDecor } from "./decor.js";
 import { poserCitation } from "./citations.js";
 
@@ -364,8 +364,13 @@ const maintenantMinutes = () => { const d = new Date(); return d.getHours() * 60
 const aujourdhui = () => isoJour(new Date());
 const cleSeance = (s) => `${s.cinema}|${s.film}|${s.heure}`;
 const enregistrerSoirees = () => { memoire.ecrire("soirees", JSON.stringify(etat.soirees)); majCompteur(); };
-const enregistrerVus = () => memoire.ecrire("vus", JSON.stringify(etat.vus));
-const enregistrerEcartes = () => memoire.ecrire("ecartes", JSON.stringify(etat.ecartes));
+// les scénarios déjà calculés (page Programmer) et le bandeau « Quoi de neuf » suivent : un film masqué ou remis les change
+function filmsEcartesChanges() {
+  if (scenarios) { scenarios = null; dessinerScenarios(); }
+  majBandeauxNouveautes();
+}
+const enregistrerVus = () => { memoire.ecrire("vus", JSON.stringify(etat.vus)); filmsEcartesChanges(); };
+const enregistrerEcartes = () => { memoire.ecrire("ecartes", JSON.stringify(etat.ecartes)); filmsEcartesChanges(); };
 // Pourquoi une séance ne tient pas avec une autre de la journée (résultat « conflit » de verifierSeance) :
 // { court } sur le bouton de l'horaire, { long } au survol et dans l'alerte du panneau.
 function motifConflit(c) {
@@ -382,7 +387,7 @@ const programmesAilleurs = (jour = etat.jour) => filmsProgrammesAilleurs(etat.so
 // jour ; aucun avec « Revoir »
 function idsMasques(jour = etat.jour) {
   if (etat.revoir) return new Set();
-  const ids = new Set([...idsVus(etat.vus), ...idsVus(etat.ecartes)]);
+  const ids = filmsEcartes();
   for (const f of programmesAilleurs(jour).keys()) ids.add(f);
   return ids;
 }
@@ -1194,6 +1199,9 @@ $("soiree").addEventListener("click", (ev) => {
 // relevé, « Semaine suivante » s'ajoute. Les films déjà au calendrier cette semaine sont cochés d'office.
 let indexSemaine = null;          // l'index etat/films, une fois lu
 const enregistrerEnvies = () => memoire.ecrire("envies", JSON.stringify(etat.envies));
+// films vus ou écartés, et films cochés qu'il reste à programmer (sans eux)
+const filmsEcartes = () => new Set([...idsVus(etat.vus), ...idsVus(etat.ecartes)]);
+const enviesDe = (semaine) => enviesActives(etat.envies, semaine, filmsEcartes());
 const JOURS_COURTS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
 const jourCourt = (iso) => `${JOURS_COURTS[new Date(iso + "T12:00:00").getDay()]} ${Number(iso.slice(8))}`;
 const plurielS = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
@@ -1235,10 +1243,10 @@ async function afficherSemaine() {
 }
 function dessinerSemaine(semaine) {
   const epingles = epinglesDeLaSemaine(semaine.jours);
-  const masques = new Set([...idsVus(etat.vus), ...idsVus(etat.ecartes)].filter(id => !epingles.has(id)));
+  const masques = new Set([...filmsEcartes()].filter(id => !epingles.has(id)));
   const { mes, ailleurs, masques: nbMasques } = filmsDeLaSemaine(indexSemaine, semaine.jours,
     { salles: etat.salles, masques, vo: etat.vo, doubles: doublesParis });
-  const coches = new Set([...(etat.envies[semaine.id] || []), ...epingles.keys()]);
+  const coches = new Set([...enviesDe(semaine.id), ...epingles.keys()]);
   const q = simplifier(etat.texteSemaine);
   const trouve = (f) => !q || simplifier(`${f.titre} ${f.titreOriginal || ""}`).includes(q);
   const filtrer = (groupes) => groupes.map(r => ({ ...r, films: r.films.filter(trouve) })).filter(r => r.films.length);
@@ -1280,10 +1288,10 @@ function dessinerSemaine(semaine) {
 }
 function majBarreSemaine(semaine, coches) {
   const n = coches.size;
-  const aPlacer = (etat.envies[semaine.id] || []).filter(id => !epinglesDeLaSemaine(semaine.jours).has(id)).length;
+  const aPlacer = enviesDe(semaine.id).filter(id => !epinglesDeLaSemaine(semaine.jours).has(id)).length;
   $("barre-semaine").hidden = !n;
   $("choix-semaine").textContent = `${plurielS(n, "film")} coché${n > 1 ? "s" : ""}`;
-  $("effacer-envies").hidden = !(etat.envies[semaine.id] || []).length;
+  $("effacer-envies").hidden = !enviesDe(semaine.id).length;
   $("programmer").hidden = !aPlacer;
   $("programmer").textContent = epinglesDeLaSemaine(semaine.jours).size ? "Compléter ma semaine" : "Programmer ma semaine";
 }
@@ -1306,7 +1314,7 @@ async function programmer() {
   const epingles = epinglesDeLaSemaine(semaine.jours);
   const r = programmerSemaine({
     seances: semaine.jours.flatMap(j => parJour.get(j) || []), jours: semaine.jours,
-    films: (etat.envies[semaine.id] || []).filter(id => !epingles.has(id)), fixes: [...epingles.values()].flat(),
+    films: enviesDe(semaine.id).filter(id => !epingles.has(id)), fixes: [...epingles.values()].flat(),
     rythme: rythmeDeLaSemaine(etat.rythme, semaine.id), salles: etat.salles, trajets, reglages: etat.reglages,
     dispos: etat.dispos, empechements: etat.empechements, maintenant: { jour: aujourdhui(), minutes: maintenantMinutes() },
     vo: etat.vo, doubles: doublesParis, ...reglagesProgrammation(),
@@ -1322,7 +1330,7 @@ function filmsDuChoix() {
   const semaine = semaineAffichee();
   if (!semaine || !indexSemaine) return [];
   const titres = new Map(indexSemaine.films.map(f => [String(f.id), f.t]));
-  return [...new Set([...(etat.envies[semaine.id] || []), ...epinglesDeLaSemaine(semaine.jours).keys()])]
+  return [...new Set([...enviesDe(semaine.id), ...epinglesDeLaSemaine(semaine.jours).keys()])]
     .map(id => ({ id, titre: titres.get(id) || id })).sort((a, b) => a.titre.localeCompare(b.titre, "fr"));
 }
 const enregistrerProgrammation = () => { memoire.ecrire("programmation", JSON.stringify(etat.programmation)); if (scenarios) { scenarios = null; dessinerScenarios(); } };
@@ -1484,7 +1492,7 @@ $("vue-semaine").addEventListener("change", (ev) => {
   enregistrerEnvies();
   if (scenarios) { scenarios = null; dessinerScenarios(); }
   const semaine = semainesProposees(aujourdhui(), semaineCompletePubliee).find(x => x.id === etat.semaine);
-  if (semaine) majBarreSemaine(semaine, new Set([...(etat.envies[semaine.id] || []), ...epinglesDeLaSemaine(semaine.jours).keys()]));
+  if (semaine) majBarreSemaine(semaine, new Set([...enviesDe(semaine.id), ...epinglesDeLaSemaine(semaine.jours).keys()]));
 });
 $("vue-semaine").addEventListener("click", (ev) => {
   const sem = ev.target.closest("[data-semaine]");
@@ -1769,6 +1777,11 @@ $("compte").addEventListener("click", async (ev) => {
 // préparée qu'une fois par semaine (une lecture de la base), ou de nouveau si les salles ont changé (copie locale, sinon une lecture).
 const fenetreNouveautes = $("quoi-de-neuf");
 function lireQuoiDeNeuf() { try { const x = JSON.parse(memoire.lire("quoi-de-neuf") || "null"); return x && typeof x === "object" ? x : null; } catch { return null; } }
+// les nouveautés à montrer : sans les films vus ou écartés, qu'on cocherait pour rien
+function groupesNouveaux(vu) {
+  const masques = filmsEcartes();
+  return (vu?.groupes || []).map(g => ({ ...g, films: g.films.filter(f => !masques.has(String(f.id))) })).filter(g => g.films.length);
+}
 let semaineNouveautes = null;       // semaine du dernier relevé complet (etat/releve), connue une fois quoiDeNeuf() passé
 // l'écran d'ouverture (ouverture.js) passe avant : la fenêtre attend qu'il soit retiré
 const apresOuverture = () => new Promise(fini => {
@@ -1778,7 +1791,7 @@ const apresOuverture = () => new Promise(fini => {
   obs.observe(racine, { attributes: true, attributeFilter: ["class"] });
 });
 const nbNouveaux = (groupes) => new Set(groupes.flatMap(g => g.films.map(f => f.id))).size;
-const cochesNouveautes = (semaine) => new Set(etat.envies[semaine] || []);
+const cochesNouveautes = (semaine) => new Set(enviesDe(semaine));
 function dessinerNouveautes({ semaine, groupes }) {
   const n = nbNouveaux(groupes), coches = cochesNouveautes(semaine);
   $("semaine-nouveautes").textContent = `Semaine du ${libelleJour(semaine, aujourdhui()).long}`;
@@ -1795,8 +1808,9 @@ function majPiedNouveautes(semaine) {
   $("programmer-nouveautes").textContent = n ? `Programmer mes ${n} film${n > 1 ? "s" : ""}` : "Programmer";
 }
 function ouvrirNouveautes(vu = lireQuoiDeNeuf()) {
-  if (!vu?.groupes?.length) return;
-  dessinerNouveautes(vu);
+  const groupes = groupesNouveaux(vu);
+  if (!groupes.length) return;
+  dessinerNouveautes({ ...vu, groupes });
   if (!fenetreNouveautes.open) { fenetreNouveautes.showModal(); $("corps-nouveautes").scrollTop = 0; }
 }
 const fermerNouveautes = () => { if (fenetreNouveautes.open) fenetreNouveautes.close(); };
@@ -1829,7 +1843,7 @@ $("corps-nouveautes").addEventListener("error", (ev) => {
 document.addEventListener("click", (ev) => { if (ev.target.closest("[data-quoi-de-neuf]")) rouvrirNouveautes(); });
 // Bandeaux « Quoi de neuf » (Séances, Programmer) : visibles toute la semaine du dernier relevé complet, s'il y a des nouveautés.
 function majBandeauxNouveautes(vu = lireQuoiDeNeuf()) {
-  const n = vu?.semaine && vu.semaine === semaineNouveautes ? nbNouveaux(vu.groupes || []) : 0;
+  const n = vu?.semaine && vu.semaine === semaineNouveautes ? nbNouveaux(groupesNouveaux(vu)) : 0;
   for (const b of document.querySelectorAll("[data-quoi-de-neuf]")) {
     b.hidden = !n;
     const t = b.querySelector("[data-texte]");
