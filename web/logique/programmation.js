@@ -13,7 +13,10 @@
 //   - les films de mes salles d'abord : un film qui ne passe pas dans mes salles, ou qui n'y trouve pas de place, est cherché
 //     dans les autres cinémas, et le scénario le signale ;
 //   - conditions obligatoires (un scénario qui ne les respecte pas est écarté) et préférences (elles classent les scénarios) ;
-//   - si tout ne rentre pas : les scénarios qui casent le plus de films, avec ceux qui manquent et pourquoi.
+//   - si tout ne rentre pas : les scénarios qui casent le plus de films, avec ceux qui manquent et pourquoi ; à nombre égal, ceux
+//     qui gardent les films qui ont le moins de séances ;
+//   - si c'est le rythme qui empêche de tout caser : d'abord des scénarios qui le dépassent le moins possible, signalés (jamais
+//     hors des disponibilités), puis ceux qui le respectent (demande de Julien, 26 déc. 2026).
 //
 // Méthode : voir chercher() plus bas : plans de chaque jour, puis assemblage jour après jour (programmation dynamique).
 // Le score d'un scénario = 100 000 points par film casé, plus les points des préférences.
@@ -24,10 +27,18 @@ import { empechementDeSeance } from "./empechements.js";
 
 const POINTS_FILM = 100000;
 const PENALITE_AILLEURS = 400;      // une séance hors de mes salles
-const PENALITE_DEJA_PROPOSE = 150;
-const PENALITE_VF = 60;             // une séance en VF d'un film proposé aussi en VO  // un choix (film, jour) déjà dans un scénario retenu
+const PENALITES_DEJA_PROPOSE = [150, 1500];   // une séance déjà dans un scénario retenu : assez pour en trouver un autre, sinon davantage
+const PENALITE_VF = 60;             // une séance en VF d'un film proposé aussi en VO
+const PENALITE_RYTHME = 20000;      // un film au-delà du rythme du jour : moins qu'un film casé, plus que toutes les préférences
+const BONUS_RARE = 3000;            // divisé par le nombre de séances possibles du film : à nombre de films égal, les plus rares d'abord
+const DEPASSEMENT_MAX = 2;          // films de plus que le rythme, un même jour, quand le rythme empêche de tout caser
+const FILMS_JOUR_MAX = 4;           // et jamais plus de films un tel jour (sauf rythme plus grand)
+const NB_AU_DELA = 3;               // scénarios proposés au-delà du rythme
+const NB_DANS_LE_RYTHME = 2;        // et, à côté d'eux, scénarios qui le respectent
 export const NB_SCENARIOS = 5;
 const CANDIDATS_PAR_JOUR = 40;      // séances gardées par film et par jour (une grosse sortie en a des dizaines)
+const SEANCES_PAR_JOUR = 300;       // et pour tous les films d'un jour ensemble (temps de calcul)
+const CANDIDATS_MIN = 8;            // mais au moins autant par film
 
 // Préférences possibles (elles classent les scénarios ; on en coche autant qu'on veut, la première compte le plus).
 export const PREFERENCES = [
@@ -81,17 +92,18 @@ export function programmerSemaine({ seances = [], jours = [], films = [], fixes 
   reglages = REGLAGES_DEFAUT, dispos = null, empechements = [], maintenant = null, vo = false, doubles = new Set(),
   preferences = [], conditions = [], nbScenarios = NB_SCENARIOS, sansRelache = false } = {}) {
   preferences = lireReglagesProgrammation(JSON.stringify({ preferences })).preferences;   // anciens identifiants convertis
-  const ctx = preparer({ seances, jours, films, fixes, rythme, salles, trajets, reglages: completerReglages(reglages), dispos, empechements, maintenant, vo, doubles, preferences, conditions });
-  // 1er passage : mes salles seulement (les films qui n'y passent pas du tout : partout)
-  let { retenus: res, bloque } = chercher(ctx, nbScenarios, false);
-  // un film qui n'a pas trouvé de place dans mes salles mais passe ailleurs : 2e passage avec les autres cinémas pour lui
-  const best = res[0];
-  const aRelancer = ctx.films.filter(f => !best || !best.choix.has(f.id)).filter(f => f.ailleursPossibles.length);
-  if (aRelancer.length) {
-    const r2 = chercher(ctx, nbScenarios, true);
-    if (r2.retenus.length && (!res.length || r2.retenus[0].nb > res[0].nb)) { res = r2.retenus; bloque = null; }
+  const donnees = { seances, jours, films, fixes, rythme, salles, trajets, reglages: completerReglages(reglages), dispos, empechements, maintenant, vo, doubles, preferences, conditions };
+  const ctx = preparer(donnees);
+  const { retenus: res, bloque } = chercherPartout(ctx, nbScenarios);
+  let scenarios = res.map(r => ({ ...decrire(ctx, r), unDeMoins: !!r.unDeMoins }));
+  // le rythme empêche de caser tous les films (bug signalé par Julien le 26 déc. 2026 : 2 films sur 4 alors que le lundi et le
+  // mardi étaient libres, leur rythme étant à 0) : des scénarios qui le dépassent le moins possible, s'ils casent plus de films
+  if (!sansRelache && (scenarios[0]?.nb ?? 0) < ctx.films.length + ctx.impossible.length) {
+    const large = preparer({ ...donnees, depasser: true });
+    const plus = chercherPartout(large, Math.min(nbScenarios, NB_AU_DELA)).retenus.filter(r => !r.unDeMoins);
+    if (plus.length && plus[0].nb > (scenarios[0]?.nb ?? 0))
+      scenarios = [...plus.map(r => decrire(large, r)), ...scenarios.filter(x => !x.unDeMoins).slice(0, NB_DANS_LE_RYTHME)];
   }
-  const scenarios = res.map(r => ({ ...decrire(ctx, r), unDeMoins: !!r.unDeMoins }));
   // demande de Julien (22 déc. 2026) : quand une condition obligatoire coûte des films (ou bloque tout), proposer aussi le
   // meilleur scénario sans elle, une condition à la fois, s'il case plus de films
   if (!sansRelache && ctx.conditions.length && ctx.conditions.length <= CONDITIONS_A_ESSAYER) {
@@ -107,9 +119,41 @@ export function programmerSemaine({ seances = [], jours = [], films = [], fixes 
   }
   // aucun scénario alors que des films pouvaient être placés : ce sont les conditions obligatoires qui bloquent ; jourBloquant :
   // le jour dont les conditions ne peuvent pas être tenues (« au moins N films », enchaîner, un seul cinéma)
-  return { scenarios, impossible: ctx.impossible, conditionsImpossibles: !res.length && ctx.conditions.length > 0,
-    jourBloquant: !res.length && bloque ? ctx.nomJour.get(bloque) : null };
+  return { scenarios, impossible: ctx.impossible, conditionsImpossibles: !scenarios.some(x => !x.sansCondition) && ctx.conditions.length > 0,
+    jourBloquant: !scenarios.some(x => !x.sansCondition) && bloque ? ctx.nomJour.get(bloque) : null };
 }
+
+// 1er passage : mes salles seulement (les films qui n'y passent pas du tout : partout) ; un film qui n'y a pas trouvé de place
+// mais passe ailleurs : 2e passage avec les autres cinémas.
+function chercherPartout(ctx, nbScenarios) {
+  const r1 = chercherVaries(ctx, nbScenarios, false);
+  const best = r1.retenus[0];
+  if (!ctx.films.some(f => f.ailleursPossibles.length && !best?.choix.has(f.id))) return r1;
+  const r2 = chercherVaries(ctx, nbScenarios, true);
+  return r2.retenus.length && (!best || r2.retenus[0].nb > best.nb) ? r2 : r1;
+}
+// La recherche ne garde que quelques assemblages par groupe de films, souvent à une séance près : tant qu'il manque des scénarios
+// complets, on la relance en défavorisant les séances déjà proposées (26 déc. 2026 : un seul scénario avec tous les films, suivi
+// de scénarios à un film de moins, alors que d'autres existaient).
+function chercherVaries(ctx, nbScenarios, avecAilleurs) {
+  const { retenus, bloque } = chercher(ctx, nbScenarios, avecAilleurs);
+  const complets = retenus.filter(r => !r.unDeMoins);
+  while (complets.length && complets.length < nbScenarios) {
+    let autre = null;
+    for (const penalite of PENALITES_DEJA_PROPOSE) {
+      const dejaPris = new Set(complets.flatMap(r => [...r.choix.values()].map(cleSeance)));
+      autre = chercher({ ...ctx, dejaPris, penalite }, 1, avecAilleurs).retenus
+        .find(r => !r.unDeMoins && r.nb === complets[0].nb && complets.every(x => ecart(r, x) >= Math.min(2, r.nb)));
+      if (autre) break;
+    }
+    if (!autre) break;
+    complets.push(autre);
+  }
+  return { retenus: [...complets, ...retenus.filter(r => r.unDeMoins)], bloque };
+}
+const cleSeance = (c) => `${c.film}|${c.jour}|${c.heure}|${c.cinema}`;
+// Nombre de films du scénario a qui n'ont pas la même séance dans le scénario b.
+const ecart = (a, b) => [...a.choix].filter(([id, c]) => !b.choix.has(id) || cleSeance(b.choix.get(id)) !== cleSeance(c)).length;
 
 // ------------------------------------------------------------------------------------------------------------------
 function preparer(o) {
@@ -119,6 +163,9 @@ function preparer(o) {
   const garder = new Set(o.jours);
   const rangJour = new Map(o.jours.map((j, i) => [j, i]));
   const nomJour = new Map(o.jours.map(j => [j, jourSemaine(j)]));
+  const rythmeDu = (j) => o.rythme[nomJour.get(j)] || 0;
+  // films possibles ce jour-là : le rythme, ou un peu plus quand on accepte de le dépasser
+  const plafond = (j) => o.depasser ? Math.max(rythmeDu(j), Math.min(rythmeDu(j) + DEPASSEMENT_MAX, FILMS_JOUR_MAX)) : rythmeDu(j);
   const conditions = o.conditions || [];
   const finAvant = (s, p) => conditions.filter(c => c.id === "finAvant" && (!c.jour || c.jour === nomJour.get(s.jour)))
     .every(c => p.fin <= enMin(c.heure) + (enMin(c.heure) < 5 * 60 ? 1440 : 0));
@@ -146,7 +193,7 @@ function preparer(o) {
       if (o.vo && s.v === "VF" && o.doubles.has(id)) { noter("en VF"); continue; }
       const p = plageSeance(s, reglages);
       if (o.maintenant && s.jour === o.maintenant.jour && p.debut + reglages.retardTolere < o.maintenant.minutes) { noter("déjà passée"); continue; }
-      if (!(o.rythme[nomJour.get(s.jour)] > 0)) { noter("un jour où ton rythme est à 0"); continue; }
+      if (!(plafond(s.jour) > 0)) { noter("un jour où ton rythme est à 0"); continue; }
       if (horsDisponibilite(o.dispos, s.jour, p) || empechementDeSeance(o.empechements, s.jour, p)) { noter("quand tu n'es pas libre"); continue; }
       if (!finAvant(s, p)) { noter("finit trop tard pour tes conditions"); continue; }
       if (conditions.some(c => c.id === "filmJour" && String(c.film) === id && c.jour !== nomJour.get(s.jour))) { noter("pas le jour imposé"); continue; }
@@ -163,7 +210,7 @@ function preparer(o) {
   const premiereSeance = new Map();
   for (const f of films) for (const c of [...f.chezMoi, ...f.ailleursPossibles]) premiereSeance.set(c.jour, Math.min(premiereSeance.get(c.jour) ?? Infinity, heureHumaine(c.p.debut)));
   for (const [j, l] of fixesParJour) for (const x of l) premiereSeance.set(j, Math.min(premiereSeance.get(j) ?? Infinity, heureHumaine(x.p.debut)));
-  return { ...o, bornes, rangJour, nomJour, fixesParJour, trajet, compatibles, films, impossible, conditions, premiereSeance };
+  return { ...o, bornes, rangJour, nomJour, rythmeDu, plafond, fixesParJour, trajet, compatibles, films, impossible, conditions, premiereSeance };
 }
 
 // « aucune de ses 7 séances ne va : 4 quand tu n'es pas libre, 3 un jour où ton rythme est à 0 »
@@ -176,6 +223,7 @@ function texteRaisons(raisons, n) {
 // « Finir la semaine le plus tôt / tard possible » retirées à la demande de Julien (9 déc. 2026).
 function pointsSeance(ctx, c) {
   let pts = c.ailleurs ? -PENALITE_AILLEURS : 0;
+  if (ctx.dejaPris?.has(cleSeance(c))) pts -= ctx.penalite;
   if (c.v === "VF" && ctx.doubles?.has(c.film)) pts -= PENALITE_VF;      // la VO d'abord, quand le film existe aussi en VO
   ctx.preferences.forEach((pr, i) => {
     const w = poidsRang(i);
@@ -183,34 +231,34 @@ function pointsSeance(ctx, c) {
   });
   return pts;
 }
-// Points d'une journée (trajets, attente, étaler/regrouper), séances triées par heure.
+// Points d'une journée, séances triées par heure : début, nombre de films, temps perdu entre les films.
 function pointsJour(ctx, l) {
   if (!l.length) return 0;
-  let pts = 0, trajets = 0, attente = 0;
-  for (let i = 1; i < l.length; i++) {
-    const t = ctx.trajet(l[i - 1].cinema, l[i].cinema);
-    trajets += t;
-    const a = l[i].p.debut - l[i - 1].p.fin - t;
-    // tout le temps entre deux films compte, même un grand trou (bug du 9 déc. 2026 : au-delà de 2 h l'attente ne comptait
-    // plus, et « le moins d'attente » préférait 10 h 30 puis 19 h 40 à deux films enchaînés)
-    attente += Math.max(0, a);
-  }
-  const n = l.length;
-  const iDebut = ctx.preferences.findIndex(p => p.id === "debut");
-  // « premier film de la journée le plus tôt possible » : chaque journée commence au plus près de la première séance possible
-  // ce jour-là (une journée de plus ne coûte rien si elle commence à la première heure)
-  if (iDebut >= 0) {
-    const premier = Math.min(...l.map(x => heureHumaine(x.p.debut)));
-    pts -= poidsRang(iDebut) * Math.max(0, premier - (ctx.premiereSeance.get(l[0].jour) ?? premier)) / 2;
-  }
-  // sans préférence, un peu moins de trajet et d'attente départage les scénarios
-  pts -= (trajets + attente) / 10;
-  ctx.preferences.forEach((pr, i) => {
-    const w = poidsRang(i);
-    if (pr.id === "perdu") pts -= w * (attente + trajets) * 2;
-    if (pr.id === "repartition") pts += (pr.mode === "regrouper" ? 1 : -1) * w * (n * n) * 60;
-  });
+  let pts = pointsDebut(ctx, l[0]) + pointsNombre(ctx, l.length);
+  for (let i = 1; i < l.length; i++) pts += pointsLien(ctx, l[i - 1], l[i]);
   return pts;
+}
+// Temps perdu entre deux séances qui se suivent : tout compte, même un grand trou (bug du 9 déc. 2026 : au-delà de 2 h l'attente
+// ne comptait plus, et « le moins d'attente » préférait 10 h 30 puis 19 h 40 à deux films enchaînés).
+function pointsLien(ctx, a, b) {
+  const t = ctx.trajet(a.cinema, b.cinema);
+  const perdu = t + Math.max(0, b.p.debut - a.p.fin - t);
+  const i = ctx.preferences.findIndex(p => p.id === "perdu");
+  // sans préférence, un peu moins de trajet et d'attente départage les scénarios
+  return -perdu / 10 - (i < 0 ? 0 : poidsRang(i) * perdu * 2);
+}
+// « premier film de la journée le plus tôt possible » : chaque journée commence au plus près de la première séance possible
+// ce jour-là (une journée de plus ne coûte rien si elle commence à la première heure). c : première séance de la journée.
+function pointsDebut(ctx, c) {
+  const i = ctx.preferences.findIndex(p => p.id === "debut");
+  if (i < 0) return 0;
+  const premier = heureHumaine(c.p.debut);
+  return -poidsRang(i) * Math.max(0, premier - (ctx.premiereSeance.get(c.jour) ?? premier)) / 2;
+}
+// étaler ou regrouper : selon le nombre de films de la journée
+function pointsNombre(ctx, n) {
+  const i = ctx.preferences.findIndex(p => p.id === "repartition");
+  return i < 0 ? 0 : (ctx.preferences[i].mode === "regrouper" ? 1 : -1) * poidsRang(i) * n * n * 60;
 }
 
 // La recherche : le score d'un scénario se calcule jour par jour (points des séances + points de la journée), et chaque
@@ -222,6 +270,7 @@ function pointsJour(ctx, l) {
 // Avec une dizaine de films, c'est le meilleur scénario à coup sûr (bug du 9 déc. 2026 : l'ancienne recherche en profondeur,
 // bornée, passait à côté du scénario que Julien voulait). Puis on retient jusqu'à nbScenarios scénarios assez différents.
 const PLANS_PAR_GROUPE = 3;         // meilleurs plans gardés pour un même groupe de films, un même jour
+const PLANS_PAR_NOMBRE = 600;       // meilleurs plans d'un jour gardés pour un même nombre de films
 const ASSEMBLAGES_MAX = 2500;       // meilleurs assemblages gardés après chaque jour
 const ASSEMBLAGES_PREFS = 500;      // en plus : les meilleurs pour les préférences seules, quel que soit le nombre de films
 export const NB_UN_DE_MOINS = 2;    // scénarios proposés en plus avec un film de moins
@@ -246,14 +295,22 @@ function chercher(ctx, nbScenarios, avecAilleurs) {
   for (const j of ordre) {
     const plans = plansDuJour(ctx, j, films, bit, { unCinema, enchainer, auMoins: minimum(j) });
     if (!plans.length) return { retenus: [], bloque: j };     // une condition de ce jour ne peut pas être tenue
-    const suivants = [];
-    for (const e of etats) for (const p of plans) if (!(p.masque & e.masque)) suivants.push({ masque: e.masque | p.masque, score: e.score + p.score, parent: e, plan: p });
-    if (!suivants.length) return { retenus: [], bloque: j };
-    suivants.sort((a, b) => b.score - a.score);
     // pas plus de PLANS_PAR_GROUPE assemblages pour un même groupe de films, puis les ASSEMBLAGES_MAX meilleurs, plus les
     // meilleurs pour les préférences seules (avec moins de films) : de quoi proposer aussi des scénarios à un film de moins
     const parMasque = new Map();
-    const tries = suivants.filter(e => { const n = parMasque.get(e.masque) || 0; parMasque.set(e.masque, n + 1); return n < PLANS_PAR_GROUPE; });
+    for (const e of etats) for (const p of plans) {
+      if (p.masque & e.masque) continue;
+      const masque = e.masque | p.masque, score = e.score + p.score;
+      let l = parMasque.get(masque);
+      if (!l) parMasque.set(masque, l = []);
+      if (l.length === PLANS_PAR_GROUPE && l.at(-1).score >= score) continue;
+      if (l.length === PLANS_PAR_GROUPE) l.pop();
+      let k = l.length;
+      while (k > 0 && l[k - 1].score < score) k--;
+      l.splice(k, 0, { masque, score, parent: e, plan: p });
+    }
+    if (!parMasque.size) return { retenus: [], bloque: j };
+    const tries = [...parMasque.values()].flat().sort((a, b) => b.score - a.score);
     const gardes = tries.slice(0, ASSEMBLAGES_MAX);
     const prefs = (e) => e.score - nbFilms(e.masque) * POINTS_FILM;
     etats = [...gardes, ...tries.slice(ASSEMBLAGES_MAX).sort((a, b) => prefs(b) - prefs(a)).slice(0, ASSEMBLAGES_PREFS)];
@@ -263,8 +320,6 @@ function chercher(ctx, nbScenarios, avecAilleurs) {
   if (!finaux.length) return { retenus: [], bloque: null };
   const nbMax = Math.max(...finaux.map(f => f.nb));
   // des scénarios assez différents : au moins deux films à une autre séance que dans chacun de ceux déjà retenus
-  const cle = (c) => `${c.jour}|${c.heure}|${c.cinema}`;
-  const ecart = (a, b) => [...a.choix].filter(([id, c]) => !b.choix.has(id) || cle(b.choix.get(id)) !== cle(c)).length;
   // deja : scénarios déjà retenus (complets) dont il suffit de différer d'un film, pour ne pas proposer un simple sous-ensemble
   const choisir = (liste, combien, deja = []) => {
     const res = [];
@@ -280,48 +335,79 @@ function chercher(ctx, nbScenarios, avecAilleurs) {
   return { retenus, bloque: null };
 }
 
+// Séances d'un film gardées pour un jour quand il y en a trop : les mieux notées de chaque heure, pour couvrir toute la journée.
+function etaler(l, max) {
+  if (l.length <= max) return l;
+  const parHeure = new Map();
+  for (const x of [...l].sort((a, b) => b.pts - a.pts)) {
+    const h = Math.floor(x.c.p.debut / 60);
+    parHeure.set(h, [...(parHeure.get(h) || []), x]);
+  }
+  const res = [], heures = [...parHeure.values()];
+  for (let rang = 0; res.length < max; rang++) for (const g of heures) if (g[rang] && res.length < max) res.push(g[rang]);
+  return res;
+}
+
 // Plans possibles d'un jour : [{ masque, score, seances }], le plan vide compris quand il est permis.
+// Les séances du jour sont prises dans l'ordre des heures ; pour chaque groupe de films et chaque dernière séance, on ne garde que
+// la meilleure suite (26 déc. 2026 : essayer toutes les suites une à une prenait 30 s pour 6 grosses sorties dans 20 salles).
 function plansDuJour(ctx, j, films, bit, { unCinema, enchainer, auMoins }) {
-  const fixes = [...ctx.fixesParJour.get(j)].sort((a, b) => a.p.debut - b.p.debut);
-  const place = Math.max(0, (ctx.rythme[ctx.nomJour.get(j)] || 0) - fixes.length);
-  // séances du jour de chaque film, les mieux notées d'abord, au plus CANDIDATS_PAR_JOUR (une grosse sortie en a des dizaines)
-  const parFilm = place ? films.map(f => ({ b: bit.get(f.id), l: f.toutes.filter(c => c.jour === j).map(c => ({ c, pts: POINTS_FILM + pointsSeance(ctx, c) }))
-    .sort((a, b) => b.pts - a.pts).slice(0, CANDIDATS_PAR_JOUR) })).filter(x => x.l.length) : [];
-  const meilleurs = new Map();       // masque → plans triés
-  const garder = (masque, liste, pts) => {
+  const fixes = ctx.fixesParJour.get(j);
+  const place = Math.max(0, ctx.plafond(j) - fixes.length);
+  const parFilm = place ? films.map(f => f.toutes.filter(c => c.jour === j)
+    .map(c => ({ c, b: bit.get(f.id), pts: POINTS_FILM + BONUS_RARE / f.toutes.length + pointsSeance(ctx, c) }))).filter(l => l.length) : [];
+  const max = Math.min(CANDIDATS_PAR_JOUR, Math.max(CANDIDATS_MIN, Math.floor(SEANCES_PAR_JOUR / (parFilm.length || 1))));
+  const noeuds = [...fixes.map(c => ({ c, b: 0, pts: 0 })), ...parFilm.flatMap(l => etaler(l, max))].sort((x, y) => x.c.p.debut - y.c.p.debut);
+  const iPremier = noeuds.findIndex(x => x.c.fixe), iDernier = noeuds.findLastIndex(x => x.c.fixe);
+  // points perdus entre deux séances qui se suivent ; null : elles ne peuvent pas se suivre
+  const lien = (x, y) => {
+    const fixesTousDeux = x.fixe && y.fixe;
+    if (!fixesTousDeux && (!ctx.compatibles(x, y) || (unCinema && x.cinema !== y.cinema))) return null;
+    if (enchainer && !fixesTousDeux && y.p.debut - x.p.fin - ctx.trajet(x.cinema, y.cinema) > ctx.bornes.max) return null;
+    return pointsLien(ctx, x, y);
+  };
+  const suites = new Map();          // groupe de films → [{ i (dernière séance), pts, n (films ajoutés), avant }]
+  let precedentFixe = -1;            // une séance déjà au calendrier ne peut pas être sautée
+  noeuds.forEach((y, k) => {
+    const nouvelles = new Map();
+    const proposer = (masque, pts, n, avant) => {
+      const e = nouvelles.get(masque);
+      if (!e || pts > e.pts) nouvelles.set(masque, { i: k, pts, n, avant });
+    };
+    const ajout = y.c.fixe ? 0 : 1;
+    if (iPremier < 0 || k <= iPremier) proposer(y.b, y.pts + pointsDebut(ctx, y.c), ajout, null);
+    const liens = noeuds.slice(0, k).map((x, i) => i < precedentFixe || (x.b && x.b === y.b) ? null : lien(x.c, y.c));
+    for (const [masque, l] of suites) {
+      if (masque & y.b) continue;
+      for (const e of l) if (liens[e.i] !== null && e.n + ajout <= place) proposer(masque | y.b, e.pts + liens[e.i] + y.pts, e.n + ajout, e);
+    }
+    for (const [masque, e] of nouvelles) { if (suites.has(masque)) suites.get(masque).push(e); else suites.set(masque, [e]); }
+    if (y.c.fixe) precedentFixe = k;
+  });
+  const plans = [];
+  const ajouter = (masque, liste, pts) => {
     if (liste.length < auMoins) return;
-    const l = [...liste].sort((a, b) => a.p.debut - b.p.debut);
-    if (enchainer) for (let k = 1; k < l.length; k++) {
-      if (l[k - 1].fixe && l[k].fixe) continue;
-      if (l[k].p.debut - l[k - 1].p.fin - ctx.trajet(l[k - 1].cinema, l[k].cinema) > ctx.bornes.max) return;
-    }
-    const plan = { masque, score: pts + pointsJour(ctx, l), seances: liste.filter(c => !c.fixe) };
-    const deja = meilleurs.get(masque) || [];
-    if (deja.length < PLANS_PAR_GROUPE || plan.score > deja.at(-1).score) {
-      deja.push(plan); deja.sort((a, b) => b.score - a.score); if (deja.length > PLANS_PAR_GROUPE) deja.pop();
-      meilleurs.set(masque, deja);
-    }
+    plans.push({ masque, n: liste.length, seances: liste.filter(c => !c.fixe), score: pts + pointsJour(ctx, liste)
+      - PENALITE_RYTHME * Math.max(0, liste.length - Math.max(ctx.rythmeDu(j), fixes.length)) });
   };
-  const etendre = (k, masque, liste, pts, n) => {
-    garder(masque, liste, pts);
-    if (n >= place) return;
-    for (let q = k; q < parFilm.length; q++) {
-      for (const { c, pts: p } of parFilm[q].l) {
-        if (!liste.every(x => ctx.compatibles(c, x))) continue;
-        if (unCinema && liste.some(x => x.cinema !== c.cinema)) continue;
-        liste.push(c);
-        etendre(q + 1, masque | parFilm[q].b, liste, pts + p, n + 1);
-        liste.pop();
-      }
+  if (!fixes.length) ajouter(0, [], 0);
+  for (const [masque, l] of suites) {
+    for (const e of l.filter(e => e.i >= iDernier).sort((a, b) => b.pts - a.pts).slice(0, PLANS_PAR_GROUPE)) {
+      const liste = [];
+      let pts = 0;
+      for (let x = e; x; x = x.avant) { liste.unshift(noeuds[x.i].c); pts += noeuds[x.i].pts; }
+      // deux séances qui ne se suivent pas directement (les suites ne vérifient que les voisines)
+      if (liste.every((a, i) => liste.slice(i + 2).every(b => (a.fixe && b.fixe) || (ctx.compatibles(a, b) && (!unCinema || a.cinema === b.cinema))))) ajouter(masque, liste, pts);
     }
-  };
-  etendre(0, 0, fixes, 0, 0);
-  return [...meilleurs.values()].flat();
+  }
+  // beaucoup de films cochés : les meilleurs plans pour chaque nombre de films
+  const parNombre = new Map();
+  return plans.sort((a, b) => b.score - a.score).filter(p => { const n = parNombre.get(p.n) || 0; parNombre.set(p.n, n + 1); return n < PLANS_PAR_NOMBRE; });
 }
 
 
 // Un scénario lisible : { nb, seances (triées, fixes comprises), parJour: [{ jour, seances }], manquants, fin, trajetTotal,
-// attenteTotale, ailleurs, nbJours }.
+// attenteTotale, ailleurs, nbJours, auDela }.
 function decrire(ctx, r) {
   const nouvelles = [...r.choix.values()];
   const toutes = [...ctx.jours.flatMap(j => ctx.fixesParJour.get(j)), ...nouvelles]
@@ -335,11 +421,14 @@ function decrire(ctx, r) {
     }) };
   }).filter(j => j.seances.length);
   const derniere = toutes.at(-1);
+  // jours où ce scénario ajoute des films au-delà du rythme : [{ jour, nb, rythme }]
+  const auDela = parJour.filter(j => j.seances.length > ctx.rythmeDu(j.jour) && j.seances.some(s => !s.fixe))
+    .map(j => ({ jour: j.jour, nb: j.seances.length, rythme: ctx.rythmeDu(j.jour) }));
   const liens = parJour.flatMap(j => j.seances.slice(1));
   const manquants = [...ctx.films.filter(f => !r.choix.has(f.id)).map(f => ({ id: f.id, titre: f.titre, raison: pourquoiPasPlace(ctx, f, toutes) })),
     ...ctx.impossible];
   return {
-    nb: r.nb, score: r.score, seances: toutes.map(nettoyer), nouvelles: nouvelles.map(nettoyer), parJour, manquants,
+    nb: r.nb, score: r.score, seances: toutes.map(nettoyer), nouvelles: nouvelles.map(nettoyer), parJour, manquants, auDela,
     fin: derniere ? { jour: derniere.jour, minutes: derniere.p.fin } : null, nbJours: parJour.length,
     trajetTotal: liens.reduce((t, s) => t + (s.trajet || 0), 0),
     attenteTotale: liens.reduce((t, s) => t + (s.attente > 0 && s.attente <= 120 ? s.attente : 0), 0),
@@ -372,7 +461,7 @@ function pourquoiPasPlace(ctx, f, toutes) {
   const gene = new Map();
   for (const c of [...f.chezMoi, ...f.ailleursPossibles]) {
     const l = toutes.filter(x => x.jour === c.jour);
-    if (l.length >= (ctx.rythme[ctx.nomJour.get(c.jour)] || 0)) { pleins++; continue; }
+    if (l.length >= ctx.plafond(c.jour)) { pleins++; continue; }
     const x = l.find(y => !ctx.compatibles(c, y));
     if (x) gene.set(x.titre || x.film, (gene.get(x.titre || x.film) || 0) + 1);
   }

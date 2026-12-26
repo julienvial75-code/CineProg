@@ -34,13 +34,17 @@ test("chaque film coché trouve une séance, sans chevauchement et dans le rythm
 test("le rythme limite le nombre de films par jour ; si tout ne rentre pas, on dit lesquels manquent", () => {
   const seances = [s("a", "2026-12-09", "14:00"), s("b", "2026-12-09", "18:00"), s("c", "2026-12-09", "21:00")];
   const r = programmerSemaine({ ...base, seances, films: ["a", "b", "c", "z"] });
-  const sc = r.scenarios[0];
+  const dansLeRythme = r.scenarios.filter(x => !x.auDela.length);
+  const sc = dansLeRythme[0];
   assert.equal(sc.nb, 1);                        // mercredi : 1 film
   assert.equal(sc.manquants.length, 3);
   assert.ok(sc.manquants.some(m => m.id === "z" && /plus de séance/.test(m.raison)));
-  // plusieurs scénarios : un par film possible ce mercredi
-  assert.equal(r.scenarios.length, 3);
-  assert.equal(new Set(r.scenarios.map(x => x.nouvelles[0].film)).size, 3);
+  // plusieurs scénarios : un film différent dans chacun
+  assert.equal(dansLeRythme.length, 2);
+  assert.equal(new Set(dansLeRythme.map(x => x.nouvelles[0].film)).size, 2);
+  // et d'abord, au-delà du rythme, celui qui case les trois films
+  assert.equal(r.scenarios[0].nb, 3);
+  assert.deepEqual(r.scenarios[0].auDela, [{ jour: "2026-12-09", nb: 3, rythme: 1 }]);
 });
 
 test("les séances déjà au calendrier restent et comptent dans le rythme (« Compléter ma semaine »)", () => {
@@ -118,7 +122,8 @@ test("rapide même avec beaucoup de séances", () => {
   const r = programmerSemaine({ ...base, seances, films: Array.from({ length: 12 }, (_, f) => `f${f}`), preferences: [{ id: "jour", jour: "samedi" }, { id: "perdu" }] });
   const duree = Date.now() - t;
   assert.ok(duree < 4000, `${duree} ms`);
-  assert.equal(r.scenarios[0].nb, 11);           // 11 films au plus dans la semaine (1+1+2+3+4)
+  assert.equal(r.scenarios[0].nb, 12);           // les 12, au-delà du rythme
+  assert.equal(r.scenarios.find(x => !x.auDela.length).nb, 11);   // 11 films au plus dans la semaine (1+1+2+3+4)
   assert.ok(r.scenarios.length >= 3);
 });
 
@@ -240,4 +245,33 @@ test("une séance à 0 h 30 rangée au matin d'un jour (doublon de la nuit d'ava
   for (const sc of r.scenarios) assert.ok(!sc.nouvelles.some(x => x.jour === "2026-12-12" && x.heure === "00:30"));
   const seul = programmerSemaine({ ...base, seances: [s("b", "2026-12-12", "00:30")], films: ["b"] });
   assert.ok(seul.scenarios.every(x => x.nb === 0) && seul.impossible.some(m => m.id === "b"));
+});
+
+test("4 films entre dimanche soir, lundi et mardi : le rythme à 0 ne les écarte plus (bug du 26 déc. 2026)", () => {
+  const [dim, lun, mar] = ["2026-12-13", "2026-12-14", "2026-12-15"];
+  const seances = [s("unique", lun, "16:00")];                       // un seul horaire
+  for (const f of ["a", "b", "c"]) for (const j of [dim, lun, mar]) for (const h of ["14:00", "16:00", "18:00", "20:30"]) seances.push(s(f, j, h));
+  const o = { ...base, jours: [dim, lun, mar], seances, films: ["a", "b", "c", "unique"], dispos: { dimanche: { debut: "17:00", fin: "23:59" } } };
+  const r = programmerSemaine(o);
+  const plus = r.scenarios.filter(x => x.auDela.length);
+  assert.ok(plus.length >= 2);
+  assert.equal(r.scenarios[0], plus[0]);
+  for (const sc of plus) {
+    assert.equal(sc.nb, 4);
+    assert.ok(sc.nouvelles.some(x => x.film === "unique"));
+    assert.ok(sc.nouvelles.every(x => x.jour !== dim || x.heure >= "17:00"));      // les disponibilités restent respectées
+  }
+  assert.equal(plus[0].seances.filter(x => x.jour === dim).length, 2);             // le rythme est dépassé le moins possible
+  assert.ok(r.scenarios.filter(x => !x.auDela.length).every(x => x.nb === 2));
+  // avec un rythme qui le permet : tous les films, plusieurs scénarios complets avant ceux à un film de moins
+  const large = programmerSemaine({ ...o, rythme: { ...RYTHME, lundi: 2, mardi: 2 } });
+  assert.ok(large.scenarios.filter(x => x.nb === 4).length >= 4);
+  assert.ok(large.scenarios.every(x => !x.auDela.length));
+});
+
+test("si tout ne rentre pas, les films qui ont le moins de séances passent d'abord (26 déc. 2026)", () => {
+  const seances = [s("a", "2026-12-09", "14:00"), s("a", "2026-12-09", "16:00"), s("a", "2026-12-09", "18:00"), s("rare", "2026-12-09", "17:00")];
+  const sc = programmerSemaine({ ...base, jours: ["2026-12-09"], seances, films: ["a", "rare"], rythme: { ...RYTHME, mercredi: 1 } })
+    .scenarios.find(x => !x.auDela.length);
+  assert.deepEqual(sc.nouvelles.map(x => x.film), ["rare"]);
 });
