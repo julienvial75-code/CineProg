@@ -101,6 +101,10 @@ export function basculerEnvie(envies, semaine, film, coche = null) {
   if (!res[semaine].length) delete res[semaine];
   return res;
 }
+// Films cochés à programmer : sans ceux marqués « Déjà vu » ou « Pas pour moi » après avoir été cochés. Ils ne sont plus dans la
+// liste, donc plus décochables, mais entraient encore dans les scénarios (bug signalé par Julien le 26 déc. 2026). La coche
+// reste enregistrée : « Remettre » le film le remet aussi dans la programmation.
+export const enviesActives = (envies, semaine, masques = new Set()) => (envies[semaine] || []).filter(id => !masques.has(id));
 // Réunit les envies de deux appareils (première connexion) : les films cochés de chaque semaine s'additionnent.
 export function reunirEnvies(a, b) {
   const res = { ...b };
