@@ -4,3 +4,9 @@ export const VILLES_DEPART = [
   { id: "lyon", nom: "Lyon", communes: ["Lyon", "Villeurbanne", "Vaulx-en-Velin", "Caluire-et-Cuire", "Bron", "Vénissieux", "Écully", "Tassin-la-Demi-Lune", "Sainte-Foy-lès-Lyon", "Oullins", "Décines-Charpieu", "Saint-Priest"] },
   { id: "cannes", nom: "Cannes", communes: ["Cannes", "Cannes La Bocca"] },
 ];
+
+// Horaires des transports (GTFS) des villes qui en ont de libres : { nom, url }. Ailleurs, les temps de trajet sont à pied.
+export const RESEAUX = {
+  // Palm Bus, Licence Ouverte 2.0 : https://transport.data.gouv.fr/datasets/horaires-theoriques-et-temps-reel-gtfs-gtfs-rt-du-reseau-palmbus-cannes-pays-de-lerins
+  cannes: { nom: "Palm Bus", url: "https://www.data.gouv.fr/api/1/datasets/r/47bc8088-6c72-43ad-a959-a5bbdd1aa14f" },
+};

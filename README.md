@@ -72,4 +72,8 @@ gratuit d'un site est épuisé, l'autre continue.
 - `web/config.js` : les deux sites, reconnus à leur adresse. `web/ville.js` : la ville affichée. En local : `http://france.localhost:<port>`.
 - `releve/france.js` (workflow « Relevé France ») : pour chaque ville de la base, cherche ses cinémas sur AlloCiné
   (`releve/decouverte.js`), puis lance le même relevé qu'à Paris (`VILLE=<ville>`, `releve/base.js`). Documents sous `villes/{ville}/`.
+- Trajets : à pied, ou avec les transports quand la ville a des horaires libres (`RESEAUX` dans `releve/villes.js` : Cannes).
 - `firestore.france.rules` : règles de sa base. Secret GitHub : `FIREBASE_SERVICE_ACCOUNT_FRANCE`.
+- Page « Villes » du site (`#villes`) : ajouter ou retirer une ville. Réservée au compte qui porte le droit « admin », donné par le
+  workflow « Relevé France » en mode `admin` : il ne le donne que si un seul compte s'est connecté au site. Les demandes
+  (`demandes/{ville}`) sont exécutées au passage suivant du relevé.
