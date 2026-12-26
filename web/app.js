@@ -1415,8 +1415,8 @@ function dessinerScenarios() {
     ${conditionsImpossibles ? `<p class="manque">${echapper(blocage)} Voici le meilleur en retirant une condition.</p>` : ""}
     ${liste.map((sc, i) => `
       <details class="scenario${sc.unDeMoins || sc.sansCondition ? " variante" : ""}" ${i === 0 ? "open" : ""}>
-        <summary><b>Scénario ${i + 1}</b>${sc.unDeMoins ? ` <span class="etiquette-rubrique">1 film de moins</span>` : ""}${sc.sansCondition ? ` <span class="etiquette-rubrique">sans « ${echapper(texteCondition(sc.sansCondition))} »</span>` : ""}</summary>
-        ${listeManquants(sc.manquants)}
+        <summary><b>Scénario ${i + 1}</b>${sc.unDeMoins ? ` <span class="etiquette-rubrique">1 film de moins</span>` : ""}${sc.auDela?.length ? ` <span class="etiquette-rubrique">au-delà de ton rythme</span>` : ""}${sc.sansCondition ? ` <span class="etiquette-rubrique">sans « ${echapper(texteCondition(sc.sansCondition))} »</span>` : ""}</summary>
+        ${listeAuDela(sc.auDela)}${listeManquants(sc.manquants)}
         <ol class="jours-scenario">${sc.parJour.map(j => `
           <li><b class="jour-sc">${jourCourt(j.jour)}</b><ul>${j.seances.map(x => `
             ${x.trajet != null && x.attente <= 120 ? `<li class="lien-sc">${echapper(texteLien({ trajet: x.trajet, attente: x.attente }))}</li>` : ""}
@@ -1427,6 +1427,8 @@ function dessinerScenarios() {
         <p class="actions-sc"><button type="button" class="bouton" data-adopter="${i}">Ajouter au calendrier</button></p>
       </details>`).join("")}`;
 }
+// « Plus que ton rythme : lun. 28 (1 film au lieu de 0) »
+const listeAuDela = (l) => l?.length ? `<p class="manque">Plus que ton rythme : ${l.map(x => `<b>${jourCourt(x.jour)}</b> (${plurielS(x.nb, "film")} au lieu de ${x.rythme})`).join(", ")}.</p>` : "";
 const listeManquants = (l) => l?.length ? `<p class="manque">Il manque : ${l.map(m => `<b>${echapper(m.titre)}</b> (${echapper(m.raison)})`).join(", ")}.</p>` : "";
 function adopterScenario(i) {
   const sc = scenarios?.liste[i];
