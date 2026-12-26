@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { choisirPassage, isoParis, plusJours } from "./plan.js";
 import { decouvrir } from "./decouverte.js";
 import { UA_ALLOCINE } from "./allocine.js";
-import { VILLES_DEPART } from "./villes.js";
+import { VILLES_DEPART, RESEAUX } from "./villes.js";
 
 const ESSAI = process.env.ESSAI === "1";
 const MODE = process.env.MODE || "auto";
@@ -134,7 +134,8 @@ for (const d of villes) {
     if (!cinemas.length) { noter(`⚠️ ${v.nom} : aucun cinéma trouvé.`); pannes++; continue; }
     noter(mode ? `${v.nom} : passage ${mode} (${raison}).` : `${v.nom} : rien à faire, ${raison}.`);
     if (mode && !lancer("./index.js", { VILLE: d.id, MODE: mode, OFFI: "0" })) pannes++;
-    const pour = cinemas.map(c => c.id).sort().join(" ");
+    // trajets recalculés quand les cinémas ou le réseau de transports changent
+    const pour = [...cinemas.map(c => c.id).sort(), RESEAUX[d.id]?.nom].filter(Boolean).join(" ");
     if (v.trajetsPour !== pour) {
       if (lancer("./trajets.js", { VILLE: d.id })) await d.ref.set({ trajetsPour: pour }, { merge: true }); else pannes++;
     }
