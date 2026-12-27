@@ -7,6 +7,10 @@
 //   villes/{ville}/…          les mêmes documents que le site de Paris (etat/, seances/, jours/, trajets/, cinemas/, systeme/)
 //   etat/villes               { liste: [{ id, nom }] } : villes prêtes, pour le menu du site
 //
+//   demandes/{ville}          { nom, communes, retirer, erreur? } : demandées depuis la page « Villes » du site, exécutées ici
+//
+// MODE=admin : donne au seul compte connecté au site le droit d'ajouter des villes (refusé s'il y en a plusieurs ou aucun).
+//
 // Variables : FIREBASE_SERVICE_ACCOUNT ; MODE=auto (par défaut) ou un mode de index.js, SEULEMENT=lyon (une seule ville) ;
 // ESSAI=1 : sans base, cherche les cinémas des villes de départ et lit quelques séances (pull request).
 import { appendFileSync, writeFileSync } from "node:fs";
@@ -14,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { choisirPassage, isoParis, plusJours } from "./plan.js";
 import { decouvrir } from "./decouverte.js";
 import { UA_ALLOCINE } from "./allocine.js";
-import { VILLES_DEPART } from "./villes.js";
+import { VILLES_DEPART, RESEAUX } from "./villes.js";
 
 const ESSAI = process.env.ESSAI === "1";
 const MODE = process.env.MODE || "auto";
@@ -70,7 +74,41 @@ async function ecrireMenu() {
   await menuRef.set({ liste, majLe: maintenant() });
 }
 
+if (MODE === "admin") {
+  const { getAuth } = await import("firebase-admin/auth");
+  const { users } = await getAuth().listUsers(10);
+  const deja = users.filter(u => u.customClaims?.admin).length;
+  if (deja) { noter("Le droit d'ajouter des villes est déjà donné."); process.exit(0); }
+  if (users.length !== 1) { noter(`❌ ${users.length} comptes connectés : il en faut exactement un pour donner le droit.`); process.exit(1); }
+  await getAuth().setCustomUserClaims(users[0].uid, { admin: true });
+  noter("✅ Droit d'ajouter des villes donné au seul compte connecté.");
+  process.exit(0);
+}
+
 let pannes = 0;
+// efface une demande exécutée, sauf si elle a été changée entre-temps sur le site (elle sera alors lue au passage suivant)
+const effacer = (d) => d.ref.delete({ lastUpdateTime: d.updateTime }).catch(() => {});
+const ajouts = new Map();       // demandes d'ajout, gardées jusqu'à ce que la ville soit prête
+// demandes faites depuis le site : une ville inconnue d'AlloCiné garde sa demande, avec l'erreur à afficher
+for (const d of (await db.collection("demandes").get()).docs) {
+  const { nom, communes = [], retirer, erreur } = d.data(), ref = db.collection("villes").doc(d.id);
+  try {
+    if (retirer) {
+      await db.recursiveDelete(ref);
+      await effacer(d);
+      noter(`${nom} : ville retirée.`);
+      continue;
+    }
+    if (erreur) continue;
+    const r = await chercher(communes.length ? communes : [nom]);
+    if (!r.cinemas.length) { await d.ref.set({ erreur: "Aucun cinéma trouvé" }, { merge: true }); noter(`⚠️ ${nom} : aucun cinéma trouvé.`); continue; }
+    await ref.set({ nom, communes, cinemas: r.cinemas, cinemasLe: isoParis(new Date()) }, { merge: true });
+    ajouts.set(d.id, d);
+    noter(`${nom} : ville ajoutée, ${r.cinemas.length} cinémas${r.inconnues.length ? ` (communes inconnues d'AlloCiné : ${r.inconnues.join(", ")})` : ""}.`);
+  } catch (e) { noter(`❌ Demande « ${nom} » : ${e.message}`); pannes++; }
+}
+await ecrireMenu();
+
 const villes = (await db.collection("villes").get()).docs.filter(d => !process.env.SEULEMENT || d.id === process.env.SEULEMENT);
 // une ville jamais relevée passe d'abord
 const etats = new Map();
@@ -96,11 +134,13 @@ for (const d of villes) {
     if (!cinemas.length) { noter(`⚠️ ${v.nom} : aucun cinéma trouvé.`); pannes++; continue; }
     noter(mode ? `${v.nom} : passage ${mode} (${raison}).` : `${v.nom} : rien à faire, ${raison}.`);
     if (mode && !lancer("./index.js", { VILLE: d.id, MODE: mode, OFFI: "0" })) pannes++;
-    const pour = cinemas.map(c => c.id).sort().join(" ");
+    // trajets recalculés quand les cinémas ou le réseau de transports changent
+    const pour = [...cinemas.map(c => c.id).sort(), RESEAUX[d.id]?.nom].filter(Boolean).join(" ");
     if (v.trajetsPour !== pour) {
       if (lancer("./trajets.js", { VILLE: d.id })) await d.ref.set({ trajetsPour: pour }, { merge: true }); else pannes++;
     }
   } catch (e) { noter(`❌ ${v.nom} : ${e.message}`); pannes++; }
   await ecrireMenu();
+  if (ajouts.has(d.id) && (await d.ref.collection("etat").doc("cinemas").get()).exists) await effacer(ajouts.get(d.id));
 }
 process.exit(pannes ? 1 : 0);

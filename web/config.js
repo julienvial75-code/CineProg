@@ -4,7 +4,7 @@
 //
 // Le même code sert deux sites, chacun avec son projet Firebase et donc son quota gratuit (choix de Julien, 26 décembre 2026) :
 //   paris   https://cine-prog.web.app
-//   france  MatchCut France : plusieurs villes, rangées dans la base sous villes/{ville}/ (web/ville.js, releve/france.js)
+//   france  https://matchcut-france.web.app, MatchCut France : plusieurs villes, rangées dans la base sous villes/{ville}/ (web/ville.js, releve/france.js)
 // firebase : configuration de l'application web (Firebase › Paramètres du projet › Vos applications). Tant que projectId est
 // vide, la mise en ligne de ce site est sautée (.github/workflows/deploy-web.yml).
 export const SITES = {
@@ -21,7 +21,14 @@ export const SITES = {
     villeAllocine: 115755,
   },
   france: {
-    firebase: { apiKey: "", authDomain: "", projectId: "" },
+    firebase: {
+      apiKey: "AIzaSyCrRsEYrFMpznqb63HZR8s8jHJeePFLEpU",
+      authDomain: "matchcut-france.firebaseapp.com",
+      projectId: "matchcut-france",
+      storageBucket: "matchcut-france.firebasestorage.app",
+      messagingSenderId: "845853702006",
+      appId: "1:845853702006:web:f604bcebdb75e825942c57",
+    },
     villes: true,
     villeParDefaut: "lyon",
   },

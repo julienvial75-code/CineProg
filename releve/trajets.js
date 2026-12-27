@@ -6,13 +6,14 @@
 //
 // Variables : FIREBASE_SERVICE_ACCOUNT (secret GitHub), DRY_RUN=1 (calculer sans rien écrire), GTFS_URL (autre adresse du GTFS).
 //
-// MatchCut France (VILLE=lyon, voir base.js) : temps à pied seulement, en attendant les horaires des transports de la ville.
+// MatchCut France (VILLE=cannes, voir base.js) : horaires du réseau de la ville s'ils sont libres (RESEAUX dans villes.js), sinon
+// temps à pied seulement.
 //
 // Base Firestore (lisible par le site, voir firestore.rules) :
 //   trajets/paris  { majLe, jour, cinemas: [id…], temps: [texte…], marche: [texte…], positions: { id: { lat, lon } }, bilan }
 //     temps  : porte à porte, le plus rapide entre la marche et les transports (minutes), une ligne par cinéma (encoderTable)
 //     marche : à pied seulement (minutes), même format
-import { appendFileSync, createReadStream, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, createReadStream, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { execFileSync } from "node:child_process";
 import { VILLE, ouvrirBase, cinemasATraiter } from "./base.js";
@@ -20,18 +21,20 @@ import {
   lireLigneCsv, secondes, servicesDuJour, jourDeReference, grille, matriceTemps, symetriser, encoderTable,
   minutesMarche, DETOUR, VITESSE_MARCHE, RAYON_CORRESPONDANCE, CHANGEMENT,
 } from "./trajets-calcul.js";
+import { RESEAUX } from "./villes.js";
 
 const CINEMAS = await cinemasATraiter();
 const DRY_RUN = process.env.DRY_RUN === "1";
 const DOSSIER = process.env.DOSSIER_GTFS || "/tmp/gtfs";
-const SOURCES_GTFS = [
+const RESEAU = VILLE ? RESEAUX[VILLE] : { nom: "IDFM" };
+const SOURCES_GTFS = VILLE ? [process.env.GTFS_URL, RESEAU?.url].filter(Boolean) : [
   process.env.GTFS_URL,
   "https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip",
   "https://data.iledefrance-mobilites.fr/explore/dataset/offre-horaires-tc-gtfs-idfm/files/a925e164271e4bca93433756d6a340d1/download/",
   "https://transport.data.gouv.fr/resources/80921/download",
 ].filter(Boolean);
 // Paris et un peu autour (les correspondances par la proche banlieue restent possibles)
-const ZONE = { latMin: 48.78, latMax: 48.95, lonMin: 2.18, lonMax: 2.52 };
+let ZONE = { latMin: 48.78, latMax: 48.95, lonMin: 2.18, lonMax: 2.52 };
 const dansZone = (lat, lon) => lat >= ZONE.latMin && lat <= ZONE.latMax && lon >= ZONE.lonMin && lon <= ZONE.lonMax;
 // Positions corrigées à la main quand le géocodage se trompe : { idCinema: [lat, lon] }
 const POSITIONS_FIXES = {};
@@ -94,7 +97,7 @@ const points = positions.map(c => c.pos);
 const marche = symetriser(points.map((a, i) => points.map((b, j) => (i === j ? 0 : minutesMarche(a, b)))));
 
 // document trajets/paris (trajets/ville pour une ville de MatchCut France)
-async function enregistrer(temps, jour, bilan) {
+async function enregistrer(temps, jour, bilan, code = 0) {
   const doc = {
     jour, cinemas: ids, temps: encoderTable(ids, temps), marche: encoderTable(ids, marche),
     positions: Object.fromEntries(positions.map(c => [c.id, { lat: c.pos[0], lon: c.pos[1] }])),
@@ -102,19 +105,24 @@ async function enregistrer(temps, jour, bilan) {
   };
   mkdirSync(DOSSIER, { recursive: true });
   writeFileSync(`${DOSSIER}/trajets.json`, JSON.stringify(doc));
-  if (DRY_RUN) { noter("Essai à blanc : rien n'a été écrit dans la base."); finir(0); }
+  if (DRY_RUN) { noter("Essai à blanc : rien n'a été écrit dans la base."); finir(code); }
   if (!process.env.FIREBASE_SERVICE_ACCOUNT) { noter("Secret FIREBASE_SERVICE_ACCOUNT absent : impossible d'écrire dans la base."); finir(1); }
   const { racine, Timestamp } = await ouvrirBase();
   await racine.collection("trajets").doc(VILLE ? "ville" : "paris").set({ ...doc, majLe: Timestamp.fromDate(new Date()) });
   noter(`✅ Tableau des trajets enregistré dans la base (${duree()}).`);
-  finir(0);
+  finir(code);
 }
-if (VILLE) {
+const aPiedSeulement = (code) => {
   noter(`Temps à pied calculés pour ${ids.length} cinémas.`);
-  await enregistrer(marche, new Date().toISOString().slice(0, 10), { mode: "marche" });
+  return enregistrer(marche, new Date().toISOString().slice(0, 10), { mode: "marche" }, code);
+};
+if (VILLE && !SOURCES_GTFS.length) await aPiedSeulement(0);
+if (VILLE) {                                             // les cinémas de la ville et environ 3 km autour
+  const lats = points.map(p => p[0]), lons = points.map(p => p[1]);
+  ZONE = { latMin: Math.min(...lats) - 0.03, latMax: Math.max(...lats) + 0.03, lonMin: Math.min(...lons) - 0.04, lonMax: Math.max(...lons) + 0.04 };
 }
 
-// ============================== 2. horaires IDFM (GTFS) ==============================
+// ============================== 2. horaires des transports (GTFS) ==============================
 mkdirSync(DOSSIER, { recursive: true });
 const zip = `${DOSSIER}/gtfs.zip`;
 let telecharge = false;
@@ -126,14 +134,20 @@ for (const url of SOURCES_GTFS) {
     const octets = Buffer.from(await rep.arrayBuffer());
     if (octets.length < 1e6 || octets[0] !== 0x50) { console.log(`  pas un fichier zip (${octets.length} octets)`); continue; }
     writeFileSync(zip, octets);
-    noter(`Horaires IDFM téléchargés (${Math.round(octets.length / 1e6)} Mo, ${duree()}).`);
+    noter(`Horaires ${RESEAU.nom} téléchargés (${Math.round(octets.length / 1e6)} Mo, ${duree()}).`);
     telecharge = true;
     break;
   } catch (e) { console.log(`  échec : ${e.message}`); }
 }
+if (!telecharge && VILLE) {                             // temps à pied en attendant ; l'erreur fait recommencer au passage suivant
+  noter(`❌ Impossible de télécharger les horaires ${RESEAU.nom}.`);
+  await aPiedSeulement(1);
+}
 if (!telecharge) { noter("❌ Impossible de télécharger les horaires d'Île-de-France Mobilités. Rien n'a été modifié."); finir(1); }
 const fichiers = ["stops.txt", "trips.txt", "calendar.txt", "calendar_dates.txt", "stop_times.txt", "transfers.txt"];
-execFileSync("unzip", ["-o", "-q", zip, ...fichiers, "-d", DOSSIER], { stdio: "inherit" });
+for (const f of fichiers) rmSync(`${DOSSIER}/${f}`, { force: true });      // pas de reste d'une autre ville
+try { execFileSync("unzip", ["-o", "-q", zip, ...fichiers, "-d", DOSSIER], { stdio: "inherit" }); }
+catch (e) { if (e.status !== 11) throw e; }              // 11 : un fichier facultatif manque (calendar.txt, transfers.txt…)
 
 // lit un fichier GTFS ligne à ligne : surLigne(valeurs, colonnes) ; colonnes : nom → position
 async function parcourir(nom, surLigne) {
@@ -165,7 +179,8 @@ const jour = jourDeReference(aujourdhui);
 const services = servicesDuJour(jour.replace(/-/g, ""), await objets("calendar.txt"), await objets("calendar_dates.txt"));
 const indexCourse = new Map();
 await parcourir("trips.txt", (v, c) => { if (services.has(v[c.service_id])) indexCourse.set(v[c.trip_id], indexCourse.size); });
-noter(`Jour de référence : jeudi ${jour}, ${indexCourse.size} courses de transports, ${arrets.length} arrêts dans Paris et autour.`);
+noter(`Jour de référence : jeudi ${jour}, ${indexCourse.size} courses de transports, ${arrets.length} arrêts dans ${VILLE ? "la zone" : "Paris et autour"}.`);
+if (VILLE && !indexCourse.size) { noter(`❌ Aucune course ${RESEAU.nom} ce jour-là.`); await aPiedSeulement(1); }
 
 // passages des courses retenues, de 17 h à 2 h du matin
 const H_MIN = 17 * 3600, H_MAX = 26 * 3600;

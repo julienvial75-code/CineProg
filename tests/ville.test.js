@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { lireSallesDeVille, lireLieu, lireAdresse, arrondissementDe, decouvrir, urlLieu, urlSalles, urlSalle } from "../releve/decouverte.js";
-import { lireVille, clePhysique, cleDeBase } from "../web/logique/villes.js";
+import { lireVille, clePhysique, cleDeBase, idVille, lireCommunes } from "../web/logique/villes.js";
 import { CLES, clesCopiees, fusionner } from "../web/logique/synchro.js";
 import { SITES, siteDe } from "../web/config.js";
 import { oublierHorsProgramme, GRACE_VILLES } from "../web/logique/vus.js";
@@ -78,4 +78,12 @@ test("films vus : absents de la ville affichée, gardés plus longtemps", () => 
   const l = [{ film: "1", titre: "", le: "2026-12-01" }];
   assert.equal(oublierHorsProgramme(l, new Set(), "2026-12-26").length, 0);
   assert.equal(oublierHorsProgramme(l, new Set(), "2026-12-26", GRACE_VILLES), l);
+});
+
+test("ajouter une ville : identifiant et communes d'après ce qui est écrit", () => {
+  assert.equal(idVille("  Aix-en-Provence "), "aix-en-provence");
+  assert.equal(idVille("Évian les Bains"), "evian-les-bains");
+  assert.equal(idVille(" ! "), null);
+  assert.deepEqual(lireCommunes("Nice", "Antibes, nice ; Saint-Laurent-du-Var,,"), ["Nice", "Antibes", "Saint-Laurent-du-Var"]);
+  assert.deepEqual(lireCommunes("Nice", ""), ["Nice"]);
 });

@@ -64,10 +64,10 @@ export async function finirRedirection() {
 }
 export async function deconnecter() { if (auth) await sdk.signOut(auth); }
 
-async function requete(methode, corps) {
+async function requete(methode, corps, adresse) {
   const u = auth?.currentUser;
   if (!u) throw new Error("Pas connecté.");
-  const rep = await fetch(`${DOC(u.uid)}?key=${apiKey}`, {
+  const rep = await fetch(`${adresse || DOC(u.uid)}?key=${apiKey}`, {
     method: methode,
     headers: { Authorization: `Bearer ${await u.getIdToken()}`, ...(corps ? { "Content-Type": "application/json" } : {}) },
     body: corps ? JSON.stringify(corps) : undefined,
@@ -76,6 +76,22 @@ async function requete(methode, corps) {
   if (!rep.ok) throw new Error(`La base refuse (erreur ${rep.status}).`);
   return methode === "DELETE" ? null : rep.json();
 }
+
+// --- MatchCut France : ajouter ou retirer une ville (réservé au compte qui porte le droit « admin », firestore.france.rules) ---
+// Une demande est rangée dans demandes/{ville} ; le passage suivant du relevé (releve/france.js) l'exécute puis l'efface.
+export async function estAdmin() {
+  const u = auth?.currentUser;
+  return !!u && (await u.getIdTokenResult()).claims.admin === true;
+}
+const DEMANDES = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/demandes`;
+export async function lireDemandes() {
+  const r = await requete("GET", null, DEMANDES);
+  return (r?.documents || []).map(d => ({ id: d.name.split("/").pop(), ...champs(d.fields) }));
+}
+export const demanderVille = (id, { nom, communes = [], retirer = false }) => requete("PATCH", { fields: {
+  nom: { stringValue: nom }, communes: { arrayValue: { values: communes.map(c => ({ stringValue: c })) } }, retirer: { booleanValue: retirer },
+} }, `${DEMANDES}/${id}`);
+export const annulerDemande = (id) => requete("DELETE", null, `${DEMANDES}/${id}`);
 
 // Réglages gardés dans le compte : { cle: { v, t } } ({} si le compte n'a encore rien).
 export async function lireCompte() {

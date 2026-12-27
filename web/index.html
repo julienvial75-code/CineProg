@@ -36,7 +36,10 @@
   </header>
 
   <main>
-    <select class="choix-ville" id="choix-ville" aria-label="Ville" hidden></select>
+    <div class="ligne-ville" id="ligne-ville" hidden>
+      <select class="choix-ville" id="choix-ville" aria-label="Ville"></select>
+      <a href="#villes" id="lien-villes" hidden>Ajouter une ville</a>
+    </div>
     <!-- Séances du jour et programme de la journée (Séances et Enchaîner réunis) -->
     <section id="vue-seances" hidden>
       <!-- La page ne montre que toutes les séances ; toucher un horaire ouvre le panneau « Ma journée » -->
@@ -269,6 +272,21 @@
             <input type="range" data-regle="max" min="20" max="90" step="5"></label>
         </details>
       <p class="centre"><a class="bouton" href="#seances">Voir les séances</a></p>
+    </section>
+
+    <!-- MatchCut France : ajouter ou retirer une ville (compte qui en a le droit) -->
+    <section id="vue-villes" hidden>
+      <h1>Villes</h1>
+      <form class="carte bloc form-ville" id="form-ville">
+        <h2>Ajouter une ville</h2>
+        <label>Ville <input type="text" id="ville-nom" maxlength="60" required autocomplete="off" placeholder="Nice"></label>
+        <label>Communes voisines <input type="text" id="ville-communes" autocomplete="off" placeholder="Saint-Laurent-du-Var, Antibes"></label>
+        <div class="actions">
+          <button type="submit" class="bouton">Ajouter</button>
+          <span class="etat-form" id="etat-ville" aria-live="polite"></span>
+        </div>
+      </form>
+      <div id="liste-villes"></div>
     </section>
 
     <!-- Compte Google facultatif (étape 8) -->

@@ -16,9 +16,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "auto : choisit d'après l'heure et l'état de chaque ville · complet · quotidien · lointain · agreger"
+        description: "auto : choisit d'après l'heure et l'état de chaque ville · complet · quotidien · lointain · agreger · admin : donne le droit d'ajouter des villes au seul compte connecté au site"
         type: choice
-        options: [auto, complet, quotidien, lointain, agreger]
+        options: [auto, complet, quotidien, lointain, agreger, admin]
         default: auto
       ville:
         description: "Une seule ville (identifiant, par exemple lyon) ; vide : toutes"
