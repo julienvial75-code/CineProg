@@ -80,11 +80,24 @@ export function servicesDuJour(date, calendrier = [], exceptions = []) {
   }
   return actifs;
 }
-// Jour de référence : le prochain jeudi au moins 2 jours après aujourd'hui (« AAAA-MM-JJ »), un soir de semaine ordinaire.
+// Soirs où les transports ne roulent pas comme d'habitude : jours fériés, et du 20 décembre au 4 janvier (« MM-JJ »)
+const FERIES = ["05-01", "05-08", "07-14", "08-15", "11-01", "11-11"];
+function ascension(annee) {                              // 39 jours après Pâques (toujours un jeudi)
+  const a = annee % 19, b = Math.floor(annee / 100), c = annee % 100;
+  const h = (19 * a + b - (b >> 2) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * (c >> 2) - h - (c % 4)) % 7;
+  const n = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114;
+  return new Date(Date.UTC(annee, Math.floor(n / 31) - 1, (n % 31) + 1 + 39)).toISOString().slice(5, 10);
+}
+const soirParticulier = (d) => {
+  const mj = d.toISOString().slice(5, 10);
+  return FERIES.includes(mj) || mj >= "12-20" || mj <= "01-04" || mj === ascension(d.getUTCFullYear());
+};
+// Jour de référence : le prochain jeudi ordinaire au moins 2 jours après aujourd'hui (« AAAA-MM-JJ »).
 export function jourDeReference(aujourdhui) {
   const d = new Date(`${aujourdhui}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + 2);
-  while (d.getUTCDay() !== 4) d.setUTCDate(d.getUTCDate() + 1);
+  while (d.getUTCDay() !== 4 || soirParticulier(d)) d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString().slice(0, 10);
 }
 

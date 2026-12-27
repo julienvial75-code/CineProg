@@ -265,6 +265,7 @@ const plats = temps.flatMap((l, i) => l.slice(i + 1)).filter(Number.isFinite).so
 noter(`Trajets : ${plats[0]} à ${plats[plats.length - 1]} min, médiane ${plats[plats.length >> 1]} min.`);
 const inconnus = temps.flatMap((l, i) => l.slice(i + 1)).filter(v => !Number.isFinite(v)).length;
 if (inconnus) noter(`⚠️ ${inconnus} paires sans temps.`);
+if (VILLE) noter(`Depuis ${nom(ids[0])} : ${ids.slice(1).map((id, i) => `${nom(id)} ${temps[0][i + 1]} (à pied ${marche[0][i + 1]})`).join(", ")}.`);
 
 // ============================== 4. écriture ==============================
 await enregistrer(temps, jour, { departs: "18:00 à 22:50, toutes les 10 min" });

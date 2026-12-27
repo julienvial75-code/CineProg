@@ -27,6 +27,9 @@ test("lecture du GTFS : CSV, heures, services du jour", () => {
   assert.deepEqual([...servicesDuJour("20261217", cal, exc)], []);
   assert.equal(jourDeReference("2026-12-03"), "2026-12-10");    // jeudi : on prend le suivant (au moins 2 jours plus tard)
   assert.equal(jourDeReference("2026-12-01"), "2026-12-03");
+  assert.equal(jourDeReference("2026-12-27"), "2027-01-07");    // ni le 24 ni le 31 décembre
+  assert.equal(jourDeReference("2026-05-10"), "2026-05-21");    // Ascension le 14 mai 2026
+  assert.equal(jourDeReference("2027-05-01"), "2027-05-13");    // Ascension le 6 mai 2027
 });
 
 // Réseau fabriqué : une ligne A(0) → B(1) → C(2), un métro toutes les 10 min de 18 h 00 à 23 h, 3 min entre deux arrêts ;
