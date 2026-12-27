@@ -21,12 +21,12 @@ import {
   lireLigneCsv, secondes, servicesDuJour, jourDeReference, grille, matriceTemps, symetriser, encoderTable,
   minutesMarche, DETOUR, VITESSE_MARCHE, RAYON_CORRESPONDANCE, CHANGEMENT,
 } from "./trajets-calcul.js";
-import { RESEAUX } from "./villes.js";
+import { reseauDe } from "./villes.js";
 
 const CINEMAS = await cinemasATraiter();
 const DRY_RUN = process.env.DRY_RUN === "1";
 const DOSSIER = process.env.DOSSIER_GTFS || "/tmp/gtfs";
-const RESEAU = VILLE ? RESEAUX[VILLE] : { nom: "IDFM" };
+const RESEAU = VILLE ? reseauDe(VILLE) : { nom: "IDFM" };
 const SOURCES_GTFS = VILLE ? [process.env.GTFS_URL, RESEAU?.url].filter(Boolean) : [
   process.env.GTFS_URL,
   "https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip",
@@ -122,14 +122,20 @@ if (VILLE) {                                             // les cinémas de la v
   ZONE = { latMin: Math.min(...lats) - 0.03, latMax: Math.max(...lats) + 0.03, lonMin: Math.min(...lons) - 0.04, lonMax: Math.max(...lons) + 0.04 };
 }
 
+// identifiants envoyés seulement à l'adresse du réseau qui les demande
+const entetes = (url) => RESEAU.compte && url === RESEAU.url
+  ? { ...UA, Authorization: `Basic ${Buffer.from(`${process.env.GRANDLYON_COMPTE}:${process.env.GRANDLYON_MOT_DE_PASSE}`).toString("base64")}` } : UA;
+
 // ============================== 2. horaires des transports (GTFS) ==============================
 mkdirSync(DOSSIER, { recursive: true });
 const zip = `${DOSSIER}/gtfs.zip`;
 let telecharge = false;
-for (const url of SOURCES_GTFS) {
+// trois essais par adresse : le portail de Lyon ne répond pas toujours du premier coup
+for (const [n, url] of SOURCES_GTFS.flatMap(u => [[0, u], [1, u], [2, u]])) {
+  if (n) await new Promise(r => setTimeout(r, n * 15000));
   try {
     console.log(`Téléchargement du GTFS : ${url}`);
-    const rep = await fetch(url, { headers: UA, redirect: "follow", signal: AbortSignal.timeout(600000) });
+    const rep = await fetch(url, { headers: entetes(url), redirect: "follow", signal: AbortSignal.timeout(600000) });
     if (!rep.ok) { console.log(`  HTTP ${rep.status}`); continue; }
     const octets = Buffer.from(await rep.arrayBuffer());
     if (octets.length < 1e6 || octets[0] !== 0x50) { console.log(`  pas un fichier zip (${octets.length} octets)`); continue; }
@@ -137,7 +143,7 @@ for (const url of SOURCES_GTFS) {
     noter(`Horaires ${RESEAU.nom} téléchargés (${Math.round(octets.length / 1e6)} Mo, ${duree()}).`);
     telecharge = true;
     break;
-  } catch (e) { console.log(`  échec : ${e.message}`); }
+  } catch (e) { console.log(`  échec : ${e.message}${e.cause ? ` (${e.cause.code || e.cause.message})` : ""}`); }
 }
 if (!telecharge && VILLE) {                             // temps à pied en attendant ; l'erreur fait recommencer au passage suivant
   noter(`❌ Impossible de télécharger les horaires ${RESEAU.nom}.`);
@@ -261,6 +267,7 @@ const plats = temps.flatMap((l, i) => l.slice(i + 1)).filter(Number.isFinite).so
 noter(`Trajets : ${plats[0]} à ${plats[plats.length - 1]} min, médiane ${plats[plats.length >> 1]} min.`);
 const inconnus = temps.flatMap((l, i) => l.slice(i + 1)).filter(v => !Number.isFinite(v)).length;
 if (inconnus) noter(`⚠️ ${inconnus} paires sans temps.`);
+if (VILLE) noter(`Depuis ${nom(ids[0])} : ${ids.slice(1).map((id, i) => `${nom(id)} ${temps[0][i + 1]} (à pied ${marche[0][i + 1]})`).join(", ")}.`);
 
 // ============================== 4. écriture ==============================
 await enregistrer(temps, jour, { departs: "18:00 à 22:50, toutes les 10 min" });

@@ -87,3 +87,11 @@ test("ajouter une ville : identifiant et communes d'après ce qui est écrit", (
   assert.deepEqual(lireCommunes("Nice", "Antibes, nice ; Saint-Laurent-du-Var,,"), ["Nice", "Antibes", "Saint-Laurent-du-Var"]);
   assert.deepEqual(lireCommunes("Nice", ""), ["Nice"]);
 });
+
+test("réseau de transports : Lyon seulement avec les identifiants du portail, à pied sinon", async () => {
+  const { reseauDe } = await import("../releve/villes.js");
+  assert.equal(reseauDe("cannes", {}).nom, "Palm Bus");
+  assert.equal(reseauDe("lyon", {}), null);
+  assert.equal(reseauDe("lyon", { GRANDLYON_COMPTE: "a", GRANDLYON_MOT_DE_PASSE: "b" }).nom, "TCL");
+  assert.equal(reseauDe("nice", {}), null);
+});
