@@ -130,7 +130,9 @@ const entetes = (url) => RESEAU.compte && url === RESEAU.url
 mkdirSync(DOSSIER, { recursive: true });
 const zip = `${DOSSIER}/gtfs.zip`;
 let telecharge = false;
-for (const url of SOURCES_GTFS) {
+// trois essais par adresse : le portail de Lyon ne répond pas toujours du premier coup
+for (const [n, url] of SOURCES_GTFS.flatMap(u => [[0, u], [1, u], [2, u]])) {
+  if (n) await new Promise(r => setTimeout(r, n * 15000));
   try {
     console.log(`Téléchargement du GTFS : ${url}`);
     const rep = await fetch(url, { headers: entetes(url), redirect: "follow", signal: AbortSignal.timeout(600000) });
@@ -141,7 +143,7 @@ for (const url of SOURCES_GTFS) {
     noter(`Horaires ${RESEAU.nom} téléchargés (${Math.round(octets.length / 1e6)} Mo, ${duree()}).`);
     telecharge = true;
     break;
-  } catch (e) { console.log(`  échec : ${e.message}`); }
+  } catch (e) { console.log(`  échec : ${e.message}${e.cause ? ` (${e.cause.code || e.cause.message})` : ""}`); }
 }
 if (!telecharge && VILLE) {                             // temps à pied en attendant ; l'erreur fait recommencer au passage suivant
   noter(`❌ Impossible de télécharger les horaires ${RESEAU.nom}.`);
