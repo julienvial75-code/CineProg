@@ -21,12 +21,12 @@ import {
   lireLigneCsv, secondes, servicesDuJour, jourDeReference, grille, matriceTemps, symetriser, encoderTable,
   minutesMarche, DETOUR, VITESSE_MARCHE, RAYON_CORRESPONDANCE, CHANGEMENT,
 } from "./trajets-calcul.js";
-import { RESEAUX } from "./villes.js";
+import { reseauDe } from "./villes.js";
 
 const CINEMAS = await cinemasATraiter();
 const DRY_RUN = process.env.DRY_RUN === "1";
 const DOSSIER = process.env.DOSSIER_GTFS || "/tmp/gtfs";
-const RESEAU = VILLE ? RESEAUX[VILLE] : { nom: "IDFM" };
+const RESEAU = VILLE ? reseauDe(VILLE) : { nom: "IDFM" };
 const SOURCES_GTFS = VILLE ? [process.env.GTFS_URL, RESEAU?.url].filter(Boolean) : [
   process.env.GTFS_URL,
   "https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip",
@@ -122,6 +122,10 @@ if (VILLE) {                                             // les cinémas de la v
   ZONE = { latMin: Math.min(...lats) - 0.03, latMax: Math.max(...lats) + 0.03, lonMin: Math.min(...lons) - 0.04, lonMax: Math.max(...lons) + 0.04 };
 }
 
+// identifiants envoyés seulement à l'adresse du réseau qui les demande
+const entetes = (url) => RESEAU.compte && url === RESEAU.url
+  ? { ...UA, Authorization: `Basic ${Buffer.from(`${process.env.GRANDLYON_COMPTE}:${process.env.GRANDLYON_MOT_DE_PASSE}`).toString("base64")}` } : UA;
+
 // ============================== 2. horaires des transports (GTFS) ==============================
 mkdirSync(DOSSIER, { recursive: true });
 const zip = `${DOSSIER}/gtfs.zip`;
@@ -129,7 +133,7 @@ let telecharge = false;
 for (const url of SOURCES_GTFS) {
   try {
     console.log(`Téléchargement du GTFS : ${url}`);
-    const rep = await fetch(url, { headers: UA, redirect: "follow", signal: AbortSignal.timeout(600000) });
+    const rep = await fetch(url, { headers: entetes(url), redirect: "follow", signal: AbortSignal.timeout(600000) });
     if (!rep.ok) { console.log(`  HTTP ${rep.status}`); continue; }
     const octets = Buffer.from(await rep.arrayBuffer());
     if (octets.length < 1e6 || octets[0] !== 0x50) { console.log(`  pas un fichier zip (${octets.length} octets)`); continue; }

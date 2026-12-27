@@ -48,9 +48,13 @@ jobs:
         run: node france.js
         env:
           ESSAI: "1"
+          GRANDLYON_COMPTE: ${{ secrets.GRANDLYON_COMPTE }}
+          GRANDLYON_MOT_DE_PASSE: ${{ secrets.GRANDLYON_MOT_DE_PASSE }}
       - if: github.event_name != 'pull_request'
         run: node france.js
         env:
           MODE: ${{ inputs.mode || 'auto' }}
           SEULEMENT: ${{ inputs.ville }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_FRANCE }}
+          GRANDLYON_COMPTE: ${{ secrets.GRANDLYON_COMPTE }}
+          GRANDLYON_MOT_DE_PASSE: ${{ secrets.GRANDLYON_MOT_DE_PASSE }}
